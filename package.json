@@ -9,7 +9,7 @@
     "check": "tsc"
   },
   "devDependencies": {
-    "@types/three": "^0.171.0",
+    "@types/three": "^0.181.0",
     "typescript": "^5.9.3",
     "vite": "^6.4.6"
   },
@@ -17,6 +17,7 @@
   "type": "module",
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",
-    "three": "^0.171.0"
+    "@sparkjsdev/spark": "^2.4.0",
+    "three": "^0.181.2"
   }
 }

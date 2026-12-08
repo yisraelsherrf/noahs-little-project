@@ -3,3 +3,6 @@ dist
 .DS_Store
 .wrangler
 *.log
+
+# big 3D scene files used only for local testing
+dev-splats/
