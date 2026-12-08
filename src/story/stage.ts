@@ -89,6 +89,9 @@ export class Stage {
   private animating = false;
   private night = 0;
 
+  private pointers = new Map<number, Pt>();
+  private pinch: { d: number; z: number; mx: number; my: number } | null = null;
+  static readonly MAX_ZOOM = 2.6;
   private drag: { id: number; x: number; y: number; sx: number; sy: number; moved: boolean; t: number } | null = null;
   /** time of the last drag, so the camera does not fight your finger */
   lastUserPan = -1e9;
@@ -114,12 +117,18 @@ export class Stage {
     this.root.addEventListener('pointerdown', (e) => this.down(e));
     this.root.addEventListener('pointermove', (e) => this.move(e));
     this.root.addEventListener('pointerup', (e) => this.up(e));
-    this.root.addEventListener('pointercancel', () => (this.drag = null));
+    this.root.addEventListener('pointercancel', (e) => {
+      this.pointers.delete(e.pointerId);
+      this.drag = null;
+      this.pinch = null;
+    });
     this.root.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
         if (this.animating) return;
+        // a trackpad pinch arrives as a wheel event with ctrl held
+        if (e.ctrlKey) return this.zoomAt(e.clientX, e.clientY, this.z * Math.exp(-e.deltaY * 0.01));
         this.tx -= e.deltaX;
         this.ty -= e.deltaY;
         this.lastUserPan = performance.now();
@@ -308,6 +317,35 @@ export class Stage {
 
   private apply() {
     this.world.style.transform = `translate3d(${this.tx.toFixed(2)}px, ${this.ty.toFixed(2)}px, 0) scale(${this.z.toFixed(4)})`;
+    // name tags keep the same size on screen however far you zoom
+    this.world.style.setProperty('--inv', (1 / this.z).toFixed(4));
+  }
+
+  // ---------- zoom ----------
+
+  get zoom() {
+    return this.z;
+  }
+
+  /** zoom to z while keeping the picture point under (sx, sy) in place */
+  zoomAt(sx: number, sy: number, z: number) {
+    if (this.animating) return;
+    const p = this.toScene(sx, sy);
+    this.z = Math.min(Stage.MAX_ZOOM, Math.max(1, z));
+    this.tx = sx - p.x * this.ww * this.z;
+    this.ty = sy - p.y * this.wh * this.z;
+    this.lastUserPan = performance.now();
+    this.clamp();
+    this.apply();
+  }
+
+  /** the + and − buttons: a smooth step in or out around the middle of the screen */
+  async zoomStep(factor: number) {
+    if (this.animating) return;
+    const z0 = this.z, z1 = Math.min(Stage.MAX_ZOOM, Math.max(1, z0 * factor));
+    await tween(260, (t) => {
+      this.zoomAt(this.vw / 2, this.vh / 2, z0 + (z1 - z0) * t);
+    });
   }
 
   // ---------- transitions ----------
@@ -374,11 +412,32 @@ export class Stage {
   private down(e: PointerEvent) {
     if ((e.target as HTMLElement).closest('.ui')) return;
     this.root.setPointerCapture(e.pointerId);
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pointers.size === 2) {
+      // second finger down: start pinching
+      const [a, b] = [...this.pointers.values()];
+      this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: this.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+      this.drag = null;
+      this.vx = this.vy = 0;
+      return;
+    }
+    if (this.pointers.size > 2) return;
     this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, t: performance.now() };
     this.vx = this.vy = 0;
   }
 
   private move(e: PointerEvent) {
+    if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pinch && this.pointers.size >= 2 && !this.animating) {
+      const [a, b] = [...this.pointers.values()];
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      this.tx += mx - this.pinch.mx;
+      this.ty += my - this.pinch.my;
+      this.pinch.mx = mx;
+      this.pinch.my = my;
+      this.zoomAt(mx, my, (this.pinch.z * Math.hypot(a.x - b.x, a.y - b.y)) / this.pinch.d);
+      return;
+    }
     const d = this.drag;
     if (!d || d.id !== e.pointerId || this.animating) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -399,6 +458,13 @@ export class Stage {
   }
 
   private up(e: PointerEvent) {
+    this.pointers.delete(e.pointerId);
+    if (this.pinch) {
+      // lifting a finger ends the pinch; don't treat it as a tap
+      if (this.pointers.size < 2) this.pinch = null;
+      this.drag = null;
+      return;
+    }
     const d = this.drag;
     this.drag = null;
     if (!d || d.id !== e.pointerId) return;

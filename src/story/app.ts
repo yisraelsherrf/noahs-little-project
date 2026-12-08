@@ -77,6 +77,10 @@ export class StoryApp {
     this.timeBtn.className = 'round-btn time';
     this.timeBtn.setAttribute('aria-label', 'Switch between day and evening');
     this.ui.appendChild(this.timeBtn);
+    const zoom = div('zoom-btns', this.ui, '<button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button>');
+    const [zin, zout] = zoom.querySelectorAll('button');
+    zin.addEventListener('click', () => this.stage.zoomStep(1.4));
+    zout.addEventListener('click', () => this.stage.zoomStep(1 / 1.4));
     this.toastEl = div('toast', this.ui);
     this.hint = div('hint', this.ui, '<b>Tap a place</b> to walk there · <b>drag</b> to look around');
     this.loading = div(
