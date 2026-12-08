@@ -125,7 +125,7 @@
 }
 .zoom-btns button + button { border-top: 1px solid rgba(58, 51, 80, 0.12); }
 .zoom-btns button:disabled { color: rgba(58, 51, 80, 0.3); cursor: default; }
-.story-ui .hint { bottom: calc(env(safe-area-inset-bottom) + 34px); white-space: nowrap; font-size: 14.5px; padding: 11px 16px; }
+.story-ui .hint { bottom: calc(env(safe-area-inset-bottom) + 88px); white-space: nowrap; font-size: 14.5px; padding: 11px 16px; }
 .story-ui .loading { pointer-events: auto; }
 .story-ui .loading.done { pointer-events: none; }
 .soon { color: var(--coral-deep); font-weight: 500; margin: 0 0 16px; }
@@ -134,3 +134,17 @@
 @media (prefers-reduced-motion: reduce) {
   .fx-glow, .fx-bulb, .fx-glint, .fx-smoke i, .fx-steam i, .walkers.walking img { animation-duration: 0s !important; animation-iteration-count: 1 !important; }
 }
+
+/* ---------- turning around the town ---------- */
+.stage { perspective: 1100px; }
+.stage-spin { position: absolute; inset: 0; transform-origin: 50% 50%; backface-visibility: hidden; }
+.stage-spin.ghost { pointer-events: none; }
+.stage-shade { position: absolute; inset: 0; background: #1d1626; opacity: 0; pointer-events: none; }
+.turn-btns { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 22px); height: 0; display: none; pointer-events: none; }
+.turn-btns.show { display: block; }
+.turn-btns .round-btn {
+  position: absolute; bottom: 0; width: 52px; height: 52px; padding: 0; justify-content: center; pointer-events: auto;
+}
+.turn-btns .round-btn:active { transform: scale(0.94); }
+.turn-l { left: calc(env(safe-area-inset-left) + 14px); }
+.turn-r { right: calc(env(safe-area-inset-right) + 14px); }

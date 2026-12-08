@@ -1,8 +1,9 @@
 // The town map: one big painting (a day and an evening version) with
 // name tags on each place, little living touches, and the two of you
 // walking along the cobblestone paths to wherever you tap.
+// This is the front; the other three sides are in town-sides.ts.
 
-import type { Pt, SceneDef, Stage } from './stage';
+import type { Pt, SceneDef, Stage, WalkMap } from './stage';
 
 export const TOWN: SceneDef = {
   id: 'town',
@@ -55,68 +56,82 @@ export const TOWN: SceneDef = {
     },
     { kind: 'glints', size: 0.012, points: [{ x: 0.53, y: 0.5 }, { x: 0.552, y: 0.512 }, { x: 0.515, y: 0.528 }, { x: 0.56, y: 0.535 }] },
   ],
+  walk: {
+    start: 'start',
+    size: [0.03, 0.102],
+    nodes: {
+      start: { x: 0.43, y: 0.9 },
+      s1: { x: 0.45, y: 0.76 },
+      p4: { x: 0.5, y: 0.655 },
+      p1: { x: 0.385, y: 0.57 },
+      p5: { x: 0.43, y: 0.475 },
+      p2: { x: 0.55, y: 0.45 },
+      p6: { x: 0.665, y: 0.49 },
+      p3: { x: 0.65, y: 0.6 },
+      cafe: { x: 0.315, y: 0.48 },
+      cinema: { x: 0.48, y: 0.348 },
+      post: { x: 0.635, y: 0.428 },
+      a1: { x: 0.75, y: 0.475 },
+      arcade: { x: 0.855, y: 0.468 },
+      l1: { x: 0.565, y: 0.365 },
+      l2: { x: 0.6, y: 0.28 },
+      lighthouse: { x: 0.665, y: 0.218 },
+      b1: { x: 0.37, y: 0.68 },
+      house: { x: 0.255, y: 0.745 },
+      d1: { x: 0.62, y: 0.655 },
+      d2: { x: 0.665, y: 0.72 },
+      ferry: { x: 0.75, y: 0.735 },
+      fountain: { x: 0.475, y: 0.585 },
+    },
+    edges: [
+      'start-s1', 's1-p4', 's1-b1', 'b1-house', 'b1-p4', 'b1-p1', 'p4-p1', 'p4-p3', 'p4-fountain', 'p1-fountain',
+      'p1-cafe', 'p1-p5', 'p5-cafe', 'p5-p2', 'p5-cinema', 'p2-cinema', 'p2-post', 'p2-l1', 'l1-cinema', 'l1-post',
+      'l1-l2', 'l2-lighthouse', 'p2-p6', 'p3-p6', 'p6-a1', 'post-a1', 'a1-arcade', 'p3-d1', 'p4-d1', 'd1-d2', 'd2-ferry',
+    ],
+  },
 };
 
-// ---------- the paths the two of you can walk along ----------
+// ---------- walking along the paths ----------
 
-const N: Record<string, Pt> = {
-  start: { x: 0.43, y: 0.9 },
-  s1: { x: 0.45, y: 0.76 },
-  p4: { x: 0.5, y: 0.655 },
-  p1: { x: 0.385, y: 0.57 },
-  p5: { x: 0.43, y: 0.475 },
-  p2: { x: 0.55, y: 0.45 },
-  p6: { x: 0.665, y: 0.49 },
-  p3: { x: 0.65, y: 0.6 },
-  cafe: { x: 0.315, y: 0.48 },
-  cinema: { x: 0.48, y: 0.348 },
-  post: { x: 0.635, y: 0.428 },
-  a1: { x: 0.75, y: 0.475 },
-  arcade: { x: 0.855, y: 0.468 },
-  l1: { x: 0.565, y: 0.365 },
-  l2: { x: 0.6, y: 0.28 },
-  lighthouse: { x: 0.665, y: 0.218 },
-  b1: { x: 0.37, y: 0.68 },
-  house: { x: 0.255, y: 0.745 },
-  d1: { x: 0.62, y: 0.655 },
-  d2: { x: 0.665, y: 0.72 },
-  ferry: { x: 0.75, y: 0.735 },
-  fountain: { x: 0.475, y: 0.585 },
-};
+/** the places on the map; each has a stop of the same name where a walk there ends */
+export const PLACES = ['house', 'cafe', 'cinema', 'post', 'arcade', 'lighthouse', 'fountain', 'ferry'];
 
-const EDGES = [
-  'start-s1', 's1-p4', 's1-b1', 'b1-house', 'b1-p4', 'b1-p1', 'p4-p1', 'p4-p3', 'p4-fountain', 'p1-fountain',
-  'p1-cafe', 'p1-p5', 'p5-cafe', 'p5-p2', 'p5-cinema', 'p2-cinema', 'p2-post', 'p2-l1', 'l1-cinema', 'l1-post',
-  'l1-l2', 'l2-lighthouse', 'p2-p6', 'p3-p6', 'p6-a1', 'post-a1', 'a1-arcade', 'p3-d1', 'p4-d1', 'd1-d2', 'd2-ferry',
-];
-
-const GRAPH = new Map<string, string[]>();
-for (const e of EDGES) {
-  const [a, b] = e.split('-');
-  GRAPH.set(a, [...(GRAPH.get(a) ?? []), b]);
-  GRAPH.set(b, [...(GRAPH.get(b) ?? []), a]);
+const graphs = new WeakMap<WalkMap, Map<string, string[]>>();
+function graphOf(map: WalkMap) {
+  let g = graphs.get(map);
+  if (!g) {
+    g = new Map();
+    for (const e of map.edges) {
+      const [a, b] = e.split('-');
+      g.set(a, [...(g.get(a) ?? []), b]);
+      g.set(b, [...(g.get(b) ?? []), a]);
+    }
+    graphs.set(map, g);
+  }
+  return g;
 }
 
 const A = TOWN.aspect;
 const dist = (p: Pt, q: Pt) => Math.hypot((p.x - q.x) * A, p.y - q.y);
 
-/** the stop each place's walk ends at */
-export const DOOR: Record<string, string> = {
-  house: 'house', cafe: 'cafe', cinema: 'cinema', post: 'post', arcade: 'arcade',
-  lighthouse: 'lighthouse', fountain: 'fountain', ferry: 'ferry',
-};
-
-function route(from: Pt, goal: string): Pt[] {
-  // start from whichever stop is closest, then take the shortest way along the paths
-  let startKey = 'start';
-  let best = Infinity;
-  for (const [k, p] of Object.entries(N)) {
-    const d = dist(from, p);
+function nearestStop(map: WalkMap, p: Pt, within = Infinity) {
+  let key = '';
+  let best = within;
+  for (const [k, q] of Object.entries(map.nodes)) {
+    const d = dist(p, q);
     if (d < best) {
       best = d;
-      startKey = k;
+      key = k;
     }
   }
+  return key;
+}
+
+/** start from whichever stop is closest, then take the shortest way along the paths */
+function route(map: WalkMap, from: Pt, goal: string): Pt[] {
+  const N = map.nodes;
+  const graph = graphOf(map);
+  const startKey = nearestStop(map, from) || map.start;
   const D = new Map<string, number>([[startKey, 0]]);
   const prev = new Map<string, string>();
   const todo = new Set(Object.keys(N));
@@ -132,7 +147,7 @@ function route(from: Pt, goal: string): Pt[] {
     }
     if (!u || u === goal) break;
     todo.delete(u);
-    for (const v of GRAPH.get(u) ?? []) {
+    for (const v of graph.get(u) ?? []) {
       const nd = du + dist(N[u], N[v]);
       if (nd < (D.get(v) ?? Infinity)) {
         D.set(v, nd);
@@ -145,13 +160,11 @@ function route(from: Pt, goal: string): Pt[] {
   return keys.map((k) => N[k]);
 }
 
-/** how tall the two of you look at this spot (further up the picture = further away) */
-const heightAt = (y: number) => 0.03 + 0.072 * Math.min(1, Math.max(0, (y - 0.2) / 0.7));
-
 export class Walkers {
   readonly el: HTMLDivElement;
   private img: HTMLImageElement;
-  pos: Pt = { ...N.start };
+  private map: WalkMap = TOWN.walk!;
+  pos: Pt = { ...TOWN.walk!.nodes[TOWN.walk!.start] };
   private path: Pt[] = [];
   private arrive: (() => void) | null = null;
   private facing = 1;
@@ -169,8 +182,10 @@ export class Walkers {
     this.draw();
   }
 
-  /** place them on the map again (after the town is rebuilt) */
-  attach(at?: Pt) {
+  /** place them on a map again (after a scene is rebuilt or the town turns) */
+  attach(map: WalkMap, at?: Pt) {
+    if (map !== this.map && !at) at = map.nodes[map.start];
+    this.map = map;
     if (at) this.pos = { ...at };
     this.path = [];
     this.arrive = null;
@@ -183,39 +198,47 @@ export class Walkers {
     return this.path.length > 0;
   }
 
+  /** the place whose stop is nearest to where the two of you stand */
+  nearestPlace() {
+    let best = 'fountain';
+    let bestD = Infinity;
+    for (const p of PLACES) {
+      const q = this.map.nodes[p];
+      if (!q) continue;
+      const d = dist(this.pos, q);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  /** the stop for a place, so the camera can look there */
+  doorOf(place: string): Pt | undefined {
+    return this.map.nodes[place];
+  }
+
   walkTo(place: string, done: () => void) {
-    const key = DOOR[place];
-    if (!key) return done();
-    this.path = route(this.pos, key);
-    // skip a first stop that is behind us
-    if (this.path.length > 1 && dist(this.pos, this.path[0]) < 0.03) this.path.shift();
-    this.arrive = done;
-    this.el.classList.add('walking');
-    if (!this.path.length) this.finish();
+    if (!this.map.nodes[place]) return done();
+    this.go(route(this.map, this.pos, place), done);
   }
 
   /** stroll to the path stop nearest a tapped spot (returns false if the tap was nowhere near a path) */
   walkNear(p: Pt) {
-    let key = '';
-    let best = 0.07;
-    for (const [k, q] of Object.entries(N)) {
-      const d = dist(p, q);
-      if (d < best) {
-        best = d;
-        key = k;
-      }
-    }
+    const key = nearestStop(this.map, p, 0.07);
     if (!key) return false;
-    this.path = route(this.pos, key);
-    if (this.path.length > 1 && dist(this.pos, this.path[0]) < 0.03) this.path.shift();
-    this.arrive = null;
-    this.el.classList.toggle('walking', this.path.length > 0);
+    this.go(route(this.map, this.pos, key), null);
     return true;
   }
 
-  /** the stop for a place, so the camera can look there */
-  static door(place: string): Pt | undefined {
-    return N[DOOR[place]];
+  private go(path: Pt[], done: (() => void) | null) {
+    this.path = path;
+    // skip a first stop that is behind us
+    if (this.path.length > 1 && dist(this.pos, this.path[0]) < 0.03) this.path.shift();
+    this.arrive = done;
+    this.el.classList.toggle('walking', this.path.length > 0);
+    if (!this.path.length && done) this.finish();
   }
 
   private finish() {
@@ -226,10 +249,16 @@ export class Walkers {
     cb?.();
   }
 
+  /** how tall the two of you look at this spot (further up the picture = further away) */
+  private heightAt(y: number) {
+    const [top, bottom] = this.map.size;
+    return top + (bottom - top) * Math.min(1, Math.max(0, (y - 0.2) / 0.7));
+  }
+
   update(dt: number) {
     if (!this.path.length) return;
     // walk a bit slower further away so the pace looks even
-    const speed = 0.16 * (heightAt(this.pos.y) / 0.1);
+    const speed = 0.16 * (this.heightAt(this.pos.y) / 0.1);
     let step = speed * dt;
     while (step > 0 && this.path.length) {
       const t = this.path[0];
@@ -251,7 +280,7 @@ export class Walkers {
   }
 
   private draw() {
-    const h = heightAt(this.pos.y);
+    const h = this.heightAt(this.pos.y);
     this.el.style.left = `${this.pos.x * 100}%`;
     this.el.style.top = `${this.pos.y * 100}%`;
     this.el.style.height = `${h * 100}%`;

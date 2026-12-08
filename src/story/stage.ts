@@ -24,6 +24,18 @@ export interface Spot {
   hit?: Pt & { r: number };
 }
 
+/** The paths the two of you can walk along in a scene. */
+export interface WalkMap {
+  /** stops along the paths; a place's own stop has the place's id */
+  nodes: Record<string, Pt>;
+  /** which stops are joined, written "a-b" */
+  edges: string[];
+  /** where the two of you stand at first */
+  start: string;
+  /** how tall the two of you look (share of the picture height) near the top (y 0.2) and the bottom (y 0.9) */
+  size: [number, number];
+}
+
 export interface SceneDef {
   id: string;
   title: string;
@@ -36,11 +48,13 @@ export interface SceneDef {
   focus: Pt;
   spots: Spot[];
   effects: Effect[];
+  walk?: WalkMap;
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeIn = (t: number) => t * t * t;
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+const sineInOut = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 function tween(ms: number, fn: (t: number) => void, curve = ease) {
@@ -66,6 +80,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?:
 export class Stage {
   readonly root: HTMLDivElement;
   private backdrop: HTMLDivElement;
+  /** holds the picture; it swings when the town turns */
+  private spin: HTMLDivElement;
+  private shade: HTMLDivElement;
   private world: HTMLDivElement;
   private dayImg: HTMLImageElement;
   private nightImg: HTMLImageElement;
@@ -103,7 +120,9 @@ export class Stage {
   constructor(parent: HTMLElement) {
     this.root = el('div', 'stage', parent);
     this.backdrop = el('div', 'stage-backdrop', this.root);
-    this.world = el('div', 'stage-world', this.root);
+    this.spin = el('div', 'stage-spin', this.root);
+    this.world = el('div', 'stage-world', this.spin);
+    this.shade = el('div', 'stage-shade', this.spin);
     this.dayImg = el('img', 'stage-img', this.world);
     this.nightImg = el('img', 'stage-img night', this.world);
     this.dayImg.alt = this.nightImg.alt = '';
@@ -349,6 +368,53 @@ export class Stage {
   }
 
   // ---------- transitions ----------
+
+  /**
+   * Turn to another side of the same place: the picture we leave swings away
+   * while the new one swings in from the other side, like walking around.
+   * dir 1 turns right, -1 turns left. `ready` runs once the new side is loaded.
+   */
+  async turn(def: SceneDef, dir: 1 | -1, ready: () => Pt | void) {
+    if (this.animating) return;
+    this.animating = true;
+    this.vx = this.vy = 0;
+    await Promise.all(([def.day, def.night].filter(Boolean) as string[]).map(preload));
+    // a quick copy of the picture we are leaving
+    const ghost = el('div', 'stage-spin ghost', this.root);
+    const g = el('div', 'stage-world', ghost);
+    g.style.width = this.world.style.width;
+    g.style.height = this.world.style.height;
+    g.style.transform = this.world.style.transform;
+    for (const src of [this.dayImg, this.nightImg]) {
+      if (src.style.display === 'none' || !src.src) continue;
+      const c = el('img', src.className, g);
+      c.src = src.src;
+      c.style.opacity = src.style.opacity;
+    }
+    const ghostShade = el('div', 'stage-shade', ghost);
+    await this.load(def);
+    const look = ready();
+    if (look) this.centerOn(look);
+    // the two pictures are two sides of a box that turns a quarter round
+    const R = Math.min(this.vw, this.ww) / 2;
+    this.root.style.perspective = `${Math.max(1100, R * 3.2)}px`;
+    const side = (deg: number) => `translateZ(${-R}px) rotateY(${deg.toFixed(2)}deg) translateZ(${R}px)`;
+    this.spin.style.transform = side(dir * 90);
+    await tween(
+      720,
+      (t) => {
+        ghost.style.transform = side(-dir * 90 * t);
+        ghostShade.style.opacity = (0.55 * t).toFixed(3);
+        this.spin.style.transform = side(dir * 90 * (1 - t));
+        this.shade.style.opacity = (0.55 * (1 - t)).toFixed(3);
+      },
+      sineInOut,
+    );
+    ghost.remove();
+    this.spin.style.transform = '';
+    this.shade.style.opacity = '0';
+    this.animating = false;
+  }
 
   /** Dive into a point of the picture and cover the screen. */
   async diveInto(p: Pt) {

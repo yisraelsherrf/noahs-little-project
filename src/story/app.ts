@@ -4,9 +4,10 @@
 import { Panels } from '../ui/panels';
 import { CAFE_ACTIVITIES, CAFE_FRONT, CAFE_INSIDE } from './cafe';
 import { preload, Stage, type SceneDef } from './stage';
-import { TOWN, Walkers } from './town';
+import { Walkers } from './town';
+import { TOWN_SIDES } from './town-sides';
 
-const SCENES: Record<string, SceneDef> = { town: TOWN, 'cafe-front': CAFE_FRONT, 'cafe-inside': CAFE_INSIDE };
+const SCENES: Record<string, SceneDef> = { town: TOWN_SIDES[0], 'cafe-front': CAFE_FRONT, 'cafe-inside': CAFE_INSIDE };
 const PARENT: Record<string, string> = { 'cafe-front': 'town', 'cafe-inside': 'cafe-front' };
 const BACK_LABEL: Record<string, string> = { 'cafe-front': 'Town', 'cafe-inside': 'Outside' };
 
@@ -17,6 +18,10 @@ const COMING_SOON: Record<string, string> = {
   lighthouse: 'The lighthouse is still being painted. Dreams and an escape game are coming soon ✨',
   ferry: 'The ferry will take you on a little welcome tour soon ⛴️',
 };
+
+// little circling arrows for turning around the town
+const TURN_ICON = (dir: 1 | -1) =>
+  `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"${dir < 0 ? ' style="transform:scaleX(-1)"' : ''}><path d="M8.25 18.5 A7.5 7.5 0 1 1 18.5 8.25"/><path d="M19.1 3.3 L18.5 8.25 L13.9 6.3"/></svg>`;
 
 const WISHES = [
   'Plink! The coin sinks and the water sparkles. Your wish is safe here ✨',
@@ -61,6 +66,9 @@ export class StoryApp {
   private loading: HTMLDivElement;
   private toastTimer = 0;
   scene = 'town';
+  /** which side of the town we look from: 0 front, 1 sea, 2 hill, 3 behind the café */
+  side = 0;
+  private turnBtns: HTMLDivElement;
   private busy = false;
   private nightOverride: number | null = null;
 
@@ -81,8 +89,19 @@ export class StoryApp {
     const [zin, zout] = zoom.querySelectorAll('button');
     zin.addEventListener('click', () => this.stage.zoomStep(1.4));
     zout.addEventListener('click', () => this.stage.zoomStep(1 / 1.4));
+    this.turnBtns = div(
+      'turn-btns',
+      this.ui,
+      `<button class="round-btn show turn-l" aria-label="Turn left">${TURN_ICON(-1)}</button><button class="round-btn show turn-r" aria-label="Turn right">${TURN_ICON(1)}</button>`,
+    );
+    this.turnBtns.querySelector('.turn-l')!.addEventListener('click', () => this.turn(-1));
+    this.turnBtns.querySelector('.turn-r')!.addEventListener('click', () => this.turn(1));
+    addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') this.turn(-1);
+      if (e.key === 'ArrowRight') this.turn(1);
+    });
     this.toastEl = div('toast', this.ui);
-    this.hint = div('hint', this.ui, '<b>Tap a place</b> to walk there · <b>drag</b> to look around');
+    this.hint = div('hint', this.ui, '<b>Tap a place</b> to walk there · <b>turn</b> with the arrows');
     this.loading = div(
       'loading',
       this.ui,
@@ -107,8 +126,11 @@ export class StoryApp {
   }
 
   async start() {
-    const start = new URLSearchParams(location.search).get('at');
+    const q = new URLSearchParams(location.search);
+    const start = q.get('at');
     const first = start && SCENES[start] ? start : 'town';
+    const side = Number(q.get('side'));
+    if (side >= 0 && side < TOWN_SIDES.length) this.side = Math.floor(side);
     await preload('/art/couple.webp');
     await this.show(first);
     this.applyTime(false);
@@ -119,6 +141,11 @@ export class StoryApp {
     setInterval(() => this.applyTime(false), 60_000);
     // fetch the café pictures quietly in the background so going in is instant
     setTimeout(() => [CAFE_FRONT.day, CAFE_INSIDE.day].forEach(preload), 1500);
+    // and the other sides of the town, so turning is instant
+    setTimeout(() => {
+      const evening = this.night() > 0.5;
+      for (const d of TOWN_SIDES) preload((evening && d.night) || d.day);
+    }, 2500);
   }
 
   private night() {
@@ -141,7 +168,7 @@ export class StoryApp {
 
   /** load a scene behind the veil and set up the buttons for it */
   private async show(id: string) {
-    const def = SCENES[id];
+    const def = id === 'town' ? TOWN_SIDES[this.side] : SCENES[id];
     await this.stage.load(def);
     this.stage.setNight(this.night());
     this.scene = id;
@@ -150,7 +177,25 @@ export class StoryApp {
     this.backBtn.classList.toggle('show', !!parent);
     this.backBtn.innerHTML = parent ? `<span>‹</span> ${BACK_LABEL[id]}` : '';
     this.timeBtn.classList.toggle('show', !!def.night);
-    if (id === 'town') this.walkers.attach();
+    this.turnBtns.classList.toggle('show', id === 'town');
+    if (id === 'town') this.walkers.attach(def.walk!);
+  }
+
+  /** walk around the town to the next side: 1 to the right, -1 to the left */
+  private async turn(dir: 1 | -1) {
+    if (this.scene !== 'town' || this.busy || this.panels.isOpen) return;
+    this.busy = true;
+    this.dismissHint();
+    // stay near the same place: if you stood by the café, you still do after turning
+    const place = this.walkers.nearestPlace();
+    this.side = (this.side + dir + TOWN_SIDES.length) % TOWN_SIDES.length;
+    const def = TOWN_SIDES[this.side];
+    await this.stage.turn(def, dir, () => {
+      const at = def.walk!.nodes[place] ?? def.walk!.nodes.fountain;
+      this.walkers.attach(def.walk!, at);
+      return at;
+    });
+    this.busy = false;
   }
 
   private async go(id: string, from: { at: { x: number; y: number } }) {
@@ -171,9 +216,9 @@ export class StoryApp {
     await this.show(parent);
     if (parent === 'town') {
       // step back out of the café door and zoom out over the town
-      const door = Walkers.door('cafe')!;
-      this.walkers.attach({ x: door.x + 0.02, y: door.y + 0.04 });
-      await this.stage.reveal({ at: door, zoom: 2.4, to: { x: door.x + 0.08, y: door.y + 0.08 } });
+      const door = this.walkers.doorOf('cafe')!;
+      this.walkers.attach(TOWN_SIDES[this.side].walk!, { x: door.x + 0.01, y: door.y + 0.02 });
+      await this.stage.reveal({ at: door, zoom: 2.4, to: { x: door.x + 0.04, y: door.y + 0.06 } });
     } else {
       await this.stage.reveal({ zoom: 1.6 });
     }
@@ -215,7 +260,8 @@ export class StoryApp {
   /** the two of you reached a place on the map */
   private arrive(id: string) {
     if (id === 'cafe') {
-      this.go('cafe-front', { at: { x: 0.25, y: 0.42 } });
+      const tag = TOWN_SIDES[this.side].spots.find((s) => s.id === 'cafe')!;
+      this.go('cafe-front', { at: tag.hit ?? tag.at });
     } else if (id === 'house') {
       this.panels.open(`
         <div class="sheet-icon">🏡</div>
