@@ -1,9 +1,16 @@
 // Ties the storybook together: the town map, the café, moving between
 // places, day and evening, and the little cards that pop up.
 
-import { GuessGame, guessNudge } from '../games/guess';
+import type { CafeCard } from '../games/base';
+import { GuessGame } from '../games/guess';
+import { LivesCard } from '../games/lives';
+import { music } from '../games/music';
+import { cafeNews } from '../games/news';
+import { RevealGame } from '../games/reveal';
+import { SongsCard } from '../games/songs';
+import { StoryCard } from '../games/story';
 import { Panels } from '../ui/panels';
-import { CAFE_ACTIVITIES, CAFE_FRONT, CAFE_INSIDE } from './cafe';
+import { CAFE_FRONT, CAFE_INSIDE } from './cafe';
 import { preload, Stage, type SceneDef } from './stage';
 import { Walkers } from './town';
 import { TOWN_SIDES } from './town-sides';
@@ -54,7 +61,9 @@ export class StoryApp {
   readonly stage: Stage;
   readonly walkers: Walkers;
   private panels: Panels;
-  private guess: GuessGame;
+  /** the café's activities, by the spot you tap */
+  private cards: Record<string, CafeCard<{ people: object }>>;
+  private musicBtn: HTMLButtonElement;
   private ui: HTMLDivElement;
   private backBtn: HTMLButtonElement;
   private title: HTMLDivElement;
@@ -100,7 +109,21 @@ export class StoryApp {
       '<div class="loading-card"><div class="loading-title">Our Little World</div><div class="loading-dots"><i></i><i></i><i></i></div></div>',
     );
     this.panels = new Panels(root);
-    this.guess = new GuessGame(this.panels);
+    this.cards = {
+      guess: new GuessGame(this.panels),
+      reveal: new RevealGame(this.panels),
+      lives: new LivesCard(this.panels),
+      story: new StoryCard(this.panels),
+      music: new SongsCard(this.panels),
+    };
+    // a little record button to stop the café music from anywhere
+    this.musicBtn = document.createElement('button');
+    this.musicBtn.className = 'round-btn music';
+    this.musicBtn.setAttribute('aria-label', 'Stop the music');
+    this.musicBtn.innerHTML = '<span>🎶</span>';
+    this.musicBtn.addEventListener('click', () => music.stop());
+    this.ui.appendChild(this.musicBtn);
+    music.onChange(() => this.musicBtn.classList.toggle('show', music.playing));
 
     this.backBtn.addEventListener('click', () => this.back());
     this.timeBtn.addEventListener('click', () => {
@@ -132,7 +155,7 @@ export class StoryApp {
     await this.stage.reveal({ zoom: 1.12 });
     if (first === 'town' && !localStorage.getItem('olw.hinted.slide')) this.hint.classList.add('show');
     // if the other one left something for you at the café, say so
-    guessNudge().then((msg) => msg && setTimeout(() => this.toast(msg), 1200));
+    cafeNews().then((msg) => msg && setTimeout(() => this.toast(msg), 1200));
     setInterval(() => this.applyTime(false), 60_000);
     // fetch the café pictures quietly in the background so going in is instant
     setTimeout(() => [CAFE_FRONT.day, CAFE_INSIDE.day].forEach(preload), 1500);
@@ -237,19 +260,7 @@ export class StoryApp {
       return;
     }
     if (this.scene === 'cafe-inside') {
-      if (id === 'music') return this.toast('Cozy café music is coming soon 🎶');
-      if (id === 'guess') return this.guess.open();
-      const a = CAFE_ACTIVITIES[id];
-      if (a) {
-        this.panels.open(`
-          <div class="sheet-icon">${a.icon}</div>
-          <h2>${a.title}</h2>
-          <p class="muted">${a.text}</p>
-          <p class="soon">This is the next thing being built ✨</p>
-          <button class="btn primary" data-ok>Can't wait</button>
-        `);
-        document.querySelector('[data-ok]')?.addEventListener('click', () => this.panels.close());
-      }
+      this.cards[id]?.open();
     }
   }
 

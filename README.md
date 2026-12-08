@@ -8,7 +8,7 @@ shared moments: notes, plans, memories, questions and games.
 
 ## Status
 
-The town, the café and the first café game ("Guess my answer") are in.
+The town and the café are in: Guess my answer, Blind reveal, Imaginary lives, Today's story and the record player.
 More places and games come next.
 
 ## How it's put together

@@ -1,6 +1,6 @@
 // The café: first its front (the patio under the striped awning), then the
 // cozy room inside. Each thing you can tap inside opens one of the café
-// activities.
+// activities (they live in src/games).
 
 import type { SceneDef } from './stage';
 
@@ -78,28 +78,4 @@ export const CAFE_INSIDE: SceneDef = {
     },
     { kind: 'glow', at: { x: 0.915, y: 0.338 }, size: 0.06, flicker: true, color: '255, 240, 200' },
   ],
-};
-
-/** What each café activity is about. The activities themselves are the next thing to build. */
-export const CAFE_ACTIVITIES: Record<string, { icon: string; title: string; text: string }> = {
-  reveal: {
-    icon: '🕯️',
-    title: 'Blind reveal',
-    text: 'You both answer the same question in secret, then flip your cards at the same time.',
-  },
-  guess: {
-    icon: '🎲',
-    title: 'Guess my answer',
-    text: 'One of you answers a question, the other guesses what they said. How well do you know each other?',
-  },
-  lives: {
-    icon: '📖',
-    title: 'Imaginary lives',
-    text: 'Dream up another life together. If we ran a bakery by the sea, who would do what?',
-  },
-  story: {
-    icon: '🥐',
-    title: "Today's story",
-    text: 'A fresh little question every day, to tell each other a story from your lives.',
-  },
 };

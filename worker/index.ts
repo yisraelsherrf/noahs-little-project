@@ -1,12 +1,18 @@
 // The little server behind the app. It only handles /api/... requests: the
 // pictures and pages are served straight from the built app.
 //
-// Everything the two of you save together (your names, the game answers)
-// lives in one small private database (a Cloudflare "Durable Object"), never
-// in this code or the repository.
+// Everything the two of you save together (your names, game answers,
+// stories, songs) lives in one small private database (a Cloudflare
+// "Durable Object"), never in this code or the repository.
 
 import { DurableObject } from 'cloudflare:workers';
 import { QUESTIONS } from '../src/shared/questions';
+import { REVEAL_QUESTIONS } from '../src/shared/reveal';
+import { Lives } from './lives';
+import { RoundGame } from './rounds';
+import { Songs } from './songs';
+import { Stories } from './story';
+import { type Body, HttpError, line, type People, type Slot, slotOf } from './util';
 
 interface Env {
   ASSETS: Fetcher;
@@ -24,22 +30,8 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-type Slot = 'a' | 'b';
-type Row = Record<string, SqlStorageValue>;
-
 const MAX_BODY = 8_000;
 const MAX_NAME = 24;
-const MAX_ANSWER = 200;
-const MAX_QUESTION = 160;
-
-class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -47,77 +39,145 @@ const json = (data: unknown, status = 200) =>
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
 
-function slotOf(v: unknown): Slot {
-  if (v === 'a' || v === 'b') return v;
-  throw new HttpError(400, 'Unknown person');
-}
-const other = (s: Slot): Slot => (s === 'a' ? 'b' : 'a');
-
-function text(v: unknown, max: number, what: string) {
-  const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
-  if (!s) throw new HttpError(400, `Please write ${what}`);
-  if (s.length > max) throw new HttpError(400, `That ${what} is a bit long`);
-  return s;
-}
+/** each step adds to the database as the app grows; never change a step once it is live */
+const MIGRATIONS = [
+  `CREATE TABLE IF NOT EXISTS people (slot TEXT PRIMARY KEY, name TEXT NOT NULL, updated INTEGER NOT NULL);
+   CREATE TABLE IF NOT EXISTS guess_rounds (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     question TEXT NOT NULL,
+     qindex INTEGER,
+     asked_by TEXT,
+     created INTEGER NOT NULL,
+     a_answer TEXT, a_guess TEXT, a_at INTEGER,
+     b_answer TEXT, b_guess TEXT, b_at INTEGER,
+     a_guess_ok INTEGER,
+     b_guess_ok INTEGER
+   );`,
+  `CREATE TABLE IF NOT EXISTS reveal_rounds (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     question TEXT NOT NULL,
+     choices TEXT,
+     qindex INTEGER,
+     asked_by TEXT,
+     created INTEGER NOT NULL,
+     a_answer TEXT, a_at INTEGER,
+     b_answer TEXT, b_at INTEGER
+   );
+   CREATE TABLE IF NOT EXISTS lives (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     scenario INTEGER,
+     title TEXT NOT NULL,
+     icon TEXT NOT NULL,
+     started_by TEXT,
+     created INTEGER NOT NULL
+   );
+   CREATE TABLE IF NOT EXISTS life_answers (
+     life_id INTEGER NOT NULL,
+     prompt INTEGER NOT NULL,
+     slot TEXT NOT NULL,
+     value TEXT NOT NULL,
+     at INTEGER NOT NULL,
+     PRIMARY KEY (life_id, prompt, slot)
+   );
+   CREATE TABLE IF NOT EXISTS stories (
+     day TEXT NOT NULL,
+     slot TEXT NOT NULL,
+     text TEXT NOT NULL,
+     at INTEGER NOT NULL,
+     heart INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (day, slot)
+   );
+   CREATE TABLE IF NOT EXISTS songs (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     title TEXT NOT NULL,
+     artist TEXT,
+     link TEXT,
+     note TEXT,
+     added_by TEXT,
+     created INTEGER NOT NULL
+   );`,
+];
 
 export class World extends DurableObject<Env> {
   private sql: SqlStorage;
+  private guess: RoundGame;
+  private reveal: RoundGame;
+  private lives: Lives;
+  private stories: Stories;
+  private songs: Songs;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     ctx.blockConcurrencyWhile(async () => this.migrate());
+    const people = () => this.people();
+    this.guess = new RoundGame(
+      this.sql,
+      {
+        table: 'guess_rounds',
+        questions: QUESTIONS.map((q) => ({ q })),
+        fields: [
+          { name: 'answer', what: 'your answer', max: 200 },
+          { name: 'guess', what: 'your guess', max: 200 },
+        ],
+        judged: 'guess_ok',
+      },
+      people,
+    );
+    this.reveal = new RoundGame(
+      this.sql,
+      {
+        table: 'reveal_rounds',
+        questions: REVEAL_QUESTIONS,
+        fields: [{ name: 'answer', what: 'your answer', max: 200 }],
+        choices: true,
+      },
+      people,
+    );
+    this.lives = new Lives(this.sql, people);
+    this.stories = new Stories(this.sql, people);
+    this.songs = new Songs(this.sql, people);
   }
 
-  /** set up the tables the first time, and add to them as the app grows */
   private migrate() {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`);
     const row = this.sql.exec(`SELECT value FROM meta WHERE key = 'version'`).toArray()[0];
     const version = row ? Number(row.value) : 0;
-    if (version < 1) {
-      this.sql.exec(`
-        CREATE TABLE IF NOT EXISTS people (slot TEXT PRIMARY KEY, name TEXT NOT NULL, updated INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS guess_rounds (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          question TEXT NOT NULL,
-          qindex INTEGER,
-          asked_by TEXT,
-          created INTEGER NOT NULL,
-          a_answer TEXT, a_guess TEXT, a_at INTEGER,
-          b_answer TEXT, b_guess TEXT, b_at INTEGER,
-          a_guess_ok INTEGER,
-          b_guess_ok INTEGER
-        );
-      `);
-      this.sql.exec(`INSERT OR REPLACE INTO meta (key, value) VALUES ('version', '1')`);
+    for (let v = version; v < MIGRATIONS.length; v++) {
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec(MIGRATIONS[v]);
+        this.sql.exec(`INSERT OR REPLACE INTO meta (key, value) VALUES ('version', ?)`, String(v + 1));
+      });
     }
   }
 
   async fetch(req: Request): Promise<Response> {
     try {
       const url = new URL(req.url);
-      const path = url.pathname.replace(/^\/api/, '');
+      const [, , area = '', ...rest] = url.pathname.split('/');
+      const sub = rest.length ? `/${rest.join('/')}` : '';
       if (req.method === 'GET') {
-        if (path === '/world') return json({ people: this.people() });
-        if (path === '/guess') return json(this.guessState(slotOf(url.searchParams.get('me'))));
+        if (area === 'world') return json({ people: this.people() });
+        const me = slotOf(url.searchParams.get('me'));
+        if (area === 'guess') return json(this.guess.get(me));
+        if (area === 'reveal') return json(this.reveal.get(me));
+        if (area === 'lives') return json(this.lives.get(me, url));
+        if (area === 'story') return json(this.stories.get(me, url));
+        if (area === 'songs') return json(this.songs.get());
+        if (area === 'news') return json(this.news(me, url));
         throw new HttpError(404, 'Not found');
       }
       if (req.method !== 'POST') throw new HttpError(405, 'Not allowed');
       const body = await this.body(req);
-      switch (path) {
-        case '/people':
-          return json(this.setName(body.slot == null ? null : slotOf(body.slot), text(body.name, MAX_NAME, 'a name')));
-        case '/guess/answer':
-          return json(this.answer(slotOf(body.me), Number(body.round), body));
-        case '/guess/judge':
-          return json(this.judge(slotOf(body.me), Number(body.round), body.right === true));
-        case '/guess/next':
-          return json(this.next(slotOf(body.me), Number(body.after)));
-        case '/guess/skip':
-          return json(this.skip(slotOf(body.me), Number(body.round)));
-        case '/guess/ask':
-          return json(this.ask(slotOf(body.me), Number(body.after), text(body.text, MAX_QUESTION, 'a question')));
+      if (area === 'people') {
+        return json(this.setName(body.slot == null ? null : slotOf(body.slot), line(body.name, MAX_NAME, 'a name')));
       }
+      const me = slotOf(body.me);
+      if (area === 'guess') return json(this.guess.post(sub, me, body));
+      if (area === 'reveal') return json(this.reveal.post(sub, me, body));
+      if (area === 'lives') return json(this.lives.post(sub, me, body));
+      if (area === 'story') return json(this.stories.post(sub, me, body));
+      if (area === 'songs') return json(this.songs.post(sub, me, body));
       throw new HttpError(404, 'Not found');
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
@@ -126,7 +186,7 @@ export class World extends DurableObject<Env> {
     }
   }
 
-  private async body(req: Request): Promise<Record<string, unknown>> {
+  private async body(req: Request): Promise<Body> {
     const raw = await req.text();
     if (raw.length > MAX_BODY) throw new HttpError(413, 'Too long');
     try {
@@ -141,7 +201,7 @@ export class World extends DurableObject<Env> {
   // ---------- who's here ----------
 
   private people() {
-    const out: Partial<Record<Slot, string>> = {};
+    const out: People = {};
     for (const r of this.sql.exec(`SELECT slot, name FROM people`)) out[r.slot as Slot] = r.name as string;
     return out;
   }
@@ -157,155 +217,19 @@ export class World extends DurableObject<Env> {
     return { slot, people: this.people() };
   }
 
-  // ---------- guess my answer ----------
+  // ---------- what's waiting for you ----------
 
-  private current(): Row | undefined {
-    return this.sql.exec(`SELECT * FROM guess_rounds ORDER BY id DESC LIMIT 1`).toArray()[0];
-  }
-
-  private round(id: number): Row {
-    const r = this.sql.exec(`SELECT * FROM guess_rounds WHERE id = ?`, id).toArray()[0];
-    if (!r) throw new HttpError(404, 'That question is gone');
-    return r;
-  }
-
-  /** a built-in question that has not come up yet (starting over once all have) */
-  private pickQuestion(): number {
-    const used = new Set(
-      this.sql.exec(`SELECT qindex FROM guess_rounds WHERE qindex IS NOT NULL`).toArray().map((r) => Number(r.qindex)),
-    );
-    let left = QUESTIONS.map((_, i) => i).filter((i) => !used.has(i));
-    if (!left.length) {
-      // all asked once: start again, but not with the most recent few
-      const recent = new Set(
-        this.sql
-          .exec(`SELECT qindex FROM guess_rounds WHERE qindex IS NOT NULL ORDER BY id DESC LIMIT 10`)
-          .toArray()
-          .map((r) => Number(r.qindex)),
-      );
-      left = QUESTIONS.map((_, i) => i).filter((i) => !recent.has(i));
+  /** little things waiting for you at the café, for the nudge when you open the app */
+  private news(me: Slot, url: URL) {
+    const out: string[] = [];
+    const waiting = (s: { round: { meDone: boolean; youDone: boolean } }) => !s.round.meDone && s.round.youDone;
+    if (waiting(this.guess.get(me))) out.push('guess');
+    if (waiting(this.reveal.get(me))) out.push('reveal');
+    const day = url.searchParams.get('day');
+    if (day) {
+      const t = this.stories.get(me, url).today;
+      if (!t.me && t.youDone) out.push('story');
     }
-    return left[Math.floor(Math.random() * left.length)];
-  }
-
-  private newRound(question?: { text: string; by: Slot }) {
-    if (question) {
-      this.sql.exec(
-        `INSERT INTO guess_rounds (question, asked_by, created) VALUES (?, ?, ?)`,
-        question.text,
-        question.by,
-        Date.now(),
-      );
-    } else {
-      const q = this.pickQuestion();
-      this.sql.exec(`INSERT INTO guess_rounds (question, qindex, created) VALUES (?, ?, ?)`, QUESTIONS[q], q, Date.now());
-    }
-  }
-
-  private static done(r: Row, s: Slot) {
-    return r[`${s}_at`] != null;
-  }
-  private static revealed(r: Row) {
-    return World.done(r, 'a') && World.done(r, 'b');
-  }
-
-  /** what one of you is allowed to see: the other's answers stay hidden until you have both answered */
-  private view(r: Row, me: Slot) {
-    const you = other(me);
-    const revealed = World.revealed(r);
-    const side = (s: Slot) => ({
-      answer: r[`${s}_answer`] as string | null,
-      guess: r[`${s}_guess`] as string | null,
-      // was this person's guess about the other right? (decided by the other)
-      guessOk: r[`${s}_guess_ok`] == null ? null : r[`${s}_guess_ok`] === 1,
-    });
-    return {
-      id: Number(r.id),
-      question: r.question as string,
-      askedBy: (r.asked_by as Slot | null) ?? null,
-      created: Number(r.created),
-      revealed,
-      meDone: World.done(r, me),
-      youDone: World.done(r, you),
-      me: World.done(r, me) ? side(me) : null,
-      you: revealed ? side(you) : null,
-    };
-  }
-
-  private guessState(me: Slot) {
-    let cur = this.current();
-    if (!cur) {
-      this.newRound();
-      cur = this.current()!;
-    }
-    const past = this.sql
-      .exec(
-        `SELECT * FROM guess_rounds WHERE a_at IS NOT NULL AND b_at IS NOT NULL AND id != ? ORDER BY id DESC LIMIT 30`,
-        cur.id,
-      )
-      .toArray()
-      .map((r) => this.view(r, me));
-    return { people: this.people(), round: this.view(cur, me), past };
-  }
-
-  private answer(me: Slot, id: number, body: Record<string, unknown>) {
-    const r = this.round(id);
-    if (World.done(r, me)) throw new HttpError(409, 'You already answered this one');
-    if (typeof body.question === 'string' && body.question !== r.question)
-      throw new HttpError(409, 'The question just changed. Have a look at the new one!');
-    const answer = text(body.answer, MAX_ANSWER, 'your answer');
-    const guess = text(body.guess, MAX_ANSWER, 'your guess');
-    this.sql.exec(
-      `UPDATE guess_rounds SET ${me}_answer = ?, ${me}_guess = ?, ${me}_at = ? WHERE id = ?`,
-      answer,
-      guess,
-      Date.now(),
-      id,
-    );
-    return this.guessState(me);
-  }
-
-  /** me decides whether the other's guess about me was right */
-  private judge(me: Slot, id: number, right: boolean) {
-    const r = this.round(id);
-    if (!World.revealed(r)) throw new HttpError(409, 'Wait until you have both answered');
-    this.sql.exec(`UPDATE guess_rounds SET ${other(me)}_guess_ok = ? WHERE id = ?`, right ? 1 : 0, id);
-    return this.guessState(me);
-  }
-
-  /** move on to a new question, once the current one is revealed */
-  private next(me: Slot, after: number) {
-    const cur = this.current();
-    // if the other one already pressed "next", just show the new question
-    if (cur && Number(cur.id) === after) {
-      if (!World.revealed(cur)) throw new HttpError(409, 'Finish this one first');
-      this.newRound();
-    }
-    return this.guessState(me);
-  }
-
-  /** swap the question for a different one, only while nobody has answered */
-  private skip(me: Slot, id: number) {
-    const r = this.round(id);
-    const cur = this.current()!;
-    if (Number(cur.id) !== id) return this.guessState(me);
-    if (World.done(r, 'a') || World.done(r, 'b')) throw new HttpError(409, 'Someone already answered this one');
-    const q = this.pickQuestion();
-    this.sql.exec(`UPDATE guess_rounds SET question = ?, qindex = ?, asked_by = NULL WHERE id = ?`, QUESTIONS[q], q, id);
-    return this.guessState(me);
-  }
-
-  /** ask your own question: it replaces an unanswered one, or comes next after a revealed one */
-  private ask(me: Slot, after: number, question: string) {
-    const cur = this.current();
-    if (!cur || Number(cur.id) !== after) throw new HttpError(409, 'The question just changed, try again');
-    if (World.revealed(cur)) {
-      this.newRound({ text: question, by: me });
-    } else if (!World.done(cur, 'a') && !World.done(cur, 'b')) {
-      this.sql.exec(`UPDATE guess_rounds SET question = ?, qindex = NULL, asked_by = ? WHERE id = ?`, question, me, after);
-    } else {
-      throw new HttpError(409, 'Finish this one first');
-    }
-    return this.guessState(me);
+    return { people: this.people(), waiting: out };
   }
 }
