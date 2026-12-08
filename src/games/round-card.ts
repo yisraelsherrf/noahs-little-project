@@ -2,11 +2,11 @@
 // question card, swapping the question, asking your own, and moving on.
 
 import { api, me, type Round, type RoundState, type Slot } from '../net/api';
-import { CafeCard, cap, esc } from './base';
+import { SharedCard, cap, esc } from './base';
 
 type RoundApi = typeof api.guess;
 
-export abstract class RoundCard extends CafeCard<RoundState> {
+export abstract class RoundCard extends SharedCard<RoundState> {
   protected abstract api: RoundApi;
   protected asking = false;
 

@@ -8,8 +8,16 @@ shared moments: notes, plans, memories, questions and games.
 
 ## Status
 
-The town and the café are in: Guess my answer, Blind reveal, Imaginary lives, Today's story and the record player.
-More places and games come next.
+The town is in, and these places are open:
+
+- Café: Guess my answer, Blind reveal, Imaginary lives, Today's story and the record player.
+- Beach house: the date jar and the love tray.
+- Post office: letters, which can be sealed until a chosen day.
+- Cinema: a shared watchlist, a picker for tonight's movie, and hearts.
+- Lighthouse: a list of dreams.
+- Arcade: noughts and crosses, and four in a row.
+
+The ferry and the inside paintings of the newer places come next.
 
 ## How it's put together
 

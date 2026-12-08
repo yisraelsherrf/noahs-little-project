@@ -1,8 +1,9 @@
-// What every café card has in common: asking who's on this phone the first
-// time, loading from the shared server, checking back for the other one's
-// moves while the card is open, and never losing what you were typing.
+// What every shared card (café games, beach house, post office, …) has in
+// common: asking who's on this phone the first time, loading from the shared
+// server, checking back for the other one's moves while the card is open,
+// and never losing what you were typing.
 
-import './cafe.css';
+import './cards.css';
 import { api, ApiError, me, partnerOf, setMe, type People, type Slot } from '../net/api';
 import { escapeHtml as esc, type Panels } from '../ui/panels';
 
@@ -12,7 +13,7 @@ export { esc };
 
 type Inputs = HTMLInputElement | HTMLTextAreaElement;
 
-export abstract class CafeCard<S extends { people: People }> {
+export abstract class SharedCard<S extends { people: People }> {
   protected root: HTMLElement | null = null;
   protected state: S | null = null;
   protected busy = false;

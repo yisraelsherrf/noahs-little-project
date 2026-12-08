@@ -4,12 +4,12 @@
 
 import { api, type Life, type LifeSummary, type People, type Slot } from '../net/api';
 import { SCENARIOS } from '../shared/lives';
-import { CafeCard, cap, esc } from './base';
+import { SharedCard, cap, esc } from './base';
 
 type State = { people: People; lives?: LifeSummary[]; life?: Life };
 type View = { page: 'list' } | { page: 'pick' } | { page: 'life'; id: number };
 
-export class LivesCard extends CafeCard<State> {
+export class LivesCard extends SharedCard<State> {
   protected icon = '📖';
   protected title = 'Imaginary lives';
   private view: View = { page: 'list' };

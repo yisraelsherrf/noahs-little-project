@@ -92,6 +92,65 @@ export interface Song {
   created: number;
 }
 
+// ---------- around town ----------
+
+export interface HouseState {
+  people: People;
+  ideas: { id: number; text: string; addedBy: Slot }[];
+  done: { id: number; text: string; by: Slot; at: number }[];
+  notes: { id: number; from: Slot; text: string; created: number; seen: boolean }[];
+  unseen: number;
+}
+export interface LettersState {
+  people: People;
+  day: string;
+  inbox: { id: number; created: number; openOn: string | null; sealed: boolean; opened: boolean; text: string | null }[];
+  sent: { id: number; created: number; openOn: string | null; opened: boolean; text: string }[];
+}
+export interface Movie {
+  id: number;
+  title: string;
+  note: string | null;
+  addedBy: Slot;
+  created: number;
+  watched: number | null;
+  rating: Record<Slot, number | null>;
+  review: Record<Slot, string | null>;
+}
+export interface MoviesState {
+  people: People;
+  list: Movie[];
+  watched: Movie[];
+}
+export type DreamKind = 'place' | 'do' | 'someday';
+export interface Dream {
+  id: number;
+  text: string;
+  kind: DreamKind;
+  addedBy: Slot;
+  created: number;
+  done: number | null;
+  doneNote: string | null;
+}
+export type GameKind = 'ttt' | 'c4';
+export interface Game {
+  id: number;
+  board: string;
+  turn: Slot;
+  first: Slot;
+  winner: Slot | 'draw' | null;
+  line: number[] | null;
+  last: number | null;
+  cols: number;
+  rows: number;
+  need: number;
+}
+export interface ArcadeState {
+  people: People;
+  games: Record<GameKind, Game>;
+  wins: Record<GameKind, { a: number; b: number; draw: number }>;
+}
+
 // ---------- who is on this phone ----------
 
 const ME_KEY = 'olw.me';
@@ -159,6 +218,44 @@ export const api = {
       call<StoryState>('/story/write', { me, day, today, text }),
     heart: (me: Slot, day: string, today: string, on: boolean) =>
       call<StoryState>('/story/heart', { me, day, today, on }),
+  },
+  house: {
+    get: (me: Slot) => call<HouseState>(`/house?me=${me}`),
+    idea: (me: Slot, text: string) => call<HouseState>('/house/idea', { me, text }),
+    removeIdea: (me: Slot, id: number) => call<HouseState>('/house/idea-remove', { me, id }),
+    done: (me: Slot, text: string) => call<HouseState>('/house/done', { me, text }),
+    undone: (me: Slot, id: number) => call<HouseState>('/house/undone', { me, id }),
+    note: (me: Slot, text: string) => call<HouseState>('/house/note', { me, text }),
+    seen: (me: Slot) => call<HouseState>('/house/seen', { me }),
+    import: (me: Slot, ideas: string[], notes: { text: string; at: number }[]) =>
+      call<HouseState>('/house/import', { me, ideas, notes }),
+  },
+  letters: {
+    get: (me: Slot, day: string) => call<LettersState>(`/letters?me=${me}&day=${day}`),
+    send: (me: Slot, day: string, text: string, openOn: string | null) =>
+      call<LettersState>('/letters/send', { me, day, text, openOn }),
+    open: (me: Slot, day: string, id: number) => call<LettersState>('/letters/open', { me, day, id }),
+  },
+  movies: {
+    get: (me: Slot) => call<MoviesState>(`/movies?me=${me}`),
+    add: (me: Slot, title: string, note: string) => call<MoviesState>('/movies/add', { me, title, note }),
+    remove: (me: Slot, id: number) => call<MoviesState>('/movies/remove', { me, id }),
+    watched: (me: Slot, id: number, on: boolean) => call<MoviesState>('/movies/watched', { me, id, on }),
+    rate: (me: Slot, id: number, rating: number, review?: string) =>
+      call<MoviesState>('/movies/rate', { me, id, rating, review }),
+  },
+  dreams: {
+    get: (me: Slot) => call<{ people: People; dreams: Dream[] }>(`/dreams?me=${me}`),
+    add: (me: Slot, text: string, kind: DreamKind) => call<{ people: People; dreams: Dream[] }>('/dreams/add', { me, text, kind }),
+    done: (me: Slot, id: number, on: boolean, note?: string) =>
+      call<{ people: People; dreams: Dream[] }>('/dreams/done', { me, id, on, note }),
+    remove: (me: Slot, id: number) => call<{ people: People; dreams: Dream[] }>('/dreams/remove', { me, id }),
+  },
+  arcade: {
+    get: (me: Slot) => call<ArcadeState>(`/arcade?me=${me}`),
+    move: (me: Slot, kind: GameKind, game: number, cell: number) =>
+      call<ArcadeState>('/arcade/move', { me, kind, game, cell }),
+    again: (me: Slot, kind: GameKind, after: number) => call<ArcadeState>('/arcade/new', { me, kind, after }),
   },
   songs: {
     list: (me: Slot) => call<{ people: People; songs: Song[] }>(`/songs?me=${me}`),

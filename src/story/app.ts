@@ -1,11 +1,16 @@
 // Ties the storybook together: the town map, the café, moving between
 // places, day and evening, and the little cards that pop up.
 
-import type { CafeCard } from '../games/base';
+import { ArcadeCard } from '../games/arcade';
+import type { SharedCard } from '../games/base';
+import { CinemaCard } from '../games/cinema';
+import { DreamsCard } from '../games/dreams';
 import { GuessGame } from '../games/guess';
+import { HouseCard } from '../games/house';
 import { LivesCard } from '../games/lives';
 import { music } from '../games/music';
 import { cafeNews } from '../games/news';
+import { PostCard } from '../games/post';
 import { RevealGame } from '../games/reveal';
 import { SongsCard } from '../games/songs';
 import { StoryCard } from '../games/story';
@@ -20,10 +25,6 @@ const PARENT: Record<string, string> = { 'cafe-front': 'town', 'cafe-inside': 'c
 const BACK_LABEL: Record<string, string> = { 'cafe-front': 'Town', 'cafe-inside': 'Outside' };
 
 const COMING_SOON: Record<string, string> = {
-  cinema: 'The cinema is still being painted. Movie nights are coming soon 🎬',
-  post: 'The post office is still being painted. Letters for each other are coming soon 📮',
-  arcade: 'The arcade is still being painted. The games are coming soon 🕹️',
-  lighthouse: 'The lighthouse is still being painted. Dreams and an escape game are coming soon ✨',
   ferry: 'The ferry will take you on a little welcome tour soon ⛴️',
 };
 
@@ -62,7 +63,9 @@ export class StoryApp {
   readonly walkers: Walkers;
   private panels: Panels;
   /** the café's activities, by the spot you tap */
-  private cards: Record<string, CafeCard<{ people: object }>>;
+  private cards: Record<string, SharedCard<{ people: object }>>;
+  /** the places around town, by their id on the map */
+  private places: Record<string, SharedCard<{ people: object }>>;
   private musicBtn: HTMLButtonElement;
   private ui: HTMLDivElement;
   private backBtn: HTMLButtonElement;
@@ -115,6 +118,13 @@ export class StoryApp {
       lives: new LivesCard(this.panels),
       story: new StoryCard(this.panels),
       music: new SongsCard(this.panels),
+    };
+    this.places = {
+      house: new HouseCard(this.panels),
+      post: new PostCard(this.panels),
+      cinema: new CinemaCard(this.panels),
+      lighthouse: new DreamsCard(this.panels),
+      arcade: new ArcadeCard(this.panels),
     };
     // a little record button to stop the café music from anywhere
     this.musicBtn = document.createElement('button');
@@ -269,18 +279,8 @@ export class StoryApp {
     if (id === 'cafe') {
       const tag = TOWN_SIDES[this.side].spots.find((s) => s.id === 'cafe')!;
       this.go('cafe-front', { at: tag.hit ?? tag.at });
-    } else if (id === 'house') {
-      this.panels.open(`
-        <div class="sheet-icon">🏡</div>
-        <h2>The beach house</h2>
-        <p class="muted">The inside is still being painted. These are already here:</p>
-        <div class="choice">
-          <button class="btn" data-jar>🫙 Date jar</button>
-          <button class="btn" data-tray>💌 Love tray</button>
-        </div>
-      `);
-      document.querySelector('[data-jar]')?.addEventListener('click', () => this.panels.jar());
-      document.querySelector('[data-tray]')?.addEventListener('click', () => this.panels.tray());
+    } else if (this.places[id]) {
+      this.places[id].open();
     } else if (id === 'fountain') {
       this.toast(WISHES[Math.floor(Math.random() * WISHES.length)]);
     } else if (COMING_SOON[id]) {

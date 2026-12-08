@@ -3,7 +3,7 @@
 
 import { api, type People, type Slot, type Song } from '../net/api';
 import type { Panels } from '../ui/panels';
-import { CafeCard, esc } from './base';
+import { SharedCard, esc } from './base';
 import { music } from './music';
 
 type State = { people: People; songs: Song[] };
@@ -19,7 +19,7 @@ function safeLink(link: string | null) {
   }
 }
 
-export class SongsCard extends CafeCard<State> {
+export class SongsCard extends SharedCard<State> {
   protected icon = '🎶';
   protected title = 'The record player';
   protected pollMs = 15000;

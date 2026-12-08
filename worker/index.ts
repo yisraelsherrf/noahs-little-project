@@ -2,13 +2,18 @@
 // pictures and pages are served straight from the built app.
 //
 // Everything the two of you save together (your names, game answers,
-// stories, songs) lives in one small private database (a Cloudflare
+// stories, songs, notes, letters, lists) lives in one small private database (a Cloudflare
 // "Durable Object"), never in this code or the repository.
 
 import { DurableObject } from 'cloudflare:workers';
 import { QUESTIONS } from '../src/shared/questions';
 import { REVEAL_QUESTIONS } from '../src/shared/reveal';
+import { Arcade } from './arcade';
+import { Dreams } from './dreams';
+import { House } from './house';
+import { dayParam, Letters } from './letters';
 import { Lives } from './lives';
+import { Movies } from './movies';
 import { RoundGame } from './rounds';
 import { Songs } from './songs';
 import { Stories } from './story';
@@ -30,7 +35,7 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-const MAX_BODY = 8_000;
+const MAX_BODY = 16_000;
 const MAX_NAME = 24;
 
 const json = (data: unknown, status = 200) =>
@@ -96,6 +101,27 @@ const MIGRATIONS = [
      added_by TEXT,
      created INTEGER NOT NULL
    );`,
+  `CREATE TABLE IF NOT EXISTS jar_ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, added_by TEXT, created INTEGER NOT NULL);
+   CREATE TABLE IF NOT EXISTS jar_done (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, by TEXT, at INTEGER NOT NULL);
+   CREATE TABLE IF NOT EXISTS tray_notes (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, from_slot TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL, seen_at INTEGER
+   );
+   CREATE TABLE IF NOT EXISTS letters (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, from_slot TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL,
+     open_on TEXT, opened_at INTEGER
+   );
+   CREATE TABLE IF NOT EXISTS movies (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, note TEXT, added_by TEXT, created INTEGER NOT NULL,
+     watched_at INTEGER, a_rating INTEGER, b_rating INTEGER, a_review TEXT, b_review TEXT
+   );
+   CREATE TABLE IF NOT EXISTS dreams (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, kind TEXT NOT NULL, added_by TEXT, created INTEGER NOT NULL,
+     done_at INTEGER, done_note TEXT
+   );
+   CREATE TABLE IF NOT EXISTS arcade_games (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, board TEXT NOT NULL, turn TEXT NOT NULL, first TEXT NOT NULL,
+     winner TEXT, line TEXT, last INTEGER, created INTEGER NOT NULL, updated INTEGER NOT NULL
+   );`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -105,6 +131,11 @@ export class World extends DurableObject<Env> {
   private lives: Lives;
   private stories: Stories;
   private songs: Songs;
+  private house: House;
+  private letters: Letters;
+  private movies: Movies;
+  private dreams: Dreams;
+  private arcade: Arcade;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -137,6 +168,11 @@ export class World extends DurableObject<Env> {
     this.lives = new Lives(this.sql, people);
     this.stories = new Stories(this.sql, people);
     this.songs = new Songs(this.sql, people);
+    this.house = new House(this.sql, people);
+    this.letters = new Letters(this.sql, people);
+    this.movies = new Movies(this.sql, people);
+    this.dreams = new Dreams(this.sql, people);
+    this.arcade = new Arcade(this.sql, people);
   }
 
   private migrate() {
@@ -164,6 +200,11 @@ export class World extends DurableObject<Env> {
         if (area === 'lives') return json(this.lives.get(me, url));
         if (area === 'story') return json(this.stories.get(me, url));
         if (area === 'songs') return json(this.songs.get());
+        if (area === 'house') return json(this.house.get(me));
+        if (area === 'letters') return json(this.letters.get(me, url));
+        if (area === 'movies') return json(this.movies.get());
+        if (area === 'dreams') return json(this.dreams.get());
+        if (area === 'arcade') return json(this.arcade.get(me));
         if (area === 'news') return json(this.news(me, url));
         throw new HttpError(404, 'Not found');
       }
@@ -178,6 +219,11 @@ export class World extends DurableObject<Env> {
       if (area === 'lives') return json(this.lives.post(sub, me, body));
       if (area === 'story') return json(this.stories.post(sub, me, body));
       if (area === 'songs') return json(this.songs.post(sub, me, body));
+      if (area === 'house') return json(this.house.post(sub, me, body));
+      if (area === 'letters') return json(this.letters.post(sub, me, body));
+      if (area === 'movies') return json(this.movies.post(sub, me, body));
+      if (area === 'dreams') return json(this.dreams.post(sub, me, body));
+      if (area === 'arcade') return json(this.arcade.post(sub, me, body));
       throw new HttpError(404, 'Not found');
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
@@ -230,6 +276,9 @@ export class World extends DurableObject<Env> {
       const t = this.stories.get(me, url).today;
       if (!t.me && t.youDone) out.push('story');
     }
+    if (this.house.unseen(me)) out.push('tray');
+    if (this.letters.waiting(me, dayParam(day))) out.push('letter');
+    if (this.arcade.yourTurn(me).length) out.push('arcade');
     return { people: this.people(), waiting: out };
   }
 }

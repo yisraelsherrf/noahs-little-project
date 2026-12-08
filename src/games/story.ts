@@ -3,7 +3,7 @@
 
 import { api, type Slot, type StoryDay, type StoryState } from '../net/api';
 import { localDay } from '../shared/stories';
-import { CafeCard, cap, esc } from './base';
+import { SharedCard, cap, esc } from './base';
 
 function niceDay(day: string, today: string) {
   if (day === today) return 'Today';
@@ -21,7 +21,7 @@ const paragraphs = (t: string) =>
     .map((p) => `<p>${esc(p)}</p>`)
     .join('');
 
-export class StoryCard extends CafeCard<StoryState> {
+export class StoryCard extends SharedCard<StoryState> {
   protected icon = '🥐';
   protected title = "Today's story";
   /** the days whose story you are writing or fixing right now */
