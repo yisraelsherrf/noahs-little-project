@@ -1,9 +1,21 @@
-// Cloudflare hosting settings: serve the built app from the dist folder.
+// Cloudflare hosting settings.
+// - The built app (pictures, pages) is served straight from the dist folder.
+// - Only /api/... requests run the little server in worker/index.ts.
+// - "WORLD" is the small private database the two of you share. Cloudflare
+//   creates it automatically on the first deploy (free plan friendly).
 {
   "name": "noahs-little-project",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-06-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "WORLD", "class_name": "World" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }],
+  "observability": { "enabled": true }
 }

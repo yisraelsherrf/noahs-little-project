@@ -53,6 +53,11 @@ export class Panels {
     });
   }
 
+  /** the card element, for screens that update themselves while open */
+  get el() {
+    return this.card;
+  }
+
   get isOpen() {
     return this.wrap.classList.contains('show');
   }
@@ -140,6 +145,6 @@ export class Panels {
   }
 }
 
-function escapeHtml(s: string) {
+export function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }

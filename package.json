@@ -4,13 +4,16 @@
   "description": "A cozy little seaside town for two",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc && vite build",
+    "api": "wrangler dev --port 8787",
+    "build": "tsc && tsc -p worker && vite build",
     "preview": "vite preview --host",
-    "check": "tsc"
+    "check": "tsc && tsc -p worker"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
     "typescript": "^5.9.3",
-    "vite": "^6.4.6"
+    "vite": "^6.4.6",
+    "wrangler": "^4.172.0"
   },
   "private": true,
   "type": "module",

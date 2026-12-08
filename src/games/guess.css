@@ -1,0 +1,80 @@
+/* "Guess my answer" card */
+.guess { display: grid; gap: 10px; }
+.guess h2 { margin-bottom: 2px; }
+.guess .muted { margin: 0 0 4px; }
+.guess .btn { width: 100%; }
+
+.g-card {
+  position: relative; margin: 6px auto 4px; padding: 22px 18px 18px; width: 100%; max-width: 340px; box-sizing: border-box;
+  border-radius: 14px; background: #fff7d6; box-shadow: 0 6px 16px rgba(120, 90, 30, 0.15); transform: rotate(-1deg);
+  animation: g-in 0.45s cubic-bezier(.3,1.5,.6,1);
+}
+.g-card p { margin: 0; font-size: 19px; font-weight: 500; line-height: 1.3; }
+.g-card-label {
+  position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 3px 12px; border-radius: 999px;
+  background: var(--coral); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; white-space: nowrap;
+}
+@keyframes g-in { from { transform: scale(0.85) rotate(-5deg); opacity: 0; } to { transform: scale(1) rotate(-1deg); opacity: 1; } }
+
+.g-field { display: grid; gap: 6px; text-align: left; font-weight: 600; font-size: 14.5px; }
+.g-field span { padding-left: 6px; }
+.g-field textarea, .g-ask input {
+  font: inherit; font-weight: 400; font-size: 16px; padding: 12px 14px; border-radius: 16px; border: 2px solid #eadfd0;
+  background: #fff; color: var(--ink); resize: none; outline: none; width: 100%; box-sizing: border-box;
+}
+.g-field textarea:focus, .g-ask input:focus { border-color: #ffb3b3; }
+
+.g-nudge { margin: 0; padding: 8px 12px; border-radius: 14px; background: #ffe9ec; font-weight: 500; }
+.g-err { margin: 0; padding: 8px 12px; border-radius: 14px; background: #fff0e0; color: #9a5a1f; font-size: 14.5px; }
+
+.g-wait p { margin: 6px 0 0; font-weight: 500; }
+.g-dots { display: flex; gap: 6px; justify-content: center; padding: 6px 0; }
+.g-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--coral); animation: bob 1s infinite ease-in-out; }
+.g-dots i:nth-child(2) { animation-delay: 0.15s; }
+.g-dots i:nth-child(3) { animation-delay: 0.3s; }
+
+.g-mine, .g-ans {
+  display: grid; gap: 8px; text-align: left; background: #fff; border-radius: 18px; padding: 12px 14px;
+  box-shadow: 0 2px 8px rgba(40, 30, 70, 0.06);
+}
+.g-mine span, .g-said span, .g-guessed span {
+  display: block; color: var(--soft); font-size: 12.5px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.4px;
+}
+.g-reveal { display: grid; gap: 10px; }
+.g-ans { animation: g-pop 0.5s cubic-bezier(.3,1.5,.6,1) both; }
+.g-ans + .g-ans { animation-delay: 0.12s; }
+@keyframes g-pop { from { transform: translateY(14px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.g-who { font-weight: 600; font-size: 17px; }
+.g-said { font-size: 17px; font-weight: 500; }
+.g-guessed { font-size: 15px; }
+.g-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14.5px; border-top: 1px dashed #eadfd0; padding-top: 8px; }
+.g-pending { color: var(--soft); }
+.g-yes { font-weight: 600; color: var(--coral-deep); }
+.g-no { color: var(--soft); font-weight: 500; }
+.g-judge span { flex: 1 1 100%; color: var(--soft); }
+.g-pill {
+  font: inherit; font-size: 14.5px; font-weight: 600; border: 2px solid #eadfd0; background: #fff; color: var(--ink);
+  border-radius: 999px; padding: 6px 14px; cursor: pointer;
+}
+.g-pill.on { border-color: var(--coral); background: #ffe9ec; }
+
+.g-links { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.g-link {
+  font: inherit; font-size: 14.5px; font-weight: 500; border: 0; background: none; color: var(--soft); cursor: pointer;
+  padding: 4px 2px; text-decoration: underline; text-decoration-color: #e3d6c5; text-underline-offset: 3px;
+}
+.g-ask { display: grid; gap: 4px; }
+.g-ask .row { margin: 4px 0; }
+.g-or { margin-top: 10px !important; }
+.guess .choice { display: grid; gap: 10px; }
+
+.g-past { text-align: left; margin-top: 4px; }
+.g-past summary { cursor: pointer; color: var(--soft); font-weight: 500; text-align: center; list-style: none; }
+.g-past ul { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.g-past li { background: #fff; border-radius: 14px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(40, 30, 70, 0.06); }
+.g-past p { margin: 2px 0; font-size: 14.5px; }
+.g-past .g-pq { font-weight: 600; margin-bottom: 4px; }
+.g-past small { color: var(--soft); }
+.g-whoami { margin: 4px 0 0 !important; }
+.g-whoami .g-link { font-size: 12.5px; }
+.guess button:disabled { opacity: 0.6; }

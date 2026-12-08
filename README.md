@@ -2,21 +2,28 @@
 
 A cozy little seaside town for two people, built as a phone-first web app.
 
-The town is a living pixel-art scene: water moves, boats bob, gulls fly, two
-avatars stroll between buildings, and the lights come on in the evening. Each
-building opens into its own space for small shared moments: notes, plans,
-memories, questions and games.
+The town is a painted storybook scene you can slide around and turn, with
+day and evening versions. Each building opens into its own space for small
+shared moments: notes, plans, memories, questions and games.
 
 ## Status
 
-Early rebuild. The first milestone is the town itself: the look, the motion
-and the feel. Features inside each building come next.
+The town, the café and the first café game ("Guess my answer") are in.
+More places and games come next.
+
+## How it's put together
+
+- `src/` is the app that runs in the browser.
+- `worker/` is the small server on Cloudflare. It only answers `/api/...`
+  requests and keeps what the two of you share in one private database
+  (a Durable Object), never in this repository.
 
 ## Run it locally
 
 ```sh
 npm install
-npm run dev
+npm run api   # the small server, on port 8787 (needs `npm run build` once first)
+npm run dev   # the app, in a second terminal
 ```
 
 Then open the address it prints (usually http://localhost:5173).
