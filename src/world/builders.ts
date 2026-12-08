@@ -13,7 +13,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import type { Collider } from './level';
 import { rng } from '../core/noise';
 
-export type Kind = 'solid' | 'glow';
+export type Kind = 'solid' | 'glow' | 'lamp';
 
 interface ShapeOpts {
   rx?: number;
@@ -23,15 +23,17 @@ interface ShapeOpts {
   sy?: number;
   sz?: number;
   kind?: Kind;
-  /** random per-face brightness variation, e.g. 0.15 */
+  /** random brightness variation for the whole piece, e.g. 0.15 */
   jitter?: number;
+  /** shade the bottom darker than the top (soft volume for foliage), e.g. 0.35 */
+  grad?: number;
 }
 
 const tmpQ = new THREE.Quaternion();
 const tmpE = new THREE.Euler();
 
 export class Batch {
-  private parts: Record<Kind, THREE.BufferGeometry[]> = { solid: [], glow: [] };
+  private parts: Record<Kind, THREE.BufferGeometry[]> = { solid: [], glow: [], lamp: [] };
   private m = new THREE.Matrix4();
   private stack: THREE.Matrix4[] = [];
   private rand = rng(7);
@@ -68,15 +70,20 @@ export class Batch {
     );
     g.applyMatrix4(this.m.clone().multiply(local));
     const c = new THREE.Color(color);
+    if (o.jitter) c.multiplyScalar(1 + (this.rand() - 0.5) * o.jitter);
     const n = g.attributes.position.count;
     const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i += 3) {
-      const k = o.jitter ? 1 + (this.rand() - 0.5) * o.jitter : 1;
-      for (let j = 0; j < 3 && i + j < n; j++) {
-        arr[(i + j) * 3] = c.r * k;
-        arr[(i + j) * 3 + 1] = c.g * k;
-        arr[(i + j) * 3 + 2] = c.b * k;
-      }
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    let minY = Infinity, maxY = -Infinity;
+    if (o.grad) for (let i = 0; i < n; i++) {
+      minY = Math.min(minY, pos.getY(i));
+      maxY = Math.max(maxY, pos.getY(i));
+    }
+    for (let i = 0; i < n; i++) {
+      const k = o.grad ? 1 - o.grad + o.grad * 1.25 * ((pos.getY(i) - minY) / Math.max(1e-4, maxY - minY)) : 1;
+      arr[i * 3] = c.r * k;
+      arr[i * 3 + 1] = c.g * k;
+      arr[i * 3 + 2] = c.b * k;
     }
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     this.parts[o.kind ?? 'solid'].push(g);
@@ -100,7 +107,7 @@ export class Batch {
     return this.shape(new THREE.ConeGeometry(r, h, seg), color, x, y, z, o);
   }
 
-  ball(r: number, color: THREE.ColorRepresentation, x: number, y: number, z: number, o?: ShapeOpts, detail = 0) {
+  ball(r: number, color: THREE.ColorRepresentation, x: number, y: number, z: number, o?: ShapeOpts, detail = 2) {
     return this.shape(new THREE.IcosahedronGeometry(r, detail), color, x, y, z, o);
   }
 
@@ -111,7 +118,7 @@ export class Batch {
   /** Merge everything into meshes. */
   build(mats: Record<Kind, THREE.Material>, opts: { castShadow?: boolean } = {}) {
     const group = new THREE.Group();
-    for (const kind of ['solid', 'glow'] as Kind[]) {
+    for (const kind of ['solid', 'glow', 'lamp'] as Kind[]) {
       const list = this.parts[kind];
       if (!list.length) continue;
       const merged = mergeGeometries(list, false);
@@ -123,21 +130,29 @@ export class Batch {
       mesh.receiveShadow = true;
       group.add(mesh);
     }
-    this.parts = { solid: [], glow: [] };
+    this.parts = { solid: [], glow: [], lamp: [] };
     return group;
   }
 }
 
 export function makeMaterials(glowColor = 0xffc777) {
   return {
-    solid: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0 }),
+    solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }),
+    // windows: glassy by day, warm and glowing after dark
     glow: new THREE.MeshStandardMaterial({
       vertexColors: true,
-      flatShading: true,
-      roughness: 0.25,
+      roughness: 0.2,
       metalness: 0,
       emissive: new THREE.Color(glowColor),
       emissiveIntensity: 0,
+    }),
+    // lamp glass, candles, bulbs: always a little lit, bright at night (these bloom)
+    lamp: new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.3,
+      metalness: 0,
+      emissive: new THREE.Color(0xffc27a),
+      emissiveIntensity: 0.4,
     }),
   };
 }
@@ -146,39 +161,46 @@ export function makeMaterials(glowColor = 0xffc777) {
 /* nature                                                              */
 /* ------------------------------------------------------------------ */
 
-const GREENS = [0x5fa86a, 0x4f9a5f, 0x67b46d];
-const LEAFY = [0x79bf5f, 0x6cb558, 0x86c964, 0x9ccc5a];
+const GREENS = [0x4f9a63, 0x458f5a, 0x58a56a];
+const LEAFY = [0x7cc163, 0x6db85a, 0x88c96a, 0x96cf62];
+const FOLIAGE = { grad: 0.4 };
 
 export function pine(b: Batch, x: number, y: number, z: number, s = 1, seed = 0) {
   const r = rng(seed + 11);
   b.push(x, y, z, r() * Math.PI, s);
-  b.cyl(0.12, 0.17, 0.9, 6, 0x8a5a3b, 0, 0.45, 0);
+  b.cyl(0.11, 0.16, 0.9, 8, 0x8a5a3b, 0, 0.45, 0);
   const g = GREENS[Math.floor(r() * GREENS.length)];
-  b.cone(1.15, 1.5, 7, g, 0, 1.45, 0, { jitter: 0.18 });
-  b.cone(0.88, 1.25, 7, g, 0, 2.15, 0, { jitter: 0.18, ry: 0.4 });
-  b.cone(0.58, 1.0, 7, g, 0, 2.8, 0, { jitter: 0.18, ry: 0.8 });
+  // stacked soft tiers, each slightly rounded underneath
+  const tiers: Array<[number, number, number]> = [[1.15, 1.35, 1.35], [0.9, 1.15, 2.05], [0.62, 0.95, 2.7], [0.34, 0.6, 3.2]];
+  for (const [rad, h, cy] of tiers) {
+    b.cone(rad, h, 14, g, 0, cy, 0, { ...FOLIAGE, jitter: 0.08 });
+    b.shape(new THREE.SphereGeometry(rad * 0.98, 14, 6, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), g, 0, cy - h / 2, 0, { sy: 0.18, grad: 0.2 });
+  }
   b.pop();
 }
 
 export function roundTree(b: Batch, x: number, y: number, z: number, s = 1, seed = 0) {
   const r = rng(seed + 23);
   b.push(x, y, z, r() * Math.PI, s);
-  b.cyl(0.13, 0.19, 1.3, 6, 0x8f6040, 0, 0.65, 0);
+  b.cyl(0.12, 0.18, 1.4, 8, 0x8f6040, 0, 0.7, 0);
+  b.cyl(0.05, 0.07, 0.7, 6, 0x8f6040, 0.25, 1.35, 0, { rz: -0.6 });
   const g = LEAFY[Math.floor(r() * LEAFY.length)];
-  b.ball(1.05, g, 0, 1.95, 0, { sy: 0.88, jitter: 0.2 });
-  b.ball(0.7, g, 0.55, 1.65, 0.3, { jitter: 0.2 });
-  b.ball(0.6, g, -0.5, 2.2, -0.2, { jitter: 0.2 });
+  b.ball(1.0, g, 0, 2.0, 0, { sy: 0.9, ...FOLIAGE }, 3);
+  b.ball(0.72, g, 0.6, 1.75, 0.3, FOLIAGE, 2);
+  b.ball(0.66, g, -0.55, 1.85, -0.25, FOLIAGE, 2);
+  b.ball(0.6, g, 0.1, 2.55, 0.35, FOLIAGE, 2);
   b.pop();
 }
 
 export function blossomTree(b: Batch, x: number, y: number, z: number, s = 1, seed = 0) {
   const r = rng(seed + 31);
   b.push(x, y, z, r() * Math.PI, s);
-  b.cyl(0.12, 0.18, 1.3, 6, 0x7d5238, 0, 0.65, 0);
-  const g = [0xf4b6c8, 0xf7c5d3, 0xeeaabf][Math.floor(r() * 3)];
-  b.ball(1.0, g, 0, 1.95, 0, { sy: 0.85, jitter: 0.16 });
-  b.ball(0.65, g, 0.5, 1.7, 0.35, { jitter: 0.16 });
-  b.ball(0.55, g, -0.45, 2.25, -0.2, { jitter: 0.16 });
+  b.cyl(0.11, 0.17, 1.4, 8, 0x7d5238, 0, 0.7, 0);
+  const g = [0xf6b9cb, 0xf8c8d6, 0xf0aec3][Math.floor(r() * 3)];
+  b.ball(0.95, g, 0, 2.0, 0, { sy: 0.88, ...FOLIAGE }, 3);
+  b.ball(0.66, g, 0.55, 1.75, 0.35, FOLIAGE, 2);
+  b.ball(0.58, g, -0.5, 2.25, -0.2, FOLIAGE, 2);
+  for (let i = 0; i < 5; i++) b.ball(0.06, 0xffffff, (r() - 0.5) * 1.6, 1.6 + r() * 1.0, (r() - 0.5) * 1.4 + 0.5, undefined, 1);
   b.pop();
 }
 
@@ -189,15 +211,18 @@ export function palm(b: Batch, x: number, y: number, z: number, s = 1, seed = 0)
   let px = 0, py = 0;
   for (let i = 0; i < 6; i++) {
     const tilt = lean * (i / 5);
-    b.cyl(0.13 - i * 0.008, 0.16 - i * 0.008, 0.62, 6, i % 2 ? 0xb0845a : 0x9c7350, px, py + 0.31, 0, { rz: -tilt });
+    b.cyl(0.13 - i * 0.008, 0.16 - i * 0.008, 0.62, 10, i % 2 ? 0xb0845a : 0x9c7350, px, py + 0.31, 0, { rz: -tilt });
     px += Math.sin(tilt) * 0.6;
     py += Math.cos(tilt) * 0.6;
   }
   const leaf = [0x4fa85c, 0x5cb563][Math.floor(r() * 2)];
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + r() * 0.3;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + r() * 0.3;
     b.push(px, py, 0, a);
-    b.box(0.36, 0.05, 1.7, leaf, 0, -0.25, 0.75, { rx: 0.42, jitter: 0.15 });
+    // a curved, tapering frond made of three soft segments
+    b.soft(0.42, 0.05, 0.75, 0.02, leaf, 0, 0.02, 0.38, { rx: 0.15 });
+    b.soft(0.34, 0.05, 0.7, 0.02, leaf, 0, -0.12, 1.02, { rx: 0.45 });
+    b.soft(0.22, 0.05, 0.6, 0.02, leaf, 0, -0.42, 1.52, { rx: 0.85 });
     b.pop();
   }
   b.ball(0.11, 0x6b4a2e, px + 0.1, py - 0.12, 0.05);
@@ -209,12 +234,13 @@ export function bush(b: Batch, x: number, y: number, z: number, s = 1, seed = 0,
   const r = rng(seed + 53);
   b.push(x, y, z, r() * 3, s);
   const g = LEAFY[Math.floor(r() * LEAFY.length)];
-  b.ball(0.55, g, 0, 0.38, 0, { sy: 0.78, jitter: 0.2 });
-  b.ball(0.38, g, 0.42, 0.28, 0.12, { jitter: 0.2 });
+  b.ball(0.55, g, 0, 0.36, 0, { sy: 0.78, ...FOLIAGE });
+  b.ball(0.4, g, 0.42, 0.28, 0.12, FOLIAGE);
+  b.ball(0.36, g, -0.36, 0.26, 0.18, FOLIAGE);
   if (flowers !== undefined) {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       const a = r() * Math.PI * 2;
-      b.ball(0.07, flowers, Math.cos(a) * 0.42, 0.45 + r() * 0.2, Math.sin(a) * 0.36);
+      b.ball(0.07, flowers, Math.cos(a) * 0.45, 0.42 + r() * 0.22, Math.sin(a) * 0.38, undefined, 1);
     }
   }
   b.pop();
@@ -222,20 +248,20 @@ export function bush(b: Batch, x: number, y: number, z: number, s = 1, seed = 0,
 
 export function rock(b: Batch, x: number, y: number, z: number, s = 1, seed = 0) {
   const r = rng(seed + 67);
-  b.shape(new THREE.DodecahedronGeometry(0.6 * s, 0), [0xa7abb0, 0x9aa0a6, 0xb3b5b2][Math.floor(r() * 3)], x, y + 0.15 * s, z, {
-    sy: 0.6 + r() * 0.3,
+  b.shape(new THREE.IcosahedronGeometry(0.6 * s, 1), [0xa7abb0, 0x9aa0a6, 0xb3b5b2][Math.floor(r() * 3)], x, y + 0.12 * s, z, {
+    sy: 0.55 + r() * 0.3,
+    sx: 0.9 + r() * 0.4,
     ry: r() * 3,
-    rx: r() * 0.3,
-    jitter: 0.18,
+    grad: 0.3,
   });
 }
 
 export function flowerPatch(b: Batch, x: number, y: number, z: number, color: number, seed = 0) {
   const r = rng(seed + 79);
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 9; i++) {
     const fx = x + (r() - 0.5) * 0.9, fz = z + (r() - 0.5) * 0.9;
-    b.cyl(0.015, 0.015, 0.26, 3, 0x4f8f4a, fx, y + 0.13, fz);
-    b.ball(0.075, i % 3 === 0 ? 0xfff3b0 : color, fx, y + 0.28, fz);
+    b.cyl(0.012, 0.012, 0.26, 4, 0x4f8f4a, fx, y + 0.13, fz);
+    b.ball(0.06, i % 3 === 0 ? 0xfff3b0 : color, fx, y + 0.28, fz, undefined, 1);
   }
 }
 
@@ -255,11 +281,22 @@ export function bench(b: Batch, x: number, y: number, z: number, ry: number) {
   b.pop();
 }
 
+/** A lantern-style street lamp; the glass is a 'lamp' piece so it glows and blooms. */
 export function lampPost(b: Batch, x: number, y: number, z: number) {
-  b.cyl(0.18, 0.22, 0.25, 8, 0x3b4756, x, y + 0.12, z);
-  b.cyl(0.06, 0.07, 2.5, 6, 0x3b4756, x, y + 1.4, z);
-  b.cyl(0.16, 0.2, 0.42, 6, 0xfff1c9, x, y + 2.82, z, { kind: 'glow' });
-  b.cone(0.3, 0.24, 6, 0x3b4756, x, y + 3.15, z);
+  const iron = 0x2f3b45;
+  b.cyl(0.2, 0.26, 0.3, 10, iron, x, y + 0.15, z);
+  b.cyl(0.12, 0.16, 0.25, 10, iron, x, y + 0.42, z);
+  b.cyl(0.055, 0.065, 2.4, 8, iron, x, y + 1.7, z);
+  b.cyl(0.11, 0.08, 0.12, 8, iron, x, y + 2.9, z);
+  // lantern: frame, glowing glass, little roof and finial
+  b.cyl(0.17, 0.13, 0.08, 8, iron, x, y + 3.0, z);
+  b.cyl(0.19, 0.15, 0.48, 8, 0xffe2a8, x, y + 3.28, z, { kind: 'lamp' });
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    b.box(0.03, 0.5, 0.03, iron, x + Math.cos(a) * 0.18, y + 3.28, z + Math.sin(a) * 0.18);
+  }
+  b.cone(0.3, 0.24, 8, iron, x, y + 3.64, z);
+  b.ball(0.05, iron, x, y + 3.8, z, undefined, 1);
 }
 
 export function fence(b: Batch, x0: number, z0: number, x1: number, z1: number, y: number, color = 0xf5efe6) {
@@ -325,6 +362,10 @@ export interface HouseOpts {
   chimney?: boolean;
   shutters?: number;
   flowerBoxes?: boolean;
+  /** wooden beams on the walls (half-timbered cottage), in this colour */
+  timber?: number;
+  /** ivy climbing the front corner */
+  ivy?: boolean;
 }
 
 export interface Built {
@@ -391,15 +432,67 @@ export function house(b: Batch, o: HouseOpts): Built {
   const run = o.d / 2 + oh;
   const L = run / Math.cos(a);
   const t = 0.18;
+  // overlapping rows of tiles, each tipped a little more so the edges step out
+  const tileRows = Math.max(4, Math.round(L / 0.34));
+  const rowL = L / tileRows;
+  const roofA = new THREE.Color(o.roof), roofB = new THREE.Color(o.roof).multiplyScalar(0.88);
   for (const side of [1, -1]) {
+    // an under-layer so there are never gaps
     const cz = side * (run / 2) + Math.sin(a) * (t / 2) * side;
     const cy = top + 0.06 + rh - (run / 2) * Math.tan(a) + Math.cos(a) * (t / 2);
-    b.box(o.w + 0.6, t, L, o.roof, 0, cy, cz, { rx: side * a, jitter: 0.06 });
+    b.box(o.w + 0.6, t, L, roofB.clone().multiplyScalar(0.85), 0, cy, cz, { rx: side * a });
+    for (let k = 0; k < tileRows; k++) {
+      const sd = (k + 0.62) * rowL;
+      const lift = t + 0.03;
+      const y = top + 0.06 + rh - sd * Math.sin(a) + Math.cos(a) * lift;
+      const z = side * (sd * Math.cos(a) + Math.sin(a) * lift);
+      b.box(o.w + 0.62, 0.07, rowL * 1.18, k % 2 ? roofA : roofB, 0, y, z, { rx: side * (a + 0.07), jitter: 0.05 });
+    }
   }
   b.box(o.w + 0.66, 0.16, 0.26, new THREE.Color(o.roof).multiplyScalar(0.8), 0, top + 0.06 + rh + 0.06, 0);
   if (o.chimney) {
     b.box(0.5, 1.4, 0.5, 0xb8705a, o.w * 0.28, top + rh * 0.55, -o.d * 0.2, { jitter: 0.08 });
     b.box(0.62, 0.12, 0.62, 0x8f5848, o.w * 0.28, top + rh * 0.55 + 0.72, -o.d * 0.2);
+  }
+
+  if (o.timber !== undefined) {
+    const tc = o.timber;
+    const bt = 0.08;
+    const faces: Array<{ ry: number; half: number; off: number }> = [
+      { ry: 0, half: o.w / 2, off: o.d / 2 },
+      { ry: Math.PI / 2, half: o.d / 2, off: o.w / 2 },
+      { ry: -Math.PI / 2, half: o.d / 2, off: o.w / 2 },
+    ];
+    for (const f of faces) {
+      b.push(0, 0, 0, f.ry);
+      const z = f.off + 0.035;
+      b.box(f.half * 2, bt, 0.06, tc, 0, base + 0.06, z);
+      b.box(f.half * 2, bt, 0.06, tc, 0, top - 0.08, z);
+      if (stories === 2) b.box(f.half * 2, bt, 0.06, tc, 0, base + h / 2 + 0.08, z);
+      const isFront = f.ry === 0;
+      const xs = isFront ? [-0.74, 0.74] : [-0.72, 0.72];
+      if (f.half > 2.2) xs.push(-(f.half - 1.7), f.half - 1.7);
+      for (const x of xs) b.box(bt, h - 0.1, 0.06, tc, x, base + h / 2, z);
+      // diagonal braces in the outer bays
+      const storyH = stories === 2 ? h / 2 : h;
+      for (const sx of [-1, 1]) {
+        const x0 = sx * (f.half - 0.12), x1 = sx * (isFront ? f.half - 0.5 : 0.85);
+        const len = Math.hypot(x1 - x0, storyH * 0.42);
+        const ang = Math.atan2(storyH * 0.42, x1 - x0);
+        b.box(len, bt * 0.85, 0.06, tc, (x0 + x1) / 2, base + 0.1 + storyH * 0.21, z, { rz: ang });
+      }
+      b.pop();
+    }
+  }
+  if (o.ivy) {
+    const rr = rng(Math.round(o.x * 13 + o.z * 7));
+    const leafC = [0x5aa548, 0x4c9a40, 0x6db552];
+    for (let i = 0; i < 26; i++) {
+      const t2 = i / 26;
+      const x = o.w / 2 - 0.15 - rr() * 0.5 * (1 - t2) - (t2 > 0.8 ? rr() * 1.2 : 0);
+      const y = Math.min(top - 0.12, base + t2 * h + rr() * 0.2);
+      b.ball(0.13 + rr() * 0.12, leafC[i % 3], x, y, o.d / 2 + 0.08, { grad: 0.3, sz: 0.55 }, 1);
+    }
   }
 
   // front door

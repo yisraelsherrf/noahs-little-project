@@ -10,10 +10,11 @@ import {
   Batch, makeMaterials, house, lighthouse, pine, roundTree, blossomTree, palm, bush, rock,
   flowerPatch, bench, lampPost, fence, umbrella, crate, barrel, mailbox,
 } from './builders';
-import { makeTerrain, pathRibbon } from './terrain';
+import { makeTerrain, pathRibbon, makeCobbles } from './terrain';
 import { makeWater } from './water';
 import { makeSky, moodAt, type Mood } from './sky';
 import { model } from '../core/assets';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise, rng, smoothstep, lerp } from '../core/noise';
 
 export interface Label {
@@ -66,8 +67,14 @@ function baseHeight(x: number, z: number) {
   return h;
 }
 
+const CAFE_FRONT = -14.2 + 2.3;
+function onCafeDeck(x: number, z: number) {
+  return x > CAFE_FRONT && x < CAFE_FRONT + 3.0 && ((z > -4.6 && z < -2.1) || (z > 0.5 && z < 3.0));
+}
+
 export function townHeight(x: number, z: number) {
   if (inBoardwalk(x, z)) return DOCK_Y;
+  if (onCafeDeck(x, z)) return TOWN_Y + 0.12;
   return baseHeight(x, z);
 }
 
@@ -110,20 +117,19 @@ export async function createOutdoor(hooks: Hooks): Promise<Level & { labels: Lab
     (x, z, h, slope, out) => {
       const { dc, south } = coast(x, z);
       const beachW = lerp(2.2, 6.2, smoothstep(-0.1, 0.9, south));
-      const v = (noise(x * 0.9, z * 0.9) - 0.5) * 0.08 + (Math.sin(x * 12.9 + z * 78.2) * 0.5) * 0.03;
-      if (h < -0.15) out.setRGB(0.78 + v, 0.68 + v, 0.48 + v).convertSRGBToLinear();
-      else if (dc < beachW + 0.3 && h < 0.52) {
-        if (h < 0.16) out.set(0xe2c98f);
-        else out.set(0xf4e0ae);
-        out.offsetHSL(0, 0, v);
-      } else if (slope > 0.35) out.set(0x9b9a8e).offsetHSL(0, 0, v);
-      else {
-        out.set(h > 1.4 ? 0x8fc663 : 0x86c35f);
-        out.offsetHSL(v * 0.4, 0, v);
-      }
+      const v = (noise(x * 0.35, z * 0.35) - 0.5) * 0.06;
+      const sandDry = new THREE.Color(0xf2dfb0), sandWet = new THREE.Color(0xd9bf8a), seabed = new THREE.Color(0xcdb787);
+      const grassA = new THREE.Color(0x7fbf5a), grassB = new THREE.Color(0x99cc66);
+      if (h < 0.05) out.copy(seabed).lerp(sandWet, smoothstep(-1.5, 0.05, h));
+      else out.copy(sandWet).lerp(sandDry, smoothstep(0.05, 0.3, h));
+      const grass = grassA.clone().lerp(grassB, noise(x * 0.12 + 7, z * 0.12));
+      const g = smoothstep(beachW - 0.4, beachW + 0.9, dc);
+      out.lerp(grass, g);
+      if (slope > 0.3) out.lerp(new THREE.Color(0x9b9a8e), smoothstep(0.3, 0.5, slope));
+      out.offsetHSL(0, 0, v);
     },
     SIZE,
-    104,
+    170,
   );
   scene.add(terrain);
   ground.push(terrain);
@@ -132,28 +138,34 @@ export async function createOutdoor(hooks: Hooks): Promise<Level & { labels: Lab
   const r = rng(2024);
 
   /* ---------- streets ---------- */
-  const stone = 0xe8dcc6;
-  const dirt = 0xd9c39a;
-  // plaza
-  b.disc(5.2, 28, 0xd6c8ae, 0, TOWN_Y + 0.03, 0);
-  b.disc(4.6, 28, 0xebe0cb, 0, TOWN_Y + 0.04, 0, { jitter: 0.07 });
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    b.box(0.5, 0.06, 0.25, 0xcdbd9f, Math.cos(a) * 4.9, TOWN_Y + 0.05, Math.sin(a) * 4.9, { ry: -a });
-  }
+    const dirt = 0xd9c39a;
   const H = townHeight;
-  pathRibbon(b, [[0, -4.4], [0, -10]], 2.4, stone, H);                  // to the beach house
-  pathRibbon(b, [[-4.4, -0.6], [-10.6, -1.6]], 2.2, stone, H);          // to the café
-  pathRibbon(b, [[4.4, -0.6], [10.6, -1.6]], 2.2, stone, H);            // to the cinema
-  pathRibbon(b, [[0, 4.4], [0, 10.6]], 2.4, stone, H);                  // down to the boardwalk
-  pathRibbon(b, [[-12, 6.8], [-3, 6.8], [3, 6.8], [12, 6.8]], 2.0, stone, H); // the lower street
+  const cobbles = makeCobbles(
+    [
+      { pts: [[0, -4.4], [0, -10.2]], width: 2.4 },              // to the beach house
+      { pts: [[-4.4, -0.8], [-11.4, -0.8]], width: 2.4 },        // to the café
+      { pts: [[4.4, -0.6], [10.6, -1.6]], width: 2.2 },          // to the cinema
+      { pts: [[0, 4.4], [0, 10.6]], width: 2.4 },                // down to the boardwalk
+      { pts: [[-12, 6.8], [-3, 6.8], [3, 6.8], [12, 6.8]], width: 2.0 }, // the lower street
+    ],
+    [{ x: 0, z: 0, r: 5.2 }],
+    H,
+  );
+  scene.add(cobbles);
+  // a kerb of pale stones round the plaza
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    const gap = [0, Math.PI / 2, Math.PI, Math.PI * 1.5].some((g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < 0.26);
+    if (gap) continue;
+    b.soft(0.72, 0.12, 0.3, 0.05, 0xe9e0cf, Math.cos(a) * 5.25, TOWN_Y + 0.06, Math.sin(a) * 5.25, { ry: -a + Math.PI / 2, jitter: 0.06 });
+  }
   pathRibbon(b, [[10.6, -1.6], [13.5, -6], [15.8, -11.5], [18.2, -13.2]], 1.5, dirt, H); // up the hill
 
   /* ---------- the beach house (north, up the path) ---------- */
   const bh = house(b, {
     x: 0, z: -14.2, y: TOWN_Y, rot: 0, w: 6.4, d: 4.8, h: 2.7, stories: 1,
-    wall: 0xf7e6c4, roof: 0x5f8fbf, trim: 0xffffff, door: 0x6fa7c9,
-    porch: true, chimney: true, shutters: 0x7fb3d5, flowerBoxes: true,
+    wall: 0xf8ecd6, roof: 0x5f8fbf, trim: 0xffffff, door: 0x6fa7c9,
+    porch: true, chimney: true, shutters: 0x7fb3d5, flowerBoxes: true, ivy: true,
   });
   colliders.push(bh.collider);
   labels.push({ text: 'Beach house', pos: bh.top });
@@ -179,23 +191,59 @@ export async function createOutdoor(hooks: Hooks): Promise<Level & { labels: Lab
   bush(b, -4.5, TOWN_Y, -12.6, 0.9, 5, 0xffa3c4);
   bush(b, 4.5, TOWN_Y, -12.6, 0.9, 6, 0xfff1a8);
 
-  /* ---------- the café (west) ---------- */
+  /* ---------- the café (west): the cozy heart of town ---------- */
   const cafe = house(b, {
-    x: -13.6, z: -2.2, y: TOWN_Y, rot: 1, w: 5.2, d: 4.2, h: 2.6,
-    wall: 0xf2b8a2, roof: 0x9b5d4a, trim: 0xfff7ee, door: 0x7a4b36, awning: 0xe76f6f, flowerBoxes: true,
+    x: -14.2, z: -0.8, y: TOWN_Y, rot: 1, w: 6.4, d: 4.6, h: 2.9,
+    wall: 0xfaf0dd, roof: 0xe98a3c, trim: 0xfff7ee, door: 0x6b3f2e, flowerBoxes: true, chimney: true,
+    timber: 0x8a5232, ivy: true,
   });
   colliders.push(cafe.collider);
   labels.push({ text: 'Café', pos: cafe.top });
   interactables.push({
-    id: 'cafe', label: 'Café', pos: cafe.door.clone(), radius: 1.6, approach: cafe.door.clone(),
+    id: 'cafe', label: 'Café', pos: cafe.door.clone(), radius: 1.8, approach: cafe.door.clone(),
     action: () => hooks.toast('The café is getting ready. Opening soon ☕'),
   });
-  // little outdoor tables
-  for (const [tx, tz] of [[-9.6, 1.2], [-9.4, -5.2]] as const) {
-    b.cyl(0.5, 0.5, 0.06, 10, 0xffffff, tx, TOWN_Y + 0.75, tz);
-    b.cyl(0.05, 0.05, 0.75, 5, 0x44505c, tx, TOWN_Y + 0.37, tz);
-    umbrellaSmall(b, tx, TOWN_Y, tz);
-    colliders.push({ kind: 'circle', x: tx, z: tz, r: 0.6 });
+  const cafeFront = -14.2 + 2.3; // x of the front wall
+  // a long scalloped awning across the whole front
+  b.push(cafeFront, TOWN_Y, -0.8, Math.PI / 2);
+  b.box(6.6, 0.07, 1.25, 0xd9534f, 0, 2.72, 0.6, { rx: 0.32 });
+  for (let i = 0; i < 12; i++) b.soft(0.55, 0.2, 0.06, 0.03, i % 2 ? 0xfffaf0 : 0xd9534f, -3.03 + i * 0.55, 2.42, 1.2);
+  // a chalkboard sign by the door
+  b.box(0.06, 0.9, 0.06, 0x6b4a32, 1.5, 0.45, 1.1, { rx: 0.2 });
+  b.box(0.06, 0.9, 0.06, 0x6b4a32, 1.9, 0.45, 1.1, { rx: 0.2 });
+  b.box(0.5, 0.62, 0.04, 0x33403a, 1.7, 0.62, 1.04, { rx: -0.2 });
+  b.box(0.36, 0.03, 0.01, 0xf5f0e6, 1.7, 0.78, 1.07, { rx: -0.2 });
+  b.box(0.28, 0.03, 0.01, 0xf5f0e6, 1.7, 0.68, 1.09, { rx: -0.2 });
+  b.box(0.32, 0.03, 0.01, 0xffb3b3, 1.7, 0.58, 1.11, { rx: -0.2 });
+  b.pop();
+  // wooden deck with tables either side of the path
+  const deckX0 = cafeFront, deckX1 = cafeFront + 3.0;
+  for (const [z0, z1] of [[-4.6, -2.1], [0.5, 3.0]] as const) {
+    b.box(deckX1 - deckX0, 0.12, z1 - z0, 0xc49a6c, (deckX0 + deckX1) / 2, TOWN_Y + 0.06, (z0 + z1) / 2);
+    for (let x = deckX0 + 0.2; x < deckX1; x += 0.3) b.box(0.02, 0.125, z1 - z0, 0xa77f56, x, TOWN_Y + 0.065, (z0 + z1) / 2);
+    // planters on the outer corners
+    for (const pz of [z0 + 0.3, z1 - 0.3].filter((z) => Math.abs(z + 0.8) > 2)) {
+      b.box(0.6, 0.45, 0.6, 0x9b6a45, deckX1 - 0.3, TOWN_Y + 0.35, pz);
+      bush(b, deckX1 - 0.3, TOWN_Y + 0.5, pz, 0.6, Math.round(pz * 10), 0xffb3c6);
+      colliders.push({ kind: 'circle', x: deckX1 - 0.3, z: pz, r: 0.4 });
+    }
+  }
+  const cafeTables: Array<[number, number]> = [[cafeFront + 1.4, -3.35], [cafeFront + 1.4, 1.75]];
+  for (const [tx, tz] of cafeTables) {
+    await place(scene, '/models/kaykit/restaurant/table_round_A_small_decorated.gltf', tx, TOWN_Y + 0.12, tz, 0, 0.55);
+    await place(scene, '/models/kaykit/restaurant/chair_A.gltf', tx, TOWN_Y + 0.12, tz - 0.75, 0, 0.52);
+    await place(scene, '/models/kaykit/restaurant/chair_A.gltf', tx, TOWN_Y + 0.12, tz + 0.75, Math.PI, 0.52);
+    // a little candle on each table
+    b.cyl(0.035, 0.035, 0.08, 8, 0xfff6e6, tx + 0.15, TOWN_Y + 0.12 + 0.58, tz + 0.05);
+    b.ball(0.025, 0xffc27a, tx + 0.15, TOWN_Y + 0.12 + 0.64, tz + 0.05, { kind: 'lamp' }, 1);
+    colliders.push({ kind: 'circle', x: tx, z: tz, r: 1.05 });
+  }
+  await place(scene, '/models/kaykit/restaurant/menu.gltf', cafeFront + 0.45, TOWN_Y, -0.8 + 1.9, -Math.PI / 2, 0.7);
+  // posts for the string lights at the outer deck corners
+  const lightPosts: THREE.Vector3[] = [];
+  for (const pz of [-4.5, 2.9]) {
+    b.cyl(0.06, 0.07, 2.9, 8, 0x6b4a32, deckX1 - 0.08, TOWN_Y + 1.45, pz);
+    lightPosts.push(new THREE.Vector3(deckX1 - 0.08, TOWN_Y + 2.85, pz));
   }
 
   /* ---------- the cinema (east) ---------- */
@@ -213,7 +261,8 @@ export async function createOutdoor(hooks: Hooks): Promise<Level & { labels: Lab
   /* ---------- post office + arcade on the lower street ---------- */
   const post = house(b, {
     x: -8.2, z: 10.8, y: TOWN_Y, rot: 2, w: 4.6, d: 3.8, h: 2.6,
-    wall: 0xa9d3f5, roof: 0x3f6fa8, trim: 0xffffff, door: 0xd9534f, shutters: 0xd9534f,
+    wall: 0xf6efe2, roof: 0xd9743a, trim: 0xffffff, door: 0xd9534f, shutters: 0x6fa7c9,
+    timber: 0x7a4a2e, flowerBoxes: true,
   });
   colliders.push(post.collider);
   labels.push({ text: 'Post office', pos: post.top });
@@ -223,7 +272,7 @@ export async function createOutdoor(hooks: Hooks): Promise<Level & { labels: Lab
   });
   const arcade = house(b, {
     x: 8.2, z: 10.8, y: TOWN_Y, rot: 2, w: 4.8, d: 3.8, h: 2.8,
-    wall: 0xffd27a, roof: 0xe0645f, trim: 0xfff8e8, door: 0x5b4b8a, awning: 0x7bc6ff,
+    wall: 0xffd88a, roof: 0xe0645f, trim: 0xfff8e8, door: 0x5b4b8a, awning: 0x7bc6ff, ivy: true,
   });
   colliders.push(arcade.collider);
   labels.push({ text: 'Arcade', pos: arcade.top });
@@ -275,6 +324,22 @@ export async function createOutdoor(hooks: Hooks): Promise<Level & { labels: Lab
     lampSpots.push([lx, TOWN_Y, lz]);
   }
 
+  // string lights: round the plaza between the lamps, and over the café deck
+  const lampTop = (x: number, z: number) => new THREE.Vector3(x, TOWN_Y + 2.98, z);
+  const strings = makeStringLights([
+    [lampTop(-5.6, -4.6), lampTop(5.6, -4.6), 0.9],
+    [lampTop(5.6, -4.6), lampTop(5.6, 4.6), 0.9],
+    [lampTop(5.6, 4.6), lampTop(-5.6, 4.6), 0.9],
+    [lampTop(-5.6, 4.6), lampTop(-5.6, -4.6), 0.9],
+    [lampTop(-5.6, -4.6), lampTop(5.6, 4.6), 1.3],
+    [lampTop(5.6, -4.6), lampTop(-5.6, 4.6), 1.3],
+    [new THREE.Vector3(cafeFront + 0.05, TOWN_Y + 2.95, -3.6), lightPosts[0], 0.45],
+    [new THREE.Vector3(cafeFront + 0.05, TOWN_Y + 2.95, 2.0), lightPosts[1], 0.45],
+    [lightPosts[0], lampTop(-5.6, -4.6), 0.7],
+    [lightPosts[1], lampTop(-5.6, 4.6), 0.7],
+  ]);
+  scene.add(strings.group);
+
   /* ---------- boardwalk, dock and the ferry ---------- */
   for (let z = 10.6; z < 25; z += 0.42) {
     const wide = z > 21.6;
@@ -302,6 +367,9 @@ export async function createOutdoor(hooks: Hooks): Promise<Level & { labels: Lab
   for (const it of [bh, cafe, cinema, post, arcade]) lampSpots.push([it.door.x, TOWN_Y, it.door.z]);
   const glows = makeGlowPools(lampSpots);
   scene.add(glows.group);
+  // real lights for the lamps nearest to you (a fixed few keeps phones fast)
+  const lampLights = makeLampLights(lampSpots.slice(0, 9).map(([x, y, z]) => new THREE.Vector3(x, y + 3.2, z)), 6);
+  scene.add(lampLights.group);
   // sit on the end of the dock and watch the waves
   const dockSeat = new THREE.Vector3(0, DOCK_Y + 0.05, 24.75);
   interactables.push({
@@ -418,6 +486,15 @@ export async function createOutdoor(hooks: Hooks): Promise<Level & { labels: Lab
     rock(b, ex + (r() - 0.5) * 2, Math.max(-0.2, baseHeight(ex, ez)), ez + (r() - 0.5) * 1.5, 1.0 + r() * 1.4, 200 + i);
   }
 
+  // a meadow's worth of grass tufts and little flowers (instanced: cheap to draw)
+  scene.add(makeMeadow(r, (x, z) => {
+    const { dc, south } = coast(x, z);
+    const beachW = lerp(2.2, 6.2, smoothstep(-0.1, 0.9, south));
+    if (dc < beachW + 0.8) return false;
+    if (inBoardwalk(x, z) || onCafeDeck(x, z)) return false;
+    return !blocked(x, z, -0.45);
+  }, baseHeight));
+
   const statics = b.build(mats);
   scene.add(statics);
 
@@ -447,7 +524,7 @@ export async function createOutdoor(hooks: Hooks): Promise<Level & { labels: Lab
     id: 'town',
     title: 'Seaside town',
     scene,
-    rig: { distance: 18, minDistance: 8, maxDistance: 28, pitch: 50, yaw: 0, clamp: { minX: -22, maxX: 22, minZ: -24, maxZ: 22 } },
+    rig: { distance: 17, minDistance: 8, maxDistance: 28, pitch: 38, yaw: 0, clamp: { minX: -22, maxX: 22, minZ: -24, maxZ: 22 } },
     colliders,
     interactables,
     labels,
@@ -471,8 +548,12 @@ export async function createOutdoor(hooks: Hooks): Promise<Level & { labels: Lab
       water.uniforms.uShallow.value.copy(m.shallow);
       water.uniforms.uDeep.value.copy(m.deep);
       water.uniforms.uLight.value.copy(m.waterLight);
-      mats.glow.emissiveIntensity = THREE.MathUtils.lerp(0.0, 1.6, THREE.MathUtils.smoothstep(m.night, 0.15, 0.7));
-      glows.set(THREE.MathUtils.smoothstep(m.night, 0.25, 0.8));
+      const dark = THREE.MathUtils.smoothstep(m.night, 0.15, 0.75);
+      mats.glow.emissiveIntensity = THREE.MathUtils.lerp(0.0, 2.2, dark);
+      mats.lamp.emissiveIntensity = THREE.MathUtils.lerp(0.35, 5.0, dark);
+      glows.set(dark * 0.55);
+      strings.set(dark);
+      lampLights.set(dark);
       sky.apply(m, scene);
     },
     update(dt: number, t: number, player: THREE.Vector3) {
@@ -480,6 +561,8 @@ export async function createOutdoor(hooks: Hooks): Promise<Level & { labels: Lab
       sky.update(dt);
       beam.update(t, mood.night);
       fountainWater.update(t);
+      lampLights.update(player);
+      strings.update(t);
       ferry.position.y = Math.sin(t * 1.1) * 0.06;
       ferry.rotation.z = Math.sin(t * 0.8) * 0.02;
       const off = mood.sunDir.clone().multiplyScalar(40);
@@ -539,6 +622,139 @@ function fountain(b: Batch, x: number, y: number, z: number) {
   };
 }
 
+async function place(scene: THREE.Scene, url: string, x: number, y: number, z: number, ry: number, scale: number) {
+  try {
+    const m = await model(url, { scale });
+    m.root.position.set(x, y, z);
+    m.root.rotation.y = ry;
+    scene.add(m.root);
+    return m.root;
+  } catch {
+    return null;
+  }
+}
+
+/** Warm bulbs hanging on sagging wires. Bright bulbs bloom at night. */
+function makeStringLights(lines: Array<[THREE.Vector3, THREE.Vector3, number]>) {
+  const group = new THREE.Group();
+  const wireMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.8 });
+  const bulbs: THREE.Vector3[] = [];
+  for (const [a, b, sag] of lines) {
+    const pts: THREE.Vector3[] = [];
+    const n = 24;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const p = a.clone().lerp(b, t);
+      p.y -= Math.sin(t * Math.PI) * sag;
+      pts.push(p);
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.012, 4, false), wireMat);
+    group.add(tube);
+    const count = Math.max(4, Math.round(a.distanceTo(b) / 0.55));
+    for (let i = 1; i < count; i++) bulbs.push(curve.getPoint(i / count).add(new THREE.Vector3(0, -0.05, 0)));
+  }
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: true });
+  const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 8, 6), bulbMat, bulbs.length);
+  const m = new THREE.Matrix4();
+  const tints = [new THREE.Color(1, 0.78, 0.45), new THREE.Color(1, 0.62, 0.45), new THREE.Color(1, 0.85, 0.6)];
+  bulbs.forEach((p, i) => {
+    m.makeTranslation(p.x, p.y, p.z);
+    inst.setMatrixAt(i, m);
+    inst.setColorAt(i, tints[i % 3]);
+  });
+  group.add(inst);
+  let level = 0;
+  return {
+    group,
+    set(k: number) {
+      level = k;
+    },
+    update(t: number) {
+      // by day the bulbs are pale glass; after dark they glow (values above 1 bloom)
+      const glow = 0.9 + level * (3.2 + Math.sin(t * 2.1) * 0.15);
+      bulbMat.color.setRGB(glow, glow, glow);
+    },
+  };
+}
+
+/** A small pool of point lights that follow you, sitting in the nearest lamps. */
+function makeLampLights(spots: THREE.Vector3[], count: number) {
+  const group = new THREE.Group();
+  const lights: THREE.PointLight[] = [];
+  for (let i = 0; i < count; i++) {
+    const l = new THREE.PointLight(0xffc98a, 0, 10, 1.4);
+    l.position.set(0, -50, 0);
+    group.add(l);
+    lights.push(l);
+  }
+  let k = 0;
+  return {
+    group,
+    set(v: number) {
+      k = v;
+    },
+    update(player: THREE.Vector3) {
+      const near = spots
+        .map((p) => ({ p, d: Math.hypot(p.x - player.x, p.z - player.z) }))
+        .sort((a, b) => a.d - b.d);
+      lights.forEach((l, i) => {
+        const s = near[i];
+        if (!s || k < 0.01) {
+          l.intensity = 0;
+          return;
+        }
+        l.position.copy(s.p);
+        // fade lights out with distance so swapping lamps is never noticeable
+        l.intensity = 9 * k * THREE.MathUtils.smoothstep(26, 14, s.d);
+      });
+    },
+  };
+}
+
+function makeMeadow(r: () => number, ok: (x: number, z: number) => boolean, height: (x: number, z: number) => number) {
+  const group = new THREE.Group();
+  const tuftGeo = mergeGeometries([0, 1, 2].map((i) => {
+    const g = new THREE.ConeGeometry(0.05, 0.38 - i * 0.06, 4);
+    g.translate(0, (0.38 - i * 0.06) / 2, 0);
+    g.rotateZ((i - 1) * 0.35);
+    g.rotateY(i * 2.1);
+    return g;
+  }))!;
+  const tuftMat = new THREE.MeshStandardMaterial({ color: 0x6fb352, roughness: 1 });
+  const flowerGeo = new THREE.IcosahedronGeometry(0.06, 1);
+  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+  const tufts: THREE.Matrix4[] = [], flowers: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
+  const palette = [0xffffff, 0xfff1a8, 0xff9fbf, 0xc9a8ff, 0xffb37a, 0x9fd0ff].map((c) => new THREE.Color(c));
+  const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < 9000 && (tufts.length < 1400 || flowers.length < 900); i++) {
+    // cluster around a few random centres so it feels natural, not sprinkled
+    const x = (r() - 0.5) * 54, z = -26 + r() * 40;
+    if (!ok(x, z)) continue;
+    const y = height(x, z);
+    const s = 0.7 + r() * 0.8;
+    if (r() < 0.62 && tufts.length < 1400) {
+      tufts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, r() * 6), new THREE.Vector3(s, s, s)));
+    } else if (flowers.length < 900) {
+      const c = palette[Math.floor(r() * palette.length)];
+      for (let k = 0; k < 3; k++) {
+        const fx = x + (r() - 0.5) * 0.5, fz = z + (r() - 0.5) * 0.5;
+        flowers.push({ m: new THREE.Matrix4().makeTranslation(fx, y + 0.12 + r() * 0.12, fz), c });
+      }
+    }
+  }
+  const t = new THREE.InstancedMesh(tuftGeo, tuftMat, tufts.length);
+  tufts.forEach((m, i) => t.setMatrixAt(i, m));
+  const f = new THREE.InstancedMesh(flowerGeo, flowerMat, flowers.length);
+  flowers.forEach((o, i) => {
+    f.setMatrixAt(i, o.m);
+    f.setColorAt(i, o.c);
+  });
+  t.receiveShadow = f.receiveShadow = true;
+  group.add(t, f);
+  return group;
+}
+
 function makeGlowPools(spots: Array<[number, number, number]>) {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -577,24 +793,32 @@ function umbrellaSmall(b: Batch, x: number, y: number, z: number) {
 function makeBeam(lamp: THREE.Vector3) {
   const group = new THREE.Group();
   group.position.copy(lamp);
-  const geo = new THREE.ConeGeometry(2.4, 26, 16, 1, true);
-  geo.translate(0, -13, 0);
+  const geo = new THREE.ConeGeometry(1.1, 14, 16, 1, true);
+  geo.translate(0, -7, 0);
   geo.rotateZ(Math.PI / 2);
-  const mat = new THREE.MeshBasicMaterial({
+  const mk = () => new THREE.MeshBasicMaterial({
     color: 0xfff0b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
   });
-  const a = new THREE.Mesh(geo, mat);
-  const bb = new THREE.Mesh(geo, mat);
+  const ma = mk(), mb = mk();
+  const a = new THREE.Mesh(geo, ma);
+  const bb = new THREE.Mesh(geo, mb);
   bb.rotation.y = Math.PI;
   group.add(a, bb);
   const light = new THREE.PointLight(0xffe7a0, 0, 18, 1.5);
   group.add(light);
+  // which way the town is from the lighthouse: the beam fades out when facing it
+  const town = new THREE.Vector2(-lamp.x, -lamp.z).normalize();
   return {
     group,
     update(t: number, night: number) {
-      group.rotation.y = t * 0.5;
+      const ry = t * 0.5;
+      group.rotation.y = ry;
       const k = THREE.MathUtils.smoothstep(night, 0.3, 0.8);
-      mat.opacity = 0.16 * k;
+      // cone points along -x after rotateZ; work out where each half points
+      const dir = new THREE.Vector2(-Math.cos(ry), Math.sin(ry));
+      const away = (d: THREE.Vector2) => THREE.MathUtils.smoothstep(-d.dot(town), -0.2, 0.5);
+      ma.opacity = 0.14 * k * away(dir);
+      mb.opacity = 0.14 * k * away(dir.clone().negate());
       group.visible = k > 0.01;
       light.intensity = 8 * k;
     },

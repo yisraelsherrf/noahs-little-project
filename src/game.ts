@@ -12,12 +12,22 @@ import { createInterior } from './world/interior';
 import { moodAt, currentHour } from './world/sky';
 import { Hud } from './ui/hud';
 import { Panels } from './ui/panels';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 type Town = Awaited<ReturnType<typeof createOutdoor>>;
 type House = ReturnType<typeof createInterior> & { setNight(n: number): void };
 
 export class Game {
   private renderer: THREE.WebGLRenderer;
+  private composer!: EffectComposer;
+  private renderPass!: RenderPass;
+  private aoPass!: GTAOPass;
+  private bloomPass!: UnrealBloomPass;
+  private perf = { frames: 0, time: 0, checked: false };
   private cam = new FollowCamera();
   private input: Input;
   private hud: Hud;
@@ -46,6 +56,7 @@ export class Game {
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     app.appendChild(this.renderer.domElement);
+    this.setupComposer();
 
     this.hud = new Hud(app);
     this.panels = new Panels(app);
@@ -102,10 +113,44 @@ export class Game {
     }, 250);
   }
 
+  /** The finishing touches: soft contact shadows (AO) and glow around lights (bloom). */
+  private setupComposer() {
+    const q = new URLSearchParams(location.search).get('fx');
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+    this.renderPass = new RenderPass(new THREE.Scene(), this.cam.camera);
+    this.aoPass = new GTAOPass(new THREE.Scene(), this.cam.camera, innerWidth, innerHeight);
+    this.aoPass.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12 });
+    this.aoPass.blendIntensity = 0.85;
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.92);
+    this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.aoPass);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+    if (q === 'low') this.aoPass.enabled = false;
+    this.perf.checked = q === 'high' || q === 'low';
+  }
+
+  /** If the first few seconds run slowly on this device, drop the heaviest effect. */
+  private watchPerformance(dt: number) {
+    if (this.perf.checked) return;
+    this.perf.frames++;
+    this.perf.time += dt;
+    if (this.perf.time < 4) return;
+    this.perf.checked = true;
+    const fps = this.perf.frames / this.perf.time;
+    if (fps < 40) {
+      this.aoPass.enabled = false;
+      if (fps < 25) this.composer.setPixelRatio(Math.min(devicePixelRatio, 1.1));
+    }
+  }
+
   private setLevel(level: Level, from?: string) {
     this.level?.scene.remove(this.player.root, this.marker);
     this.level = level;
     level.scene.add(this.player.root, this.marker);
+    this.renderPass.scene = level.scene;
+    this.aoPass.scene = level.scene;
     const s = level.spawn(from);
     this.player.place(s.pos, s.heading);
     this.cam.setRig(level.rig, s.pos);
@@ -220,11 +265,13 @@ export class Game {
     this.level.update(dt, this.t, p);
     this.cam.update(dt, p);
     this.hud.updateLabels(this.cam.camera, p);
-    this.renderer.render(this.level.scene, this.cam.camera);
+    this.watchPerformance(dt);
+    this.composer.render(dt);
   }
 
   private resize() {
     this.renderer.setSize(innerWidth, innerHeight);
+    this.composer?.setSize(innerWidth, innerHeight);
     this.cam.resize();
   }
 }
