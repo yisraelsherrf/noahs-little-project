@@ -19,10 +19,6 @@ const COMING_SOON: Record<string, string> = {
   ferry: 'The ferry will take you on a little welcome tour soon ⛴️',
 };
 
-// little circling arrows for turning around the town
-const TURN_ICON = (dir: 1 | -1) =>
-  `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"${dir < 0 ? ' style="transform:scaleX(-1)"' : ''}><path d="M8.25 18.5 A7.5 7.5 0 1 1 18.5 8.25"/><path d="M19.1 3.3 L18.5 8.25 L13.9 6.3"/></svg>`;
-
 const WISHES = [
   'Plink! The coin sinks and the water sparkles. Your wish is safe here ✨',
   'The fountain keeps its secrets. Wish made ✨',
@@ -68,7 +64,6 @@ export class StoryApp {
   scene = 'town';
   /** which side of the town we look from: 0 front, 1 sea, 2 hill, 3 behind the café */
   side = 0;
-  private turnBtns: HTMLDivElement;
   private busy = false;
   private nightOverride: number | null = null;
 
@@ -89,19 +84,14 @@ export class StoryApp {
     const [zin, zout] = zoom.querySelectorAll('button');
     zin.addEventListener('click', () => this.stage.zoomStep(1.4));
     zout.addEventListener('click', () => this.stage.zoomStep(1 / 1.4));
-    this.turnBtns = div(
-      'turn-btns',
-      this.ui,
-      `<button class="round-btn show turn-l" aria-label="Turn left">${TURN_ICON(-1)}</button><button class="round-btn show turn-r" aria-label="Turn right">${TURN_ICON(1)}</button>`,
-    );
-    this.turnBtns.querySelector('.turn-l')!.addEventListener('click', () => this.turn(-1));
-    this.turnBtns.querySelector('.turn-r')!.addEventListener('click', () => this.turn(1));
+    // keep sliding past the edge of the picture to walk around to the next side
+    this.stage.onEdgeTurn = (dir) => this.turn(dir);
     addEventListener('keydown', (e) => {
       if (e.key === 'ArrowLeft') this.turn(-1);
       if (e.key === 'ArrowRight') this.turn(1);
     });
     this.toastEl = div('toast', this.ui);
-    this.hint = div('hint', this.ui, '<b>Tap a place</b> to walk there · <b>turn</b> with the arrows');
+    this.hint = div('hint', this.ui, '<b>Tap</b> a place to walk · <b>slide</b> to turn');
     this.loading = div(
       'loading',
       this.ui,
@@ -137,7 +127,7 @@ export class StoryApp {
     this.loading.classList.add('done');
     setTimeout(() => this.loading.remove(), 900);
     await this.stage.reveal({ zoom: 1.12 });
-    if (first === 'town' && !localStorage.getItem('olw.hinted')) this.hint.classList.add('show');
+    if (first === 'town' && !localStorage.getItem('olw.hinted.slide')) this.hint.classList.add('show');
     setInterval(() => this.applyTime(false), 60_000);
     // fetch the café pictures quietly in the background so going in is instant
     setTimeout(() => [CAFE_FRONT.day, CAFE_INSIDE.day].forEach(preload), 1500);
@@ -177,7 +167,7 @@ export class StoryApp {
     this.backBtn.classList.toggle('show', !!parent);
     this.backBtn.innerHTML = parent ? `<span>‹</span> ${BACK_LABEL[id]}` : '';
     this.timeBtn.classList.toggle('show', !!def.night);
-    this.turnBtns.classList.toggle('show', id === 'town');
+    this.stage.turnable = id === 'town';
     if (id === 'town') this.walkers.attach(def.walk!);
   }
 
@@ -227,7 +217,7 @@ export class StoryApp {
 
   private dismissHint() {
     this.hint.classList.remove('show');
-    localStorage.setItem('olw.hinted', '1');
+    localStorage.setItem('olw.hinted.slide', '1');
   }
 
   private spot(id: string) {

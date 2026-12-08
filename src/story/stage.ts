@@ -112,10 +112,17 @@ export class Stage {
   private drag: { id: number; x: number; y: number; sx: number; sy: number; moved: boolean; t: number } | null = null;
   /** time of the last drag, so the camera does not fight your finger */
   lastUserPan = -1e9;
+  /** whether sliding past the edge turns to the next side (only the town has sides) */
+  turnable = false;
+  /** how far past the edge you have slid, in pixels (the picture starts to turn) */
+  private over = 0;
+  private lastWheel = 0;
 
   onSpot: (id: string) => void = () => {};
   onTapGround: (p: Pt) => void = () => {};
   onFrame: (dt: number) => void = () => {};
+  /** slid far enough past the edge: turn 1 = right, -1 = left */
+  onEdgeTurn: (dir: 1 | -1) => void = () => {};
 
   constructor(parent: HTMLElement) {
     this.root = el('div', 'stage', parent);
@@ -138,6 +145,7 @@ export class Stage {
     this.root.addEventListener('pointerup', (e) => this.up(e));
     this.root.addEventListener('pointercancel', (e) => {
       this.pointers.delete(e.pointerId);
+      this.vx = this.vy = 0;
       this.drag = null;
       this.pinch = null;
     });
@@ -148,11 +156,8 @@ export class Stage {
         if (this.animating) return;
         // a trackpad pinch arrives as a wheel event with ctrl held
         if (e.ctrlKey) return this.zoomAt(e.clientX, e.clientY, this.z * Math.exp(-e.deltaY * 0.01));
-        this.tx -= e.deltaX;
-        this.ty -= e.deltaY;
-        this.lastUserPan = performance.now();
-        this.clamp();
-        this.apply();
+        this.lastWheel = performance.now();
+        this.panBy(-e.deltaX * 0.8, -e.deltaY);
       },
       { passive: false },
     );
@@ -176,6 +181,7 @@ export class Stage {
     const imgs = [def.day, def.night].filter(Boolean) as string[];
     await Promise.all(imgs.map(preload));
     this.def = def;
+    this.over = 0;
     this.dayImg.src = def.day;
     this.nightImg.src = def.night ?? '';
     this.nightImg.style.display = def.night ? '' : 'none';
@@ -392,23 +398,28 @@ export class Stage {
       c.style.opacity = src.style.opacity;
     }
     const ghostShade = el('div', 'stage-shade', ghost);
+    // carry on from however far the picture already leans
+    const a0 = this.overAngle();
+    const side = (deg: number) => this.boxSide(deg);
+    ghost.style.transform = side(a0);
+    this.over = 0;
     await this.load(def);
     const look = ready();
     if (look) this.centerOn(look);
     // the two pictures are two sides of a box that turns a quarter round
-    const R = Math.min(this.vw, this.ww) / 2;
-    this.root.style.perspective = `${Math.max(1100, R * 3.2)}px`;
-    const side = (deg: number) => `translateZ(${-R}px) rotateY(${deg.toFixed(2)}deg) translateZ(${R}px)`;
-    this.spin.style.transform = side(dir * 90);
+    const a1 = -dir * 90;
+    const left = Math.abs(a1 - a0) / 90;
+    this.spin.style.transform = side(a0 + dir * 90);
     await tween(
-      720,
+      Math.max(380, 720 * left),
       (t) => {
-        ghost.style.transform = side(-dir * 90 * t);
-        ghostShade.style.opacity = (0.55 * t).toFixed(3);
-        this.spin.style.transform = side(dir * 90 * (1 - t));
-        this.shade.style.opacity = (0.55 * (1 - t)).toFixed(3);
+        const a = a0 + (a1 - a0) * t;
+        ghost.style.transform = side(a);
+        ghostShade.style.opacity = ((Math.abs(a) / 90) * 0.55).toFixed(3);
+        this.spin.style.transform = side(a + dir * 90);
+        this.shade.style.opacity = ((Math.abs(a + dir * 90) / 90) * 0.55).toFixed(3);
       },
-      sineInOut,
+      a0 ? easeOut : sineInOut,
     );
     ghost.remove();
     this.spin.style.transform = '';
@@ -516,11 +527,74 @@ export class Stage {
     d.x = e.clientX;
     d.y = e.clientY;
     d.t = now;
+    this.panBy(dx, dy);
+  }
+
+  /**
+   * Move the picture by a finger's (or trackpad's) movement. Past the left or right
+   * edge the picture starts to turn instead, and far enough it turns to the next side.
+   */
+  private panBy(dx: number, dy: number) {
+    this.lastUserPan = performance.now();
+    if (this.over) {
+      if (Math.sign(dx) === Math.sign(this.over)) {
+        // still sliding past the edge: the picture resists a little, so a turn only happens on purpose
+        this.setOver(this.over + dx * 0.5);
+        return this.apply();
+      }
+      // sliding back undoes the lean first
+      const o = this.over + dx;
+      if (Math.sign(o) === Math.sign(this.over)) {
+        this.setOver(o);
+        dx = 0;
+      } else {
+        this.setOver(0);
+        dx = o;
+      }
+    }
     this.tx += dx;
     this.ty += dy;
-    this.lastUserPan = now;
+    const want = this.tx;
     this.clamp();
+    const lost = want - this.tx;
+    if (lost && this.turnable && !this.pinch && !this.animating) this.setOver(this.over + lost * 0.5);
     this.apply();
+  }
+
+  /** how far past the edge you slide before the town turns */
+  private get turnDistance() {
+    return Math.min(110, this.vw * 0.22);
+  }
+
+  private setOver(v: number) {
+    this.over = v;
+    if (Math.abs(v) >= this.turnDistance) {
+      // slid far enough: let go of the picture and turn
+      this.drag = null;
+      this.vx = this.vy = 0;
+      this.onEdgeTurn(v > 0 ? -1 : 1);
+      if (!this.animating) this.over = Math.sign(v) * this.turnDistance * 0.99;
+      return;
+    }
+    this.showOver();
+  }
+
+  /** the picture leans a little as you slide past the edge, like the start of a turn */
+  private overAngle() {
+    return 16 * Math.max(-1, Math.min(1, this.over / this.turnDistance));
+  }
+
+  private showOver() {
+    const a = this.overAngle();
+    this.spin.style.transform = Math.abs(a) < 0.01 ? '' : this.boxSide(a);
+    this.shade.style.opacity = (Math.abs(a) / 90 * 0.55).toFixed(3);
+  }
+
+  /** a picture as one side of a box that turns around its middle */
+  private boxSide(deg: number) {
+    const R = Math.min(this.vw, this.ww) / 2;
+    this.root.style.perspective = `${Math.max(1100, R * 3.2)}px`;
+    return `translateZ(${-R}px) rotateY(${deg.toFixed(2)}deg) translateZ(${R}px)`;
   }
 
   private up(e: PointerEvent) {
@@ -560,6 +634,12 @@ export class Stage {
   }
 
   private coast(dt: number) {
+    if (this.over && !this.drag && !this.animating && performance.now() - this.lastWheel > 150) {
+      // let go before the turn: lean back
+      this.over *= Math.pow(0.0004, dt);
+      if (Math.abs(this.over) < 0.5) this.over = 0;
+      this.showOver();
+    }
     if (this.drag || this.animating || (Math.abs(this.vx) < 5 && Math.abs(this.vy) < 5)) return;
     this.tx += this.vx * dt;
     this.ty += this.vy * dt;
