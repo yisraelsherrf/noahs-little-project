@@ -57,7 +57,8 @@ export class Panels {
     return this.wrap.classList.contains('show');
   }
 
-  private open(html: string) {
+  /** Show a card with this content. */
+  open(html: string) {
     this.card.innerHTML = `<button class="sheet-close" aria-label="Close">✕</button>${html}`;
     this.card.querySelector('.sheet-close')!.addEventListener('click', () => this.close());
     this.wrap.classList.add('show');

@@ -1,0 +1,456 @@
+// The storybook stage: shows one painted scene full-screen, lets you drag to
+// look around, and draws the little living touches on top of the painting
+// (lantern glow, twinkling bulbs, chimney smoke, steam, glints on the water).
+// Everything on the painting is placed in "scene coordinates": x and y from
+// 0 to 1 across the picture, so it stays glued to the art at any screen size.
+
+export type Pt = { x: number; y: number };
+
+export type Effect =
+  | { kind: 'glow'; at: Pt; size: number; color?: string; night?: boolean; flicker?: boolean }
+  | { kind: 'bulbs'; points: Pt[]; size?: number; night?: boolean }
+  | { kind: 'smoke'; at: Pt; size?: number }
+  | { kind: 'steam'; at: Pt; size?: number }
+  | { kind: 'glints'; points: Pt[]; size?: number }
+  | { kind: 'pulse'; at: Pt; size: number; colors: string[]; night?: boolean };
+
+export interface Spot {
+  id: string;
+  /** where the name tag points to */
+  at: Pt;
+  label?: string;
+  icon?: string;
+  /** a bigger invisible tap area around the thing itself (radius as a share of the picture width) */
+  hit?: Pt & { r: number };
+}
+
+export interface SceneDef {
+  id: string;
+  title: string;
+  icon: string;
+  /** picture width ÷ height */
+  aspect: number;
+  day: string;
+  night?: string;
+  /** where the view starts */
+  focus: Pt;
+  spots: Spot[];
+  effects: Effect[];
+}
+
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeIn = (t: number) => t * t * t;
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+function tween(ms: number, fn: (t: number) => void, curve = ease) {
+  return new Promise<void>((done) => {
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / ms);
+      fn(curve(t));
+      if (t < 1) requestAnimationFrame(step);
+      else done();
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement) {
+  const e = document.createElement(tag);
+  e.className = cls;
+  parent?.appendChild(e);
+  return e;
+}
+
+export class Stage {
+  readonly root: HTMLDivElement;
+  private backdrop: HTMLDivElement;
+  private world: HTMLDivElement;
+  private dayImg: HTMLImageElement;
+  private nightImg: HTMLImageElement;
+  private fxAlways: HTMLDivElement;
+  private fxNight: HTMLDivElement;
+  readonly actors: HTMLDivElement;
+  private spotLayer: HTMLDivElement;
+  private veil: HTMLDivElement;
+
+  def: SceneDef | null = null;
+  private vw = innerWidth;
+  private vh = innerHeight;
+  /** size of the picture on screen at zoom 1 */
+  ww = 1;
+  wh = 1;
+  private tx = 0;
+  private ty = 0;
+  private z = 1;
+  private vx = 0;
+  private vy = 0;
+  private animating = false;
+  private night = 0;
+
+  private drag: { id: number; x: number; y: number; sx: number; sy: number; moved: boolean; t: number } | null = null;
+  /** time of the last drag, so the camera does not fight your finger */
+  lastUserPan = -1e9;
+
+  onSpot: (id: string) => void = () => {};
+  onTapGround: (p: Pt) => void = () => {};
+  onFrame: (dt: number) => void = () => {};
+
+  constructor(parent: HTMLElement) {
+    this.root = el('div', 'stage', parent);
+    this.backdrop = el('div', 'stage-backdrop', this.root);
+    this.world = el('div', 'stage-world', this.root);
+    this.dayImg = el('img', 'stage-img', this.world);
+    this.nightImg = el('img', 'stage-img night', this.world);
+    this.dayImg.alt = this.nightImg.alt = '';
+    this.dayImg.draggable = this.nightImg.draggable = false;
+    this.fxAlways = el('div', 'fx', this.world);
+    this.fxNight = el('div', 'fx', this.world);
+    this.actors = el('div', 'actors', this.world);
+    this.spotLayer = el('div', 'spots', this.world);
+    this.veil = el('div', 'veil on', this.root);
+
+    this.root.addEventListener('pointerdown', (e) => this.down(e));
+    this.root.addEventListener('pointermove', (e) => this.move(e));
+    this.root.addEventListener('pointerup', (e) => this.up(e));
+    this.root.addEventListener('pointercancel', () => (this.drag = null));
+    this.root.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        if (this.animating) return;
+        this.tx -= e.deltaX;
+        this.ty -= e.deltaY;
+        this.lastUserPan = performance.now();
+        this.clamp();
+        this.apply();
+      },
+      { passive: false },
+    );
+    addEventListener('resize', () => this.layout());
+
+    let last = performance.now();
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      this.coast(dt);
+      this.onFrame(dt);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- building a scene ----------
+
+  /** Swap in a scene (hidden behind the veil). */
+  async load(def: SceneDef) {
+    const imgs = [def.day, def.night].filter(Boolean) as string[];
+    await Promise.all(imgs.map(preload));
+    this.def = def;
+    this.dayImg.src = def.day;
+    this.nightImg.src = def.night ?? '';
+    this.nightImg.style.display = def.night ? '' : 'none';
+    this.backdrop.style.backgroundImage = `url("${def.night && this.night > 0.5 ? def.night : def.day}")`;
+    this.fxAlways.innerHTML = '';
+    this.fxNight.innerHTML = '';
+    this.actors.innerHTML = '';
+    this.spotLayer.innerHTML = '';
+    for (const fx of def.effects) this.addEffect(fx);
+    for (const s of def.spots) this.addSpot(s);
+    this.setNight(this.night);
+    this.layout();
+    this.centerOn(def.focus);
+  }
+
+  /** 0 = day picture, 1 = evening picture. Scenes with one picture are always cozy-lit. */
+  setNight(n: number) {
+    this.night = n;
+    const hasNight = !!this.def?.night;
+    this.nightImg.style.opacity = hasNight ? n.toFixed(3) : '0';
+    this.fxNight.style.opacity = (hasNight ? n : 1).toFixed(3);
+    if (this.def) this.backdrop.style.backgroundImage = `url("${hasNight && n > 0.5 ? this.def.night : this.def.day}")`;
+  }
+
+  private addSpot(s: Spot) {
+    if (!s.label) return;
+    const b = el('button', 'spot', this.spotLayer);
+    b.dataset.spot = s.id;
+    b.style.left = `${s.at.x * 100}%`;
+    b.style.top = `${s.at.y * 100}%`;
+    b.innerHTML = `${s.icon ? `<span class="spot-icon">${s.icon}</span>` : ''}<span>${s.label}</span>`;
+  }
+
+  private place(e: HTMLElement, at: Pt, size?: number) {
+    e.style.left = `${at.x * 100}%`;
+    e.style.top = `${at.y * 100}%`;
+    if (size !== undefined) e.style.width = `${size * 100}%`;
+  }
+
+  private addEffect(fx: Effect) {
+    const night = 'night' in fx && fx.night;
+    const layer = night ? this.fxNight : this.fxAlways;
+    switch (fx.kind) {
+      case 'glow': {
+        const g = el('div', 'fx-glow' + (fx.flicker ? ' flicker' : ''), layer);
+        this.place(g, fx.at, fx.size);
+        if (fx.color) g.style.setProperty('--c', fx.color);
+        g.style.animationDuration = `${rand(2.2, 4.2).toFixed(2)}s`;
+        g.style.animationDelay = `${-rand(0, 4).toFixed(2)}s`;
+        break;
+      }
+      case 'pulse': {
+        fx.colors.forEach((c, i) => {
+          const g = el('div', 'fx-glow pulse', layer);
+          this.place(g, fx.at, fx.size);
+          g.style.setProperty('--c', c);
+          g.style.animationDuration = `${fx.colors.length * 1.6}s`;
+          g.style.animationDelay = `${-i * 1.6}s`;
+        });
+        break;
+      }
+      case 'bulbs': {
+        for (const p of fx.points) {
+          const b = el('div', 'fx-bulb', layer);
+          this.place(b, p, fx.size ?? 0.022);
+          b.style.animationDuration = `${rand(1.8, 3.6).toFixed(2)}s`;
+          b.style.animationDelay = `${-rand(0, 3.6).toFixed(2)}s`;
+        }
+        break;
+      }
+      case 'smoke':
+      case 'steam': {
+        const wrap = el('div', fx.kind === 'smoke' ? 'fx-smoke' : 'fx-steam', layer);
+        this.place(wrap, fx.at, fx.size ?? (fx.kind === 'smoke' ? 0.05 : 0.025));
+        const n = fx.kind === 'smoke' ? 4 : 3;
+        const dur = fx.kind === 'smoke' ? 7 : 3.6;
+        for (let i = 0; i < n; i++) {
+          const p = el('i', '', wrap);
+          p.style.animationDuration = `${dur}s`;
+          p.style.animationDelay = `${(-dur * i) / n}s`;
+        }
+        break;
+      }
+      case 'glints': {
+        for (const p of fx.points) {
+          const g = el('div', 'fx-glint', layer);
+          this.place(g, p, fx.size ?? 0.018);
+          g.style.animationDuration = `${rand(2.6, 5.2).toFixed(2)}s`;
+          g.style.animationDelay = `${-rand(0, 5).toFixed(2)}s`;
+        }
+        break;
+      }
+    }
+  }
+
+  // ---------- camera ----------
+
+  private layout() {
+    this.vw = innerWidth;
+    this.vh = innerHeight;
+    if (!this.def) return;
+    const a = this.def.aspect;
+    // cover the screen; on wide screens don't blow it up endlessly, show a soft blurred edge instead
+    this.wh = Math.max(this.vh, Math.min(this.vw / a, this.vh * 1.35));
+    this.ww = this.wh * a;
+    this.world.style.width = `${this.ww}px`;
+    this.world.style.height = `${this.wh}px`;
+    this.clamp();
+    this.apply();
+  }
+
+  /** screen position of a scene point */
+  toScreen(p: Pt): Pt {
+    return { x: this.tx + p.x * this.ww * this.z, y: this.ty + p.y * this.wh * this.z };
+  }
+  toScene(sx: number, sy: number): Pt {
+    return { x: (sx - this.tx) / (this.ww * this.z), y: (sy - this.ty) / (this.wh * this.z) };
+  }
+
+  centerOn(p: Pt, z = 1) {
+    this.z = z;
+    this.tx = this.vw / 2 - p.x * this.ww * z;
+    this.ty = this.vh / 2 - p.y * this.wh * z;
+    this.vx = this.vy = 0;
+    if (z === 1) this.clamp();
+    this.apply();
+  }
+
+  /** gently move the view by this many pixels (used to follow the walkers) */
+  nudge(dx: number, dy: number) {
+    if (this.animating || this.drag) return;
+    this.tx += dx;
+    this.ty += dy;
+    this.clamp();
+    this.apply();
+  }
+
+  async panTo(p: Pt, ms = 600) {
+    const fx = this.tx, fy = this.ty;
+    this.centerOn(p);
+    const gx = this.tx, gy = this.ty;
+    this.tx = fx;
+    this.ty = fy;
+    this.animating = true;
+    await tween(ms, (t) => {
+      this.tx = fx + (gx - fx) * t;
+      this.ty = fy + (gy - fy) * t;
+      this.apply();
+    });
+    this.animating = false;
+  }
+
+  private clamp() {
+    const w = this.ww * this.z, h = this.wh * this.z;
+    this.tx = w <= this.vw ? (this.vw - w) / 2 : Math.min(0, Math.max(this.vw - w, this.tx));
+    this.ty = h <= this.vh ? (this.vh - h) / 2 : Math.min(0, Math.max(this.vh - h, this.ty));
+  }
+
+  private apply() {
+    this.world.style.transform = `translate3d(${this.tx.toFixed(2)}px, ${this.ty.toFixed(2)}px, 0) scale(${this.z.toFixed(4)})`;
+  }
+
+  // ---------- transitions ----------
+
+  /** Dive into a point of the picture and cover the screen. */
+  async diveInto(p: Pt) {
+    this.animating = true;
+    const z0 = this.z, start = this.toScreen(p);
+    const z1 = 2.6;
+    this.veil.classList.remove('on');
+    await tween(
+      700,
+      (t) => {
+        this.z = z0 + (z1 - z0) * t;
+        // the point slides to the middle of the screen while we zoom
+        const sx = start.x + (this.vw / 2 - start.x) * t;
+        const sy = start.y + (this.vh / 2 - start.y) * t;
+        this.tx = sx - p.x * this.ww * this.z;
+        this.ty = sy - p.y * this.wh * this.z;
+        this.apply();
+        this.veil.style.opacity = Math.max(0, (t - 0.45) / 0.55).toFixed(3);
+      },
+      easeIn,
+    );
+    this.veil.style.opacity = '1';
+    this.animating = false;
+  }
+
+  /** Reveal the current scene, settling in from a slight zoom (or from far in, when stepping back out). */
+  async reveal(from: { at?: Pt; zoom?: number; to?: Pt } = {}) {
+    if (!this.def) return;
+    this.animating = true;
+    const to = from.to ?? this.def.focus;
+    const at = from.at ?? to;
+    const z0 = from.zoom ?? 1.18;
+    this.centerOn(to);
+    const gx = this.tx, gy = this.ty;
+    await tween(
+      from.zoom && from.zoom > 1.5 ? 900 : 650,
+      (t) => {
+        this.z = z0 + (1 - z0) * t;
+        const cx = at.x + (to.x - at.x) * t;
+        const cy = at.y + (to.y - at.y) * t;
+        this.tx = this.vw / 2 - cx * this.ww * this.z;
+        this.ty = this.vh / 2 - cy * this.wh * this.z;
+        if (t === 1) {
+          this.tx = gx;
+          this.ty = gy;
+        }
+        this.apply();
+        this.veil.style.opacity = (1 - Math.min(1, t * 1.6)).toFixed(3);
+      },
+      easeOut,
+    );
+    this.veil.style.opacity = '0';
+    this.z = 1;
+    this.clamp();
+    this.apply();
+    this.animating = false;
+  }
+
+  // ---------- touch ----------
+
+  private down(e: PointerEvent) {
+    if ((e.target as HTMLElement).closest('.ui')) return;
+    this.root.setPointerCapture(e.pointerId);
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, t: performance.now() };
+    this.vx = this.vy = 0;
+  }
+
+  private move(e: PointerEvent) {
+    const d = this.drag;
+    if (!d || d.id !== e.pointerId || this.animating) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 7) d.moved = true;
+    if (!d.moved) return;
+    const now = performance.now();
+    const dt = Math.max(1, now - d.t);
+    this.vx = 0.8 * (dx / dt) * 1000 + 0.2 * this.vx;
+    this.vy = 0.8 * (dy / dt) * 1000 + 0.2 * this.vy;
+    d.x = e.clientX;
+    d.y = e.clientY;
+    d.t = now;
+    this.tx += dx;
+    this.ty += dy;
+    this.lastUserPan = now;
+    this.clamp();
+    this.apply();
+  }
+
+  private up(e: PointerEvent) {
+    const d = this.drag;
+    this.drag = null;
+    if (!d || d.id !== e.pointerId) return;
+    if (d.moved) {
+      if (performance.now() - d.t > 80) this.vx = this.vy = 0;
+      return;
+    }
+    if (this.animating) return;
+    // a tap: name tags first, then the bigger tap areas, then the ground
+    const hitEl = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    const tag = hitEl?.closest<HTMLElement>('[data-spot]');
+    if (tag) return this.onSpot(tag.dataset.spot!);
+    const p = this.toScene(e.clientX, e.clientY);
+    const a = this.def?.aspect ?? 1;
+    let best: Spot | null = null;
+    let bestD = Infinity;
+    for (const s of this.def?.spots ?? []) {
+      if (!s.hit) continue;
+      const dd = Math.hypot(p.x - s.hit.x, (p.y - s.hit.y) / a);
+      if (dd < s.hit.r && dd < bestD) {
+        best = s;
+        bestD = dd;
+      }
+    }
+    if (best) this.onSpot(best.id);
+    else this.onTapGround(p);
+  }
+
+  private coast(dt: number) {
+    if (this.drag || this.animating || (Math.abs(this.vx) < 5 && Math.abs(this.vy) < 5)) return;
+    this.tx += this.vx * dt;
+    this.ty += this.vy * dt;
+    const k = Math.pow(0.04, dt);
+    this.vx *= k;
+    this.vy *= k;
+    this.lastUserPan = performance.now();
+    this.clamp();
+    this.apply();
+  }
+}
+
+const cache = new Map<string, Promise<void>>();
+export function preload(src: string) {
+  let p = cache.get(src);
+  if (!p) {
+    p = new Promise<void>((res) => {
+      const i = new Image();
+      i.onload = () => (i.decode ? i.decode().catch(() => {}).then(() => res()) : res());
+      i.onerror = () => res();
+      i.src = src;
+    });
+    cache.set(src, p);
+  }
+  return p;
+}
