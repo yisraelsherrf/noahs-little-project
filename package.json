@@ -1,0 +1,21 @@
+{
+  "name": "noahs-little-project",
+  "version": "0.1.0",
+  "description": "A cozy little seaside town for two",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host",
+    "check": "tsc"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  },
+  "dependencies": {
+    "@fontsource/pixelify-sans": "^5.3.1",
+    "@fontsource/silkscreen": "^5.3.1"
+  },
+  "private": true,
+  "type": "module"
+}
