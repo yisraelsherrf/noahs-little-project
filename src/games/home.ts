@@ -268,7 +268,7 @@ export class KitchenCard extends HomeCard {
               <button class="g-link" data-cook>stir again</button></div></div>`
           : '<button class="btn primary" data-cook>What should we cook? 🥄</button>'
       }
-      <div class="tabs"><button class="tab ${this.tab === 'try' ? 'on' : ''}" data-tab="try">To try (${open.length})</button>
+      <div class="tabs nav"><button class="tab ${this.tab === 'try' ? 'on' : ''}" data-tab="try">To try (${open.length})</button>
         <button class="tab ${this.tab === 'made' ? 'on' : ''}" data-tab="made">We made it (${made.length})</button></div>
       ${
         this.tab === 'try'

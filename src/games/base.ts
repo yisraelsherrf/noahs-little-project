@@ -34,11 +34,14 @@ export abstract class SharedCard<S extends { people: People }> {
 
   /** which part of the card to show first (when opened from a spot inside a place) */
   protected section: string | undefined;
+  /** opened from one thing in a room: the card is about just that thing, and wears its name */
+  private as: { icon: string; title: string } | undefined;
 
   /** open the card (asking who you are first, the first time on this device) */
-  open(section?: string) {
+  open(section?: string, as?: { icon: string; title: string }) {
     this.section = section;
-    this.panels.open('<div class="guess" data-card></div>');
+    this.as = section ? as : undefined;
+    this.panels.open(`<div class="guess ${section ? 'solo' : ''}" data-card></div>`);
     this.root = this.panels.el.querySelector<HTMLElement>('[data-card]');
     this.state = null;
     this.shownKey = '';
@@ -67,7 +70,7 @@ export abstract class SharedCard<S extends { people: People }> {
   }
 
   protected head(sub = '') {
-    return `<div class="sheet-icon">${this.icon}</div><h2>${this.title}</h2>${sub}`;
+    return `<div class="sheet-icon">${this.as?.icon ?? this.icon}</div><h2>${this.as?.title ?? this.title}</h2>${sub}`;
   }
 
   // ---------- who's here ----------

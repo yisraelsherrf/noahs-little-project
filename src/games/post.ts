@@ -59,7 +59,7 @@ export class PostCard extends SharedCard<LettersState> {
     const { them } = this.names();
     const waiting = s.inbox.filter((l) => !l.sealed && !l.opened).length;
     const tabs = `
-      <div class="tabs">
+      <div class="tabs nav">
         <button class="tab ${this.tab === 'mailbox' ? 'on' : ''}" data-tab="mailbox">Mailbox${waiting ? ` <span class="badge">${waiting}</span>` : ''}</button>
         <button class="tab ${this.tab === 'write' ? 'on' : ''}" data-tab="write">Write</button>
         <button class="tab ${this.tab === 'sent' ? 'on' : ''}" data-tab="sent">Sent</button>

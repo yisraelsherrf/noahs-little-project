@@ -66,7 +66,7 @@ export class CinemaCard extends SharedCard<MoviesState> {
     return `
       ${this.head('<p class="muted">What are we in the mood for?</p>')}
       ${this.errorHtml()}
-      <div class="tabs"><button class="tab" data-view="list">Our list</button><button class="tab on" data-view="ideas">Suggestions</button></div>
+      <div class="tabs nav"><button class="tab" data-view="list">Our list</button><button class="tab on" data-view="ideas">Suggestions</button></div>
       <div class="reel-moods">${FILM_MOODS.map((m) => `<button class="g-pill ${this.mood === m.key ? 'on' : ''}" data-mood="${m.key}">${m.label}</button>`).join('')}</div>
       ${
         this.mood
@@ -116,7 +116,7 @@ export class CinemaCard extends SharedCard<MoviesState> {
     return `
       ${this.head('<p class="muted">Movie nights for two.</p>')}
       ${this.errorHtml()}
-      <div class="tabs"><button class="tab on" data-view="list">Our list</button><button class="tab" data-view="ideas">Suggestions</button></div>
+      <div class="tabs nav"><button class="tab on" data-view="list">Our list</button><button class="tab" data-view="ideas">Suggestions</button></div>
       ${spinner}
       ${toRate ? `<p class="lv-label">How was it?</p><ul class="sg-list mv-watched">${toRate}</ul>` : ''}
       ${s.list.length > 1 && !this.spinning ? `<button class="btn primary" data-spin>🎲 ${pick ? 'Pick another' : "Pick tonight's movie"}</button>` : ''}

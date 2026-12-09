@@ -23,7 +23,7 @@ export type Effect =
   /** stars that come and go */
   | { kind: 'stars'; rect: Rect; count: number; night?: boolean }
   /** a piece of the painting that breathes, bobs or sways */
-  | { kind: 'patch'; rect: Rect; move: 'breathe' | 'bob' | 'sway' | 'wag'; slow?: number }
+  | { kind: 'patch'; rect: Rect; move: 'breathe' | 'bob' | 'sway' | 'wag' | 'rustle'; slow?: number }
   /** a window: whatever the weather is doing shows through it */
   | { kind: 'window'; rect: Rect; round?: boolean }
   /** a sleeping someone */
@@ -66,6 +66,8 @@ export interface SceneDef {
   icon: string;
   /** picture width ÷ height */
   aspect: number;
+  /** under the open sky, even with one picture: snow and rain fall here */
+  open?: boolean;
   day: string;
   night?: string;
   /** where the view starts */
@@ -150,6 +152,7 @@ export class Stage {
   private dayImg: HTMLImageElement;
   private nightImg: HTMLImageElement;
   private fxAlways: HTMLDivElement;
+  private tint!: HTMLElement;
   private fxDay: HTMLDivElement;
   private sky: HTMLCanvasElement;
   private weather: Weather = 'clear';
@@ -201,6 +204,7 @@ export class Stage {
     this.nightImg = el('img', 'stage-img night', this.world);
     this.dayImg.alt = this.nightImg.alt = '';
     this.dayImg.draggable = this.nightImg.draggable = false;
+    this.tint = el('div', 'night-tint', this.world);
     this.fxDay = el('div', 'fx', this.world);
     this.fxAlways = el('div', 'fx', this.world);
     this.fxNight = el('div', 'fx', this.world);
@@ -261,7 +265,7 @@ export class Stage {
     this.fxDay.innerHTML = '';
     this.fxAlways.innerHTML = '';
     this.fxNight.innerHTML = '';
-    this.root.classList.toggle('outdoors', !!def.night);
+    this.root.classList.toggle('outdoors', !!def.night || !!def.open);
     this.root.dataset.weather = this.weather;
     this.actors.innerHTML = '';
     this.spotLayer.innerHTML = '';
@@ -279,6 +283,9 @@ export class Stage {
     this.nightImg.style.opacity = hasNight ? n.toFixed(3) : '0';
     this.fxNight.style.opacity = (hasNight ? n : 1).toFixed(3);
     this.fxDay.style.opacity = (hasNight ? 1 - n : 0).toFixed(3);
+    // a room has one picture: at night it is dimmed, and the lamps and fairy lights do the rest
+    this.tint.style.opacity = (hasNight ? 0 : n * 0.62).toFixed(3);
+    this.root.style.setProperty('--night', (hasNight ? 0 : n).toFixed(3));
     if (this.def) this.backdrop.style.backgroundImage = `url("${hasNight && n > 0.5 ? this.def.night : this.def.day}")`;
   }
 
@@ -323,7 +330,7 @@ export class Stage {
 
   private drawWeather(dt: number) {
     const cv = this.sky;
-    const on = this.weather !== 'clear' && !!this.def?.night && !(this.weather === 'fireflies' && this.night < 0.5);
+    const on = this.weather !== 'clear' && (!!this.def?.night || !!this.def?.open) && !(this.weather === 'fireflies' && this.night < 0.5);
     if (!on) {
       if (cv.width) cv.width = 0;
       return;
@@ -462,7 +469,7 @@ export class Stage {
             st.style.top = `${(i / n) * 100}%`;
             st.style.height = `${100 / n + 0.6}%`;
             this.slice(st, src, { x: fx.rect.x, y: fx.rect.y + i * h, w: fx.rect.w, h });
-            st.style.setProperty('--amp', `${((fx.amp ?? 0.0035) / fx.rect.w) * 100 * (0.6 + (i / n) * 0.8)}%`);
+            st.style.setProperty('--amp', `${((fx.amp ?? 0.0055) / fx.rect.w) * 100 * (0.6 + (i / n) * 0.8)}%`);
             st.style.animationDuration = `${(3.4 + (i % 3) * 0.5).toFixed(2)}s`;
             st.style.animationDelay = `${(-i * 0.37).toFixed(2)}s`;
           }
@@ -695,13 +702,13 @@ export class Stage {
     const left = Math.abs(a1 - a0) / 90;
     this.spin.style.transform = side(a0 + dir * 90);
     await tween(
-      Math.max(380, 720 * left),
+      Math.max(340, 620 * left),
       (t) => {
         const a = a0 + (a1 - a0) * t;
         ghost.style.transform = side(a);
-        ghostShade.style.opacity = ((Math.abs(a) / 90) * 0.55).toFixed(3);
+        ghostShade.style.opacity = ((Math.abs(a) / 90) * 0.2).toFixed(3);
         this.spin.style.transform = side(a + dir * 90);
-        this.shade.style.opacity = ((Math.abs(a + dir * 90) / 90) * 0.55).toFixed(3);
+        this.shade.style.opacity = ((Math.abs(a + dir * 90) / 90) * 0.2).toFixed(3);
       },
       a0 ? easeOut : sineInOut,
     );
@@ -872,14 +879,15 @@ export class Stage {
   private showOver() {
     const a = this.overAngle();
     this.spin.style.transform = Math.abs(a) < 0.01 ? '' : this.boxSide(a);
-    this.shade.style.opacity = (Math.abs(a) / 90 * 0.55).toFixed(3);
+    this.shade.style.opacity = (Math.abs(a) / 90 * 0.2).toFixed(3);
   }
 
   /** a picture as one side of a box that turns around its middle */
   private boxSide(deg: number) {
-    const R = Math.min(this.vw, this.ww) / 2;
-    this.root.style.perspective = `${Math.max(1100, R * 3.2)}px`;
-    return `translateZ(${-R}px) rotateY(${deg.toFixed(2)}deg) translateZ(${R}px)`;
+    // a calm glide: the pictures sit side by side and slide past, dipping back a touch on the way
+    const f = deg / 90;
+    const dip = 1 - 0.035 * Math.sin(Math.PI * Math.min(1, Math.abs(f)));
+    return `translate3d(${(f * 100).toFixed(3)}%, 0, 0) scale(${dip.toFixed(4)})`;
   }
 
   private up(e: PointerEvent) {

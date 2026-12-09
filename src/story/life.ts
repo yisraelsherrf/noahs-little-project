@@ -7,6 +7,9 @@ const r = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
 
 export const LIFE: Record<string, Effect[]> = {
   town: [
+    { kind: 'patch', rect: r(0, 0, 0.75, 0.2), move: 'rustle', slow: 7 },
+    { kind: 'patch', rect: r(0, 0.72, 0.2, 0.26), move: 'rustle', slow: 5.5 },
+    { kind: 'patch', rect: r(0.58, 0.87, 0.22, 0.1), move: 'rustle', slow: 6 },
     { kind: 'water', rect: r(0.66, 0.535, 0.34, 0.075) },
     { kind: 'water', rect: r(0.8, 0.69, 0.2, 0.1) },
     { kind: 'water', rect: r(0.86, 0.268, 0.14, 0.035) },
@@ -16,6 +19,9 @@ export const LIFE: Record<string, Effect[]> = {
     { kind: 'beam', at: { x: 0.741, y: 0.212 }, size: 0.9 },
   ],
   'town-sea': [
+    { kind: 'patch', rect: r(0, 0.17, 0.25, 0.14), move: 'rustle', slow: 7 },
+    { kind: 'patch', rect: r(0.8, 0.2, 0.2, 0.12), move: 'rustle', slow: 6 },
+    { kind: 'patch', rect: r(0.8, 0.92, 0.2, 0.08), move: 'rustle', slow: 5 },
     { kind: 'water', rect: r(0, 0.7, 0.6, 0.2) },
     { kind: 'water', rect: r(0.06, 0.53, 0.4, 0.055) },
     { kind: 'water', rect: r(0.62, 0.76, 0.38, 0.1) },
@@ -25,6 +31,9 @@ export const LIFE: Record<string, Effect[]> = {
     { kind: 'beam', at: { x: 0.865, y: 0.475 }, size: 1.1 },
   ],
   'town-hill': [
+    { kind: 'patch', rect: r(0.3, 0.08, 0.7, 0.16), move: 'rustle', slow: 7 },
+    { kind: 'patch', rect: r(0.17, 0.6, 0.25, 0.12), move: 'rustle', slow: 6 },
+    { kind: 'patch', rect: r(0.6, 0.75, 0.4, 0.2), move: 'rustle', slow: 5.5 },
     { kind: 'water', rect: r(0, 0.24, 0.6, 0.035) },
     { kind: 'water', rect: r(0, 0.34, 0.2, 0.09) },
     { kind: 'patch', rect: r(0.2, 0.275, 0.2, 0.05), move: 'bob' },
@@ -33,6 +42,9 @@ export const LIFE: Record<string, Effect[]> = {
     { kind: 'beam', at: { x: 0.075, y: 0.56 }, size: 1.1 },
   ],
   'town-cafe': [
+    { kind: 'patch', rect: r(0, 0.05, 0.7, 0.17), move: 'rustle', slow: 7 },
+    { kind: 'patch', rect: r(0.05, 0.72, 0.3, 0.14), move: 'rustle', slow: 5.5 },
+    { kind: 'patch', rect: r(0.6, 0.88, 0.4, 0.12), move: 'rustle', slow: 6 },
     { kind: 'water', rect: r(0.62, 0.25, 0.38, 0.06) },
     { kind: 'water', rect: r(0.86, 0.4, 0.14, 0.1) },
     { kind: 'stars', rect: r(0.55, 0.01, 0.45, 0.15), count: 18, night: true },
@@ -70,19 +82,24 @@ export const LIFE: Record<string, Effect[]> = {
     { kind: 'patch', rect: r(0.6, 0.34, 0.14, 0.1), move: 'sway', slow: 8.5 },
   ],
   'travel-inside': [
-    { kind: 'water', rect: r(0.03, 0.525, 0.4, 0.06) },
-    { kind: 'water', rect: r(0.05, 0.42, 0.14, 0.07) },
-    { kind: 'patch', rect: r(0.1, 0.415, 0.5, 0.105), move: 'bob' },
-    { kind: 'birds', rect: r(0.1, 0.27, 0.55, 0.1) },
-    { kind: 'patch', rect: r(0.08, 0.28, 0.16, 0.08), move: 'sway', slow: 6 },
-    { kind: 'patch', rect: r(0.75, 0.22, 0.14, 0.08), move: 'sway', slow: 7.5 },
+    { kind: 'water', rect: r(0, 0.435, 0.55, 0.05) },
+    { kind: 'water', rect: r(0.12, 0.555, 0.42, 0.1) },
+    { kind: 'water', rect: r(0.16, 0.66, 0.3, 0.06) },
+    { kind: 'patch', rect: r(0, 0.455, 0.5, 0.1), move: 'bob' },
+    { kind: 'birds', rect: r(0.1, 0.3, 0.5, 0.08) },
+    { kind: 'patch', rect: r(0, 0.3, 0.12, 0.11), move: 'sway', slow: 6 },
   ],
   'cinema-inside': [{ kind: 'stars', rect: r(0.4, 0.35, 0.36, 0.11), count: 16 }],
   'post-inside': [
-    { kind: 'window', rect: r(0.1, 0.3, 0.26, 0.21) },
-    { kind: 'patch', rect: r(0.3, 0.3, 0.1, 0.07), move: 'sway', slow: 7 },
+    { kind: 'window', rect: r(0, 0.345, 0.27, 0.24) },
+    { kind: 'patch', rect: r(0.38, 0.33, 0.2, 0.1), move: 'sway', slow: 7 },
+    { kind: 'patch', rect: r(0.25, 0.4, 0.11, 0.07), move: 'sway', slow: 6 },
   ],
-  'arcade-inside': [{ kind: 'window', rect: r(0.34, 0.345, 0.16, 0.09) }],
+  'arcade-inside': [
+    { kind: 'window', rect: r(0.29, 0.355, 0.16, 0.1) },
+    { kind: 'patch', rect: r(0.62, 0.36, 0.12, 0.08), move: 'sway', slow: 7 },
+    { kind: 'patch', rect: r(0.78, 0.2, 0.16, 0.12), move: 'sway', slow: 8 },
+  ],
 };
 
 /**

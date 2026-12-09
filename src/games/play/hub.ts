@@ -86,7 +86,7 @@ export class PlayCard extends SharedCard<PlayState> {
       ${this.head('<p class="muted">Little games for two. Play together or whenever you each have a minute.</p>')}
       ${this.errorHtml()}
       ${waiting.length ? `<p class="lv-label">Waiting for you</p><ul class="pl-list">${waiting.map((g) => tile(g)).join('')}</ul>` : ''}
-      <div class="tabs">${CATS.map((c) => `<button class="tab ${this.cat === c.key ? 'on' : ''}" data-cat="${c.key}">${c.label}${GAMES.some((g) => g.cat === c.key && turn.has(g.kind)) && this.cat !== c.key ? ' <span class="badge">!</span>' : ''}</button>`).join('')}</div>
+      <div class="tabs nav">${CATS.map((c) => `<button class="tab ${this.cat === c.key ? 'on' : ''}" data-cat="${c.key}">${c.label}${GAMES.some((g) => g.cat === c.key && turn.has(g.kind)) && this.cat !== c.key ? ' <span class="badge">!</span>' : ''}</button>`).join('')}</div>
       <ul class="pl-list">${list.map((g) => tile(g)).join('')}${this.cat === 'play' ? CLASSICS.map((g) => tile(g, true)).join('') : ''}</ul>
       ${this.footer()}`;
   }

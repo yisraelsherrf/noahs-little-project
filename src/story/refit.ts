@@ -60,6 +60,38 @@ const FIT: Record<string, Fit> = {
       { kind: 'glints', size: 0.016, points: [{ x: 0.03, y: 0.5 }, { x: 0.07, y: 0.51 }, { x: 0.82, y: 0.5 }, { x: 0.9, y: 0.515 }, { x: 0.27, y: 0.51 }, { x: 0.62, y: 0.505 }, { x: 0.95, y: 0.5 }] },
     ],
   },
+  'post-inside': {
+    spots: { 'post:mailbox': [0.6, 0.405], 'post:write': [0.13, 0.6], 'post:sent': [0.77, 0.685] },
+    effects: [
+      { kind: 'bulbs', size: 0.024, points: [{ x: 0.964, y: 0.222 }, { x: 0.337, y: 0.247 }, { x: 0.182, y: 0.267 }, { x: 0.147, y: 0.276 }, { x: 0.521, y: 0.276 }, { x: 0.042, y: 0.279 }, { x: 0.972, y: 0.279 }, { x: 0.22, y: 0.28 }, { x: 0.094, y: 0.281 }, { x: 0.928, y: 0.289 }, { x: 0.484, y: 0.292 }, { x: 0.262, y: 0.294 }, { x: 0.549, y: 0.296 }, { x: 0.878, y: 0.3 }, { x: 0.229, y: 0.301 }, { x: 0.449, y: 0.301 }, { x: 0.309, y: 0.304 }, { x: 0.597, y: 0.304 }, { x: 0.402, y: 0.307 }, { x: 0.826, y: 0.307 }, { x: 0.653, y: 0.31 }, { x: 0.767, y: 0.311 }, { x: 0.71, y: 0.312 }, { x: 0.268, y: 0.327 }, { x: 0.262, y: 0.326 }] },
+      { kind: 'glow', at: { x: 0.27, y: 0.345 }, size: 0.13, flicker: true },
+      { kind: 'glow', at: { x: 0.94, y: 0.335 }, size: 0.13, flicker: true },
+      { kind: 'glow', at: { x: 0.62, y: 0.425 }, size: 0.06, flicker: true },
+      { kind: 'glow', at: { x: 0.93, y: 0.42 }, size: 0.06, flicker: true },
+      { kind: 'glow', at: { x: 0.08, y: 0.555 }, size: 0.09, flicker: true },
+      { kind: 'glow', at: { x: 0.1, y: 0.47 }, size: 0.26, color: WARM },
+    ],
+  },
+  'arcade-inside': {
+    spots: { 'arcade:claw': [0.1, 0.44], 'arcade:play': [0.4, 0.455], 'arcade:quick': [0.63, 0.45], 'arcade:create': [0.8, 0.535] },
+    effects: [
+      { kind: 'bulbs', size: 0.024, points: [{ x: 0.478, y: 0.184 }, { x: 0.553, y: 0.199 }, { x: 0.412, y: 0.208 }, { x: 0.603, y: 0.222 }, { x: 0.34, y: 0.228 }, { x: 0.045, y: 0.24 }, { x: 0.264, y: 0.24 }, { x: 0.675, y: 0.242 }, { x: 0.113, y: 0.244 }, { x: 0.187, y: 0.245 }, { x: 0.753, y: 0.252 }, { x: 0.957, y: 0.286 }, { x: 0.396, y: 0.295 }, { x: 0.897, y: 0.297 }, { x: 0.453, y: 0.305 }, { x: 0.84, y: 0.309 }, { x: 0.512, y: 0.313 }, { x: 0.782, y: 0.317 }, { x: 0.576, y: 0.319 }, { x: 0.647, y: 0.322 }, { x: 0.716, y: 0.322 }, { x: 0.68, y: 0.339 }] },
+      { kind: 'glow', at: { x: 0.8, y: 0.5 }, size: 0.09, flicker: true },
+      { kind: 'glow', at: { x: 0.4, y: 0.535 }, size: 0.12, color: '255, 150, 220', flicker: true },
+      { kind: 'glow', at: { x: 0.63, y: 0.54 }, size: 0.12, color: '150, 200, 255', flicker: true },
+      { kind: 'glow', at: { x: 0.1, y: 0.5 }, size: 0.18, color: '255, 190, 225' },
+      { kind: 'glow', at: { x: 0.36, y: 0.4 }, size: 0.14, color: WARM },
+    ],
+  },
+  'travel-inside': {
+    spots: { 'travel:globe': [0.07, 0.555], 'travel:plane': [0.33, 0.42], 'travel:board': [0.88, 0.395], 'travel:passport': [0.75, 0.69] },
+    effects: [
+      { kind: 'bulbs', size: 0.024, points: [{ x: 0.133, y: 0.184 }, { x: 0.397, y: 0.2 }, { x: 0.193, y: 0.203 }, { x: 0.099, y: 0.206 }, { x: 0.296, y: 0.212 }, { x: 0.485, y: 0.223 }, { x: 0.66, y: 0.225 }, { x: 0.571, y: 0.232 }, { x: 0.746, y: 0.239 }, { x: 0.818, y: 0.254 }, { x: 0.288, y: 0.268 }, { x: 0.202, y: 0.274 }, { x: 0.106, y: 0.277 }, { x: 0.371, y: 0.284 }, { x: 0.455, y: 0.289 }, { x: 0.34, y: 0.326 }] },
+      { kind: 'glow', at: { x: 0.567, y: 0.452 }, size: 0.08, flicker: true },
+      { kind: 'glow', at: { x: 0.25, y: 0.42 }, size: 0.32, color: WARM },
+      { kind: 'glints', size: 0.018, points: [{ x: 0.2, y: 0.45 }, { x: 0.3, y: 0.445 }, { x: 0.42, y: 0.45 }, { x: 0.36, y: 0.58 }, { x: 0.28, y: 0.6 }, { x: 0.46, y: 0.6 }, { x: 0.22, y: 0.62 }] },
+    ],
+  },
 };
 
 /** put a repainted room's spots and lights where they are on the new picture */

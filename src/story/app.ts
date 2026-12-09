@@ -26,6 +26,7 @@ import { CAFE_FRONT, CAFE_INSIDE } from './cafe';
 import { Globe } from './globe';
 import { todaysWeather, WEATHER_LINE } from './life';
 import type { Weather } from './stage';
+import { FRONTS } from './fronts';
 import { HOUSE_ROOMS, ROOMS, SAYINGS } from './rooms';
 import { Sky } from './sky';
 import { preload, Stage, TALL, type SceneDef } from './stage';
@@ -36,17 +37,25 @@ const SCENES: Record<string, SceneDef> = {
   town: TOWN_SIDES[0],
   'cafe-front': CAFE_FRONT,
   'cafe-inside': CAFE_INSIDE,
-  ...Object.fromEntries([...Object.values(ROOMS), ...HOUSE_ROOMS].map((r) => [r.id, r])),
+  ...Object.fromEntries([...Object.values(ROOMS), ...HOUSE_ROOMS, ...Object.values(FRONTS)].map((r) => [r.id, r])),
+};
+/** the room behind each front door, and the front each room belongs to */
+const INSIDE: Record<string, string> = { 'cafe-front': 'cafe-inside', ...Object.fromEntries(Object.entries(FRONTS).map(([k, f]) => [f.id, ROOMS[k].id])) };
+const FRONT_OF: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(FRONTS).map(([k, f]) => [ROOMS[k].id, f.id])),
+  ...Object.fromEntries(HOUSE_ROOMS.map((r) => [r.id, 'house-front'])),
 };
 const PARENT: Record<string, string> = {
   'cafe-front': 'town',
   'cafe-inside': 'cafe-front',
-  ...Object.fromEntries([...Object.values(ROOMS), ...HOUSE_ROOMS].map((r) => [r.id, 'town'])),
+  ...Object.fromEntries(Object.values(FRONTS).map((f) => [f.id, 'town'])),
+  ...FRONT_OF,
 };
 const BACK_LABEL: Record<string, string> = {
   'cafe-front': 'Town',
   'cafe-inside': 'Outside',
-  ...Object.fromEntries([...Object.values(ROOMS), ...HOUSE_ROOMS].map((r) => [r.id, 'Town'])),
+  ...Object.fromEntries(Object.values(FRONTS).map((f) => [f.id, 'Town'])),
+  ...Object.fromEntries(Object.keys(FRONT_OF).map((id) => [id, 'Outside'])),
 };
 
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
@@ -59,10 +68,16 @@ const WISHES = [
 
 /** 0 in the day, 1 in the evening, fading at dawn and dusk */
 function nightAt(h: number) {
-  if (h < 6) return 1;
-  if (h < 7.5) return 1 - (h - 6) / 1.5;
-  if (h < 17) return 0;
-  if (h < 18.5) return (h - 17) / 1.5;
+  // the days are short in winter and long in summer, like outside your window
+  const d = new Date();
+  const day = (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 864e5;
+  const light = 12 + 3.1 * Math.cos((2 * Math.PI * (day - 172)) / 365);
+  const rise = 12.2 - light / 2;
+  const set = 12.2 + light / 2;
+  if (h < rise - 0.6) return 1;
+  if (h < rise + 0.5) return 1 - (h - (rise - 0.6)) / 1.1;
+  if (h < set - 0.5) return 0;
+  if (h < set + 0.6) return (h - (set - 0.5)) / 1.1;
   return 1;
 }
 
@@ -354,10 +369,9 @@ export class StoryApp {
   /** walk through to the next room of the beach house */
   private async turnRoom(dir: 1 | -1, to?: number) {
     const from = HOUSE_ROOMS.findIndex((r) => r.id === this.scene);
-    const next = to ?? from + dir;
+    // the rooms go round and round: past the last one you are back at the first
+    const next = to ?? (from + dir + HOUSE_ROOMS.length) % HOUSE_ROOMS.length;
     if (this.busy || this.panels.isOpen) return;
-    // the kitchen and upstairs are the ends of the house: the picture springs back
-    if (next < 0 || next >= HOUSE_ROOMS.length) return;
     this.busy = true;
     const def = HOUSE_ROOMS[next];
     await this.stage.turn(def, dir, () => def.focus);
@@ -420,14 +434,14 @@ export class StoryApp {
     if (this.scene === 'town') {
       this.dismissHint();
       // fetch the room's picture while the two of you walk over
-      const room = id === 'cafe' ? CAFE_FRONT : ROOMS[id];
+      const room = id === 'cafe' ? CAFE_FRONT : FRONTS[id];
       if (room) preload(room.day);
       this.walkers.walkTo(id, () => this.arrive(id));
       return;
     }
-    if (this.scene === 'cafe-front' && id === 'enter') {
-      const door = CAFE_FRONT.spots[0];
-      this.go('cafe-inside', { at: door.hit ?? door.at });
+    if (id === 'enter' && INSIDE[this.scene]) {
+      const door = SCENES[this.scene].spots[0];
+      this.go(INSIDE[this.scene], { at: door.hit ?? door.at });
       return;
     }
     if (this.scene === 'cafe-inside') {
@@ -443,7 +457,10 @@ export class StoryApp {
       const tag = this.stage.def!.spots.find((s) => s.id === id)!;
       this.sky.open(this.stage.toScreen(tag.hit ?? tag.at));
     } else if (id === 'travel:globe' && me()) this.openGlobe();
-    else this.places[card]?.open(card === 'travel' && section === 'plane' ? 'board' : section);
+    else {
+      const tag = this.stage.def?.spots.find((s) => s.id === id);
+      this.places[card]?.open(card === 'travel' && section === 'plane' ? 'board' : section, tag?.label ? { icon: tag.icon ?? '✨', title: tag.label } : undefined);
+    }
   }
 
   /** spin the globe on the dock */
@@ -461,7 +478,7 @@ export class StoryApp {
       this.go('cafe-front', { at });
     } else if (ROOMS[id]) {
       this.cameFrom = id;
-      this.go(ROOMS[id].id, { at });
+      this.go(FRONTS[id].id, { at });
     } else if (id === 'fountain') {
       this.toast(pick(WISHES));
     }

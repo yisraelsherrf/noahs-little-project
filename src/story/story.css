@@ -253,3 +253,14 @@
   .fx-water i, .fx-sparkles i, .fx-stars i, .fx-patch, .fx-window i, .fx-zzz i, .fx-birds i, .fx-birds svg, .fx-sweep { animation: none !important; }
   .fx-window, .fx-zzz, .fx-birds, .fx-sweep { display: none !important; }
 }
+
+/* rooms at night: the picture dims to blue and the windows go dark */
+.night-tint { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: multiply; background: linear-gradient(180deg, #2b3a86, #3a2f78 60%, #4a3a7c); }
+.fx-window::before { content: ''; position: absolute; inset: -4%; border-radius: inherit; opacity: calc(var(--night, 0) * 0.55); mix-blend-mode: multiply; background: linear-gradient(180deg, #0e1640, #2b2a70 70%, #5a3f7e); }
+.guess.solo .tabs.nav { display: none; }
+@keyframes water { from { transform: translate(calc(var(--amp) * -1), -7%); } to { transform: translate(var(--amp), 7%); } }
+
+/* trees and flower beds stirring in the breeze */
+.fx-patch.rustle { transform-origin: 50% 100%; animation: rustle 6s infinite ease-in-out; }
+@keyframes rustle { 0%, 100% { transform: rotate(-0.55deg) skewX(0.7deg); } 50% { transform: rotate(0.55deg) skewX(-0.7deg) scale(1.006); } }
+@media (prefers-reduced-motion: reduce) { .fx-patch.rustle { animation: none; } }
