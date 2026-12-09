@@ -478,6 +478,18 @@ export const api = {
     if (!res.ok || typeof data?.text !== 'string') throw new ApiError(data?.error ?? "Couldn't write that down. Try again in a moment.");
     return data.text as string;
   },
+  /** a dream in its spoken form comes back tidied: a name, its key moments, and the same words made easy to read */
+  async tidy(text: string): Promise<{ title: string; moments: string[]; story: string }> {
+    let res: Response;
+    try {
+      res = await send('/api/tidy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }, 60_000);
+    } catch {
+      throw new ApiError("Couldn't reach the tidier. Check the internet and try again.");
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok || typeof data?.story !== 'string') throw new ApiError(data?.error ?? "Couldn't tidy that. Try again in a moment.");
+    return data;
+  },
   travel: {
     get: (me: Slot) => call<TravelState>(`/travel?me=${me}`),
     add: (me: Slot, pin: { name: string; cc: string | null; lat: number; lon: number; kind: PinKind }) =>

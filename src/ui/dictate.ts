@@ -31,12 +31,14 @@ function say(msg: string) {
 
 function paint() {
   if (!btn?.isConnected) return;
-  let line = btn.nextElementSibling as HTMLElement | null;
+  // the note goes under the row of buttons, if the button sits in one
+  const host = (btn.parentElement?.classList.contains('dl-tools') ? btn.parentElement : btn) as HTMLElement;
+  let line = host.nextElementSibling as HTMLElement | null;
   if (!line?.classList.contains('dic-note')) {
     line = document.createElement('p');
     line.className = 'dic-note';
     line.setAttribute('role', 'status');
-    btn.after(line);
+    host.after(line);
   }
   line.textContent = note;
   line.hidden = !note;

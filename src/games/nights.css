@@ -128,3 +128,18 @@
 @keyframes dic-pulse { 50% { opacity: 0.35; transform: scale(0.8); } }
 @media (prefers-reduced-motion: reduce) { .dic-dot { animation: none; } }
 .dic-note { margin: 8px 2px 0; font-size: 13px; line-height: 1.4; color: #ffd9b8; }
+
+/* the say-it and tidy buttons, side by side */
+.dl-tools { display: flex; gap: 8px; margin-top: 8px; }
+.dl-tools .dic { margin-top: 0; flex: 1 1 0; min-width: 0; }
+.dl-tools .dic[data-phase='rec'] { flex: 2 1 0; }
+.dl-tools .dic[data-phase='rec'] ~ .tidy { display: none; }
+.dic.tidy { background: rgba(255, 217, 138, 0.16); border-color: rgba(255, 217, 138, 0.5); color: #ffe7b0; }
+.dic.tidy:disabled { opacity: 0.7; }
+
+/* a tidied dream: its key moments on a little card, then the dream itself */
+.dl-keys { margin: 10px 0 10px; padding: 10px 12px 8px; border-radius: 14px; background: rgba(120, 110, 200, 0.1); }
+.dl-keys-h { margin: 0 0 4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+.dl-keys ul { margin: 0; padding-left: 18px; }
+.dl-keys li { margin: 0 0 3px; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.dl-words .dl-keys + p { margin-top: 0; }

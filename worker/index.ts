@@ -31,7 +31,7 @@ import { type Body, HttpError, line, other, type People, type Slot, slotOf } fro
 interface Env {
   ASSETS: Fetcher;
   WORLD: DurableObjectNamespace<World>;
-  AI?: { run(model: string, input: Record<string, unknown>): Promise<{ text?: string }> };
+  AI?: { run(model: string, input: Record<string, unknown>): Promise<{ text?: string; response?: unknown }> };
 }
 
 const MAX_VOICE = 5_000_000;
@@ -55,10 +55,68 @@ async function dictate(req: Request, env: Env): Promise<Response> {
   }
 }
 
+const MAX_TIDY = 3200;
+const TIDY_RULES = `You tidy up a dream that someone spoke out loud into their phone. It was written down word for word, so it has filler words, repeats, false starts and missing punctuation.
+
+Give back JSON with exactly these keys:
+- "title": a short name for the dream, 2 to 5 words, from their own words.
+- "moments": the key moments, in the order they happened. 2 to 5 short items, each under 12 words. Plain facts from the dream, nothing more.
+- "story": the whole dream in THEIR OWN WORDS, cleaned up. Keep "I" and the way they talk. Fix punctuation and small grammar slips. Take out filler words (um, uh, like, you know), repeats and false starts. Break it into short paragraphs separated by a blank line.
+
+Rules:
+- Never add anything that isn't in what they said. No new details, no feelings they didn't mention, no explaining what it means.
+- Keep every detail they did say, even small or strange ones.
+- Write in the same language they spoke.
+- If it's very short, keep it short.`;
+
+/** a spoken dream, tidied: key moments first, then their own words made easy to read */
+async function tidy(req: Request, env: Env): Promise<Response> {
+  const say = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  if (req.method !== 'POST') return say({ error: 'Not found' }, 404);
+  if (!env.AI) return say({ error: "Tidying isn't switched on yet" }, 503);
+  const body = (await req.json().catch(() => null)) as { text?: unknown } | null;
+  const text = typeof body?.text === 'string' ? body.text.trim() : '';
+  if (text.split(/\s+/).length < 6) return say({ error: 'Say a little more first, then tidy it up.' }, 400);
+  if (text.length > MAX_TIDY) return say({ error: 'That one is too long to tidy in one go.' }, 413);
+  try {
+    const out = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+      messages: [
+        { role: 'system', content: TIDY_RULES },
+        { role: 'user', content: text },
+      ],
+      max_tokens: 2000,
+      temperature: 0.2,
+      response_format: {
+        type: 'json_schema',
+        json_schema: {
+          type: 'object',
+          properties: { title: { type: 'string' }, moments: { type: 'array', items: { type: 'string' } }, story: { type: 'string' } },
+          required: ['title', 'moments', 'story'],
+        },
+      },
+    });
+    let got = out?.response as unknown;
+    if (typeof got === 'string') {
+      const a = got.indexOf('{'), b = got.lastIndexOf('}');
+      got = a >= 0 && b > a ? JSON.parse(got.slice(a, b + 1)) : null;
+    }
+    const g = got as { title?: unknown; moments?: unknown; story?: unknown } | null;
+    const story = typeof g?.story === 'string' ? g.story.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim() : '';
+    if (!story) throw new Error('nothing came back');
+    const moments = Array.isArray(g?.moments) ? g!.moments.filter((m): m is string => typeof m === 'string' && !!m.trim()).map((m) => m.replace(/^[-•*\s]+/, '').trim()).slice(0, 6) : [];
+    const title = typeof g?.title === 'string' ? g.title.replace(/^["“]|["”.]$/g, '').trim().slice(0, 80) : '';
+    return say({ title, moments, story: story.slice(0, 3000) });
+  } catch (e) {
+    console.log('tidy failed', String(e));
+    return say({ error: "Couldn't tidy that just now. Try again in a moment." }, 502);
+  }
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === '/api/dictate') return dictate(req, env);
+    if (url.pathname === '/api/tidy') return tidy(req, env);
     if (url.pathname.startsWith('/api/')) {
       // one shared world for the two of you
       return env.WORLD.get(env.WORLD.idFromName('world')).fetch(req);

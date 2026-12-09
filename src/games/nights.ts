@@ -4,7 +4,7 @@
 // of you do that.
 
 import { canDictate, wireDictate } from '../ui/dictate';
-import { api, type NightDraft, type NightDream, type NightMood, type NightReact, type NightShare, type NightsState, type Slot } from '../net/api';
+import { api, ApiError, type NightDraft, type NightDream, type NightMood, type NightReact, type NightShare, type NightsState, type Slot } from '../net/api';
 import { localDay } from '../shared/stories';
 import { cap, esc, SharedCard } from './base';
 import './nights.css';
@@ -34,11 +34,27 @@ const DRAFT = 'olw.dreamlog.draft';
 
 type Form = Omit<NightDraft, 'title' | 'text'>;
 
-const paragraphs = (t: string) =>
-  t
+/** a tidied dream starts with its key moments, one "• " line each */
+const KEYS = 'Key moments';
+const splitKeys = (t: string) => {
+  const lines = t.replace(/\r/g, '').split('\n');
+  if (lines[0]?.trim() !== KEYS) return { keys: [] as string[], body: t.trim() };
+  let i = 1;
+  const keys: string[] = [];
+  while (i < lines.length && /^\s*•/.test(lines[i])) keys.push(lines[i++].replace(/^\s*•\s*/, '').trim());
+  return { keys, body: lines.slice(i).join('\n').trim() };
+};
+const joinKeys = (keys: string[], body: string) => (keys.length ? `${KEYS}\n${keys.map((k) => `• ${k}`).join('\n')}\n\n${body}` : body);
+
+const paragraphs = (t: string) => {
+  const { keys, body } = splitKeys(t);
+  const words = body
     .split(/\n+/)
+    .filter((p) => p.trim())
     .map((p) => `<p>${esc(p)}</p>`)
     .join('');
+  return keys.length ? `<div class="dl-keys"><p class="dl-keys-h">${KEYS}</p><ul>${keys.map((k) => `<li>${esc(k)}</li>`).join('')}</ul></div>${words}` : words;
+};
 
 function addDays(day: string, n: number) {
   const [y, m, d] = day.split('-').map(Number);
@@ -62,6 +78,9 @@ export class NightsCard extends SharedCard<NightsState> {
   /** whose take is being written, and which dream is about to be thrown away */
   private noting: number | null = null;
   private deleting: number | null = null;
+  /** the exact words from before a tidy, so it can be undone */
+  private raw: { title: string; text: string } | null = null;
+  private tidying = false;
   private marked = false;
   private sent = '';
   /** opened from the dashboard's "Log a dream": go straight to the notebook */
@@ -141,7 +160,10 @@ export class NightsCard extends SharedCard<NightsState> {
             .join('')}</select></label>
         <input class="dl-title-in" data-keep="dl-title" maxlength="80" placeholder="Give it a name (optional)" aria-label="Name of the dream" autocomplete="off" />
         <textarea data-keep="dl-text" rows="6" maxlength="3000" placeholder="A place, a face, a feeling… even a fragment counts." aria-label="Your dream"></textarea>
-        ${canDictate() ? '<button class="dic" data-dictate type="button"></button>' : ''}
+        <div class="dl-tools">
+          ${canDictate() ? '<button class="dic" data-dictate type="button"></button>' : ''}
+          <button class="dic tidy" data-tidy type="button" hidden></button>
+        </div>
         <p class="dl-label">Dream weather</p>
         <div class="dl-pills">${MOODS.map((m) => pill(`data-mood="${m.id}"`, f.mood === m.id, `${m.icon} ${m.label}`)).join('')}</div>
         <div class="dl-pills">
@@ -244,6 +266,7 @@ export class NightsCard extends SharedCard<NightsState> {
 
   private startForm(d?: NightDream) {
     this.deleting = null;
+    this.raw = null;
     if (d) {
       this.form = { id: d.id, night: d.night, mood: d.mood, lucid: d.lucid, recurring: d.recurring, you: d.you, share: d.share };
       this.render(true);
@@ -297,6 +320,50 @@ export class NightsCard extends SharedCard<NightsState> {
       this.render(true);
     });
     // the open notebook
+    const tidyBtn = root.querySelector<HTMLButtonElement>('[data-tidy]');
+    const box = root.querySelector<HTMLTextAreaElement>('[data-keep="dl-text"]');
+    const titleIn = root.querySelector<HTMLInputElement>('[data-keep="dl-title"]');
+    const paintTidy = () => {
+      if (!tidyBtn || !box) return;
+      const enough = splitKeys(box.value).body.split(/\s+/).filter(Boolean).length >= 6;
+      tidyBtn.hidden = !this.raw && !enough;
+      tidyBtn.disabled = this.tidying;
+      tidyBtn.innerHTML = this.tidying ? '<span>Tidying…</span>' : this.raw ? '<span>↩ My exact words</span>' : '<span>✨ Tidy it up</span>';
+    };
+    // typing or dictating more means this is your text now: tidy it again if you like
+    box?.addEventListener('input', () => {
+      this.raw = null;
+      paintTidy();
+    });
+    tidyBtn?.addEventListener('click', async () => {
+      if (!box || !titleIn || this.tidying) return;
+      if (this.raw) {
+        box.value = this.raw.text;
+        titleIn.value = this.raw.title;
+        this.raw = null;
+        this.keepDraft();
+        return paintTidy();
+      }
+      this.tidying = true;
+      paintTidy();
+      const before = { title: titleIn.value, text: box.value };
+      try {
+        const t = await api.tidy(splitKeys(box.value).body);
+        // only if nothing changed while it was away
+        if (box.value === before.text) {
+          box.value = joinKeys(t.moments, t.story);
+          if (!titleIn.value.trim() && t.title) titleIn.value = t.title;
+          this.raw = before;
+          this.keepDraft();
+          box.scrollTop = 0;
+        }
+      } catch (e) {
+        this.flash(e instanceof ApiError ? e.message : "Couldn't tidy that. Try again?");
+      }
+      this.tidying = false;
+      paintTidy();
+    });
+    paintTidy();
     const mic = root.querySelector<HTMLButtonElement>('[data-dictate]');
     if (mic) wireDictate(mic, () => this.root?.querySelector<HTMLTextAreaElement>('[data-keep="dl-text"]') ?? null, (msg) => this.flash(msg));
     root.querySelectorAll('[data-keep="dl-title"], [data-keep="dl-text"]').forEach((el) => el.addEventListener('input', () => this.keepDraft()));
