@@ -70,6 +70,31 @@ Rules:
 - Write in the same language they spoke.
 - If it's very short, keep it short.`;
 
+/** the words of a text that carry meaning, lower-cased, without the little ones */
+const meaningful = (t: string) => (t.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).map((w) => w.replace(/'s$/, '')).filter((w) => w.length > 3);
+
+/**
+ * a safety net under the tidier: drop any sentence it made up. A cleaned-up
+ * sentence reuses the speaker's words; one built mostly from new words wasn't said.
+ */
+function onlyWhatWasSaid(story: string, said: string) {
+  const known = new Set(meaningful(said));
+  return story
+    .split(/\n{2,}/)
+    .map((para) =>
+      (para.match(/[^.!?…]+[.!?…]*["”']?\s*/g) ?? [para])
+        .filter((sentence) => {
+          const words = meaningful(sentence);
+          const fresh = words.filter((w) => !known.has(w) && !known.has(w.replace(/(ed|ing|s)$/, '')));
+          return words.length === 0 || fresh.length <= Math.max(1, words.length * 0.34);
+        })
+        .join('')
+        .trim(),
+    )
+    .filter(Boolean)
+    .join('\n\n');
+}
+
 /** a spoken dream, tidied: key moments first, then their own words made easy to read */
 async function tidy(req: Request, env: Env): Promise<Response> {
   const say = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -102,7 +127,7 @@ async function tidy(req: Request, env: Env): Promise<Response> {
       got = a >= 0 && b > a ? JSON.parse(got.slice(a, b + 1)) : null;
     }
     const g = got as { title?: unknown; moments?: unknown; story?: unknown } | null;
-    const story = typeof g?.story === 'string' ? g.story.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim() : '';
+    const story = typeof g?.story === 'string' ? onlyWhatWasSaid(g.story.replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(), text) : '';
     if (!story) throw new Error('nothing came back');
     const moments = Array.isArray(g?.moments) ? g!.moments.filter((m): m is string => typeof m === 'string' && !!m.trim()).map((m) => m.replace(/^[-•*\s]+/, '').trim()).slice(0, 6) : [];
     const title = typeof g?.title === 'string' ? g.title.replace(/^["“]|["”.]$/g, '').trim().slice(0, 80) : '';
