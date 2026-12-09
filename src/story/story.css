@@ -121,6 +121,39 @@
 .walkers.walking img { animation: walk 0.5s infinite ease-in-out; }
 @keyframes walk { 0%, 100% { translate: 0 0; rotate: -1.5deg; } 50% { translate: 0 -4%; rotate: 1.5deg; } }
 
+/* ---------- the dog, out with you ---------- */
+.pup {
+  position: absolute; padding: 0; border: 0; background: none; transform: translate(-50%, -94%);
+  pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity 0.4s ease;
+}
+.pup img { position: relative; z-index: 1; width: 100%; height: 100%; display: block; transform-origin: 50% 100%; }
+.pup i {
+  position: absolute; left: 8%; right: 8%; bottom: -4%; height: 16%; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(30, 20, 40, 0.4), rgba(30, 20, 40, 0) 70%);
+}
+.pup.walking img { animation: pup-trot 0.32s infinite ease-in-out; }
+.pup.asleep img { animation: pup-breathe 3.6s infinite ease-in-out; }
+.pup.arriving { animation: pup-in 0.5s ease-out both; }
+.pup.leaving { opacity: 0; }
+.pup-z {
+  position: absolute; z-index: 2; right: 6%; top: -6%; font: 600 13px/1 Fredoka, sans-serif; color: #fff; opacity: 0;
+  text-shadow: 0 1px 3px rgba(40, 30, 60, 0.6);
+}
+.pup.asleep .pup-z { animation: pup-z 3.6s infinite ease-out; }
+@keyframes pup-trot { 0%, 100% { translate: 0 0; rotate: -3deg; } 50% { translate: 0 -9%; rotate: 3deg; } }
+@keyframes pup-breathe { 0%, 100% { scale: 1 1; } 50% { scale: 1.015 1.04; } }
+@keyframes pup-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pup-z { 0%, 20% { opacity: 0; translate: 0 0; } 45% { opacity: 0.9; } 100% { opacity: 0; translate: 8px -18px; } }
+@media (prefers-reduced-motion: reduce) { .pup img, .pup-z { animation: none !important; } }
+
+/* the beach house windows, glowing in the colour of a mood */
+.mood-glow {
+  position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(var(--c), 0.95), rgba(var(--c), 0.45) 38%, rgba(var(--c), 0) 70%); animation: mood-breathe 4.5s infinite ease-in-out;
+}
+@keyframes mood-breathe { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mood-glow { animation: none; } }
+
 /* ---------- buttons on top ---------- */
 .story-ui { position: absolute; inset: 0; pointer-events: none; }
 .story-ui > *, .topbar > * { pointer-events: auto; }

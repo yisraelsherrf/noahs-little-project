@@ -13,6 +13,9 @@ import { HouseCard } from '../games/house';
 import { LivesCard } from '../games/lives';
 import { music } from '../games/music';
 import { cafeNews, NEWS_AT } from '../games/news';
+import { DashCard, MOODS } from '../games/dash';
+import { localDay } from '../shared/stories';
+import type { Mood, Overview } from '../net/api';
 import { NotifyCard } from '../games/notify';
 import { PostCard } from '../games/post';
 import { RevealGame } from '../games/reveal';
@@ -21,7 +24,7 @@ import { StoryCard } from '../games/story';
 import { NightsCard } from '../games/nights';
 import { TravelCard } from '../games/travel';
 import { WhoCard } from '../games/who';
-import { api, me, partnerOf, setMe, type Dream, type People } from '../net/api';
+import { api, me, partnerOf, setMe, type Dream, type People, type Slot } from '../net/api';
 import { forget, pushStatus, registerWorker, standalone, type PushStatus } from '../net/push';
 import { escapeHtml, Panels } from '../ui/panels';
 import { sound } from '../ui/sound';
@@ -33,6 +36,7 @@ import { FRONTS } from './fronts';
 import { HOUSE_ROOMS, ROOMS, SAYINGS } from './rooms';
 import { Sky } from './sky';
 import { preload, Stage, TALL, type SceneDef } from './stage';
+import { Pup } from './pup';
 import { Walkers } from './town';
 import { TOWN_SIDES } from './town-sides';
 
@@ -106,6 +110,9 @@ function div(cls: string, parent: HTMLElement, html = '') {
 export class StoryApp {
   readonly stage: Stage;
   readonly walkers: Walkers;
+  /** the dog, when he's out with you */
+  private pup: Pup;
+  private pupName: string | null = null;
   private panels: Panels;
   /** the café's activities, by the spot you tap */
   private cards: Record<string, SharedCard<{ people: object }>>;
@@ -114,6 +121,7 @@ export class StoryApp {
   private musicBtn: HTMLButtonElement;
   private menuBtn: HTMLButtonElement;
   private menu: HTMLDivElement;
+  private dash!: DashCard;
   private scrim: HTMLDivElement;
   private notify: NotifyCard;
   private whoCard: WhoCard;
@@ -139,6 +147,11 @@ export class StoryApp {
   /** which side of the town we look from: 0 front, 1 sea, 2 hill, 3 behind the café */
   side = 0;
   private busy = false;
+  /** what's falling from the sky today, and whether this phone wants to see it */
+  private skyToday: Weather = 'clear';
+  private get skyOn() {
+    return localStorage.getItem('olw.sky') !== 'off';
+  }
   private nightOverride: number | null = null;
   /** the place on the map we went into, so going back steps out of its door */
   private cameFrom = 'cafe';
@@ -146,6 +159,7 @@ export class StoryApp {
   constructor(root: HTMLElement) {
     this.stage = new Stage(root);
     this.walkers = new Walkers(this.stage);
+    this.pup = new Pup(this.stage, this.walkers);
     this.ui = div('ui story-ui', root);
     const top = div('topbar', this.ui);
     this.backBtn = document.createElement('button');
@@ -204,6 +218,22 @@ export class StoryApp {
     this.places.kitchen = new KitchenCard(this.panels);
     this.places.wall = new WallCard(this.panels);
     this.places.pup = new PupCard(this.panels);
+    this.dash = new DashCard(this.panels);
+    this.dash.onGo = (to, how) => {
+      this.panels.close();
+      if (how === 'write') (this.places.nights as NightsCard).writeNext = true;
+      this.jump(to);
+    };
+    this.dash.onLight = () => {
+      this.panels.close();
+      this.sendLight(this.scene === ROOMS.lighthouse.id);
+    };
+    this.dash.onPup = () => {
+      this.panels.close();
+      this.callPup();
+    };
+    this.dash.pupOut = () => this.pup.out;
+    this.dash.onState = (o) => this.setMood(o);
     // the rooms of the beach house
     this.roomTabs = div('room-tabs', this.ui, HOUSE_ROOMS.map((r) => `<button data-room="${r.id}"><span>${r.icon}</span>${r.title.replace(/^The (.)/, (_, c: string) => c.toUpperCase())}</button>`).join(''));
     this.roomTabs.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
@@ -242,21 +272,23 @@ export class StoryApp {
     this.menuBtn = document.createElement('button');
     this.menuBtn.className = 'round-btn menu show';
     this.menuBtn.setAttribute('aria-label', 'Menu');
-    this.menuBtn.setAttribute('aria-expanded', 'false');
     this.menuBtn.innerHTML = DOTS_ICON;
     this.ui.appendChild(this.menuBtn);
-    this.menuBtn.addEventListener('click', () => (this.menu.classList.contains('show') ? this.closeMenu() : this.openMenu()));
+    this.menuBtn.addEventListener('click', () => this.openMenu());
     this.menu = div(
       'menu-pop',
       this.ui,
       `<button class="menu-row" data-m="time"><span class="mi" data-time-icon>🌙</span><span class="ml">Evening</span><span class="sw" data-sw="time"></span></button>
+       <button class="menu-row" data-m="sky"><span class="mi" data-sky-icon>❄️</span><span class="ml" data-sky-name>Snow</span><span class="sw" data-sw="sky"></span></button>
        <button class="menu-row" data-m="sound"><span class="mi">🔊</span><span class="ml">Sounds</span><span class="sw" data-sw="sound"></span></button>
        <button class="menu-row" data-m="notify"><span class="mi">🔔</span><span class="ml">Notifications</span><span class="mv" data-notify-val></span></button>
        <button class="menu-row" data-m="home"><span class="mi">📲</span><span class="ml">Add to Home Screen</span><span class="mv dot"></span></button>
        <div class="menu-sep"></div>
        <button class="menu-row" data-m="who"><span class="mi">👋</span><span class="ml" data-who></span><span class="mv" data-who-act></span></button>`,
     );
-    this.menu.setAttribute('role', 'menu');
+    // the rows live at the bottom of the dashboard
+    this.menu.remove();
+    this.dash.settings = this.menu;
     this.menu.addEventListener('click', (e) => {
       const row = (e.target as HTMLElement).closest<HTMLElement>('[data-m]');
       if (row) this.menuPick(row.dataset.m!);
@@ -273,7 +305,9 @@ export class StoryApp {
       if (this.walkers.walkNear(p)) this.dismissHint();
     };
     this.stage.onFrame = (dt) => {
-      if (this.scene === 'town') this.walkers.update(dt);
+      if (this.scene !== 'town') return;
+      this.walkers.update(dt);
+      this.pup.update(dt);
     };
   }
 
@@ -290,7 +324,8 @@ export class StoryApp {
     setTimeout(() => this.loading.remove(), 900);
     await this.stage.reveal({ zoom: 1.12 });
     if (first === 'town' && !localStorage.getItem('olw.hinted.slide')) this.hint.classList.add('show');
-    this.stage.setWeather((q.get('sky') as Weather | null) ?? todaysWeather());
+    this.skyToday = (q.get('sky') as Weather | null) ?? todaysWeather();
+    this.stage.setWeather(this.skyOn ? this.skyToday : 'clear');
     this.greet();
     // a notification about a game opens straight on that game
     const game = q.get('game');
@@ -353,8 +388,9 @@ export class StoryApp {
       if (!l.unseen) return false;
       const them = l.people[partnerOf(slot)] ?? 'Your person';
       setTimeout(() => {
-        this.toast(`💛 ${them} is thinking of you${l.unseen > 2 ? ` (${l.unseen} lights!)` : ''}`, { chime: true });
-        this.shine();
+        const code = l.blinks > 1 ? ` · ${l.blinks} blinks` : l.unseen > 2 ? ` (${l.unseen} lights!)` : '';
+        this.toast(`💛 ${them} is thinking of you${code}`, { chime: true });
+        this.shine(l.blinks > 1 ? l.blinks : 3);
       }, delay);
       api.lights.seen(slot).catch(() => {});
       return true;
@@ -364,26 +400,46 @@ export class StoryApp {
   }
 
   /** light up the lighthouse: the one in town, or the big lamp if you're inside it */
-  private shine() {
+  private shine(times = 3) {
     if (this.scene === 'town') {
       const tag = TOWN_SIDES[this.side].spots.find((s) => s.id === 'lighthouse');
-      if (tag) this.stage.flash(tag.hit ?? tag.at, 0.34, { times: 3, beam: true });
+      if (tag) this.stage.flash(tag.hit ?? tag.at, 0.34, { times, beam: true });
     } else if (this.scene === ROOMS.lighthouse.id) {
       const lamp = ROOMS.lighthouse.spots.find((s) => s.id === 'lighthouse:lamp')!;
-      this.stage.flash(lamp.hit ?? lamp.at, 0.5, { beam: true });
+      this.stage.flash(lamp.hit ?? lamp.at, 0.5, { times: times === 3 ? 1 : times, beam: true });
     }
   }
 
   /** tapping the big lamp sends the other one a light */
-  private async sendLight() {
+  private blinks = 0;
+  private blinkTimer = 0;
+  /** tapping the big lamp: every quick tap is one more blink (up to five), a little code of your own */
+  private sendLight(atLamp = true) {
     const slot = me();
     if (!slot) return this.notify.open();
+    if (!atLamp) {
+      sound.play('chime');
+      return this.shipLight(slot, 1);
+    }
+    if (this.blinks >= 5) return;
     const lamp = ROOMS.lighthouse.spots.find((s) => s.id === 'lighthouse:lamp')!;
     this.stage.flash(lamp.hit ?? lamp.at, 0.5, { beam: true });
+    this.blinks++;
+    clearTimeout(this.blinkTimer);
+    this.blinkTimer = window.setTimeout(() => {
+      const n = this.blinks;
+      this.blinks = 0;
+      this.shipLight(slot, n);
+    }, 950);
+  }
+
+  private async shipLight(slot: Slot, n: number) {
     try {
-      const [l, p] = await Promise.all([api.lights.send(slot), api.push.get(slot)]);
+      const [l, p] = await Promise.all([api.lights.send(slot, n), api.push.get(slot)]);
       const them = l.people[partnerOf(slot)] ?? 'your person';
-      this.toast(p.theirs ? `💛 A light is on its way to ${them}` : `💛 Light sent. ${them} will see it when they open the app`);
+      const what = n > 1 ? `${n} blinks are` : 'A light is';
+      if (!l.fresh) this.toast('💛 Your light is still on its way');
+      else this.toast(p.theirs ? `💛 ${what} on ${n > 1 ? 'their' : 'its'} way to ${them}` : `💛 Sent. ${them} will see ${n > 1 ? `the ${n} blinks` : 'it'} when they open the app`);
     } catch {
       this.toast("The lamp flickered. Couldn't send it just now.");
     }
@@ -399,7 +455,10 @@ export class StoryApp {
   /** the two names, for "Playing as …" in the menu */
   private async loadPeople() {
     try {
-      this.people = (await api.world()).people;
+      const w = await api.world();
+      this.people = w.people;
+      this.pupName = w.pup ?? null;
+      this.pup.setName(this.pupName);
     } catch {
       /* keep what we had */
     }
@@ -415,6 +474,14 @@ export class StoryApp {
     this.menu.querySelector('[data-sw="time"]')!.classList.toggle('on', evening);
     this.menu.querySelector('[data-sw="sound"]')!.classList.toggle('on', sound.on);
     row('time').hidden = !this.stage.def?.night;
+    const SKY: Partial<Record<Weather, [string, string]>> = { snow: ['❄️', 'Snow'], rain: ['🌧️', 'Rain'], petals: ['🌸', 'Petals'], leaves: ['🍂', 'Leaves'], fireflies: ['✨', 'Fireflies'] };
+    const sky = SKY[this.skyToday];
+    row('sky').hidden = !sky;
+    if (sky) {
+      this.menu.querySelector('[data-sky-icon]')!.textContent = sky[0];
+      this.menu.querySelector('[data-sky-name]')!.textContent = sky[1];
+      this.menu.querySelector('[data-sw="sky"]')!.classList.toggle('on', this.skyOn);
+    }
     const home = this.push === 'needs-home-screen' || (isIos() && !standalone());
     row('home').hidden = !home;
     row('notify').hidden = this.push === 'needs-home-screen' || this.push === 'unsupported';
@@ -428,19 +495,15 @@ export class StoryApp {
     this.menu.querySelector('[data-who-act]')!.textContent = name ? 'Switch' : '';
   }
 
+  /** the top-right button: your dashboard, with the settings at the bottom */
   private openMenu() {
-    if (this.busy) return;
+    if (this.busy || this.sky.isOpen || this.globe.isOpen) return;
     this.fillMenu();
-    sound.play('tap');
-    this.menu.classList.add('show');
-    this.scrim.classList.add('show');
-    this.menuBtn.setAttribute('aria-expanded', 'true');
+    this.dash.open();
   }
 
   private closeMenu() {
-    this.menu.classList.remove('show');
-    this.scrim.classList.remove('show');
-    this.menuBtn.setAttribute('aria-expanded', 'false');
+    if (this.panels.isOpen) this.panels.close();
   }
 
   private menuPick(m: string) {
@@ -451,13 +514,19 @@ export class StoryApp {
       sound.play('tap');
       return;
     }
+    if (m === 'sky') {
+      localStorage.setItem('olw.sky', this.skyOn ? 'off' : 'on');
+      this.stage.setWeather(this.skyOn ? this.skyToday : 'clear');
+      this.fillMenu();
+      sound.play('tap');
+      return;
+    }
     if (m === 'sound') {
       sound.on = !sound.on;
       this.fillMenu();
       sound.play('tap');
       return;
     }
-    this.closeMenu();
     if (m === 'notify') this.notify.open();
     else if (m === 'home') this.homeScreenHelp();
     else if (m === 'who') {
@@ -468,6 +537,53 @@ export class StoryApp {
       this.checkBell();
       this.refreshTown();
     }
+  }
+
+  /** how your person is feeling: it shows in the windows of the beach house */
+  private theirMood: Mood | null = null;
+  private setMood(o: Overview) {
+    this.theirMood = o.mood.them?.m ?? null;
+    if (o.pup !== this.pupName) {
+      this.pupName = o.pup;
+      this.pup.setName(o.pup);
+    }
+    this.moodGlow();
+  }
+
+  /** the windows of the beach house glow in the colour of your person's mood */
+  private moodTold = '';
+  private moodGlow() {
+    const layer = this.stage.actors;
+    layer.querySelectorAll('.mood-glow').forEach((g) => g.remove());
+    const m = this.theirMood;
+    if (!m || this.scene !== 'house-front') return;
+    const COLOR: Record<Mood, string> = { sunny: '255, 214, 90', cozy: '255, 150, 80', busy: '110, 215, 255', tired: '185, 160, 255', blue: '100, 150, 255', missing: '255, 120, 175' };
+    for (const [x, y, w] of [[0.295, 0.285, 0.2], [0.3, 0.4, 0.3], [0.62, 0.415, 0.36], [0.31, 0.57, 0.26]]) {
+      const g = document.createElement('div');
+      g.className = 'mood-glow';
+      g.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;--c:${COLOR[m]}`;
+      layer.appendChild(g);
+    }
+    if (this.moodTold !== m) {
+      this.moodTold = m;
+      const slot = me();
+      const them = (slot && this.people[partnerOf(slot)]) || 'Your person';
+      setTimeout(() => this.scene === 'house-front' && this.toast(`${MOODS[m][0]} ${them} is feeling ${MOODS[m][1].toLowerCase()} today`), 900);
+    }
+  }
+
+  /** whistle for the dog (or send him home again) */
+  private callPup() {
+    const name = this.pupName ?? 'The dog';
+    if (this.pup.out) {
+      this.pup.sendHome();
+      this.toast(`🐾 ${name} trots off home to the beach house`);
+      return;
+    }
+    sound.play('chime');
+    this.pup.call(this.scene, this.stage.def!.aspect);
+    const here = HOUSE_ROOMS.some((r) => r.id === this.scene);
+    this.toast(here ? `🐶 ${name} is right here. He'll come along when you go out` : `🐶 ${name} is coming! He'll follow you around now`);
   }
 
   /** how to put the app on the Home Screen, so it opens full screen like an app */
@@ -522,6 +638,8 @@ export class StoryApp {
       return;
     }
     const [news, dreams] = await Promise.allSettled([cafeNews(true), api.dreams.get(slot)]);
+    // (this also tells the town you're here, for "while you were away")
+    api.overview.get(slot, localDay()).then((o) => this.setMood(o), () => {});
     if (news.status === 'fulfilled') {
       const n = news.value;
       const waiting = n?.waiting ?? [];
@@ -566,6 +684,8 @@ export class StoryApp {
     this.stage.setNight(this.night());
     this.setScene(id, def);
     if (id === 'town') this.walkers.attach(def.walk!);
+    this.pup.enter(id, this.stage.def!.aspect);
+    this.moodGlow();
   }
 
   /** the name on the sign, the way back, and which buttons this place has */
@@ -613,6 +733,7 @@ export class StoryApp {
     await this.stage.turn(def, dir, () => {
       const at = def.walk!.nodes[place] ?? def.walk!.nodes.fountain;
       this.walkers.attach(def.walk!, at);
+      this.pup.enter('town', this.stage.def!.aspect);
       return at;
     });
     this.busy = false;
@@ -641,6 +762,7 @@ export class StoryApp {
       // step back out of the door we came in by and zoom out over the town
       const door = this.walkers.doorOf(this.cameFrom) ?? this.walkers.doorOf('cafe')!;
       this.walkers.attach(TOWN_SIDES[this.side].walk!, { x: door.x + 0.01, y: door.y + 0.02 * TALL.share });
+      this.pup.enter('town', this.stage.def!.aspect);
       await this.stage.reveal({ at: door, zoom: 2.4, to: { x: door.x + 0.04, y: door.y + 0.06 * TALL.share } });
     } else {
       await this.stage.reveal({ zoom: 1.6 });
@@ -656,6 +778,8 @@ export class StoryApp {
   private spot(id: string, quiet = false) {
     if (this.busy || this.panels.isOpen || this.sky.isOpen || this.globe.isOpen) return;
     if (id.startsWith('dream:')) return this.dreamStar(Number(id.slice(6)));
+    // the dog, out with you: give him a pet
+    if (id === 'pup:with') return this.places.pup.open('with', { icon: '🐶', title: this.pupName ?? 'The dog' });
     if (this.scene === 'town') {
       if (!quiet) sound.play('tap');
       this.dismissHint();

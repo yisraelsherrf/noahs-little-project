@@ -273,6 +273,8 @@ export interface LightsState {
   people: People;
   /** lights from the other one you haven't seen yet */
   unseen: number;
+  /** how many times the newest of them blinks */
+  blinks: number;
   last: number | null;
   sentByMe: number;
   sentByYou: number;
@@ -332,8 +334,21 @@ function rounds(area: string) {
   };
 }
 
+export type Mood = 'sunny' | 'cozy' | 'busy' | 'tired' | 'blue' | 'missing';
+export type Overview = {
+  people: People;
+  pup: string | null;
+  waiting: string[];
+  since: number | null;
+  away: { icon: string; text: string; at: number; go?: string }[];
+  mood: { me: { m: Mood; at: number } | null; them: { m: Mood; at: number } | null };
+  them: { seenAt: number | null; wishes: string[]; trip: string | null; dream: { title: string | null; night: string } | null };
+  dream: { last: { title: string | null; text: string; night: string } | null; today: boolean };
+  us: { scores: { me: number; them: number }; wishes: { done: number; all: number }; places: number; letters: number; dreams: number };
+};
+
 export const api = {
-  world: () => call<{ people: People }>('/world'),
+  world: () => call<{ people: People; pup?: string | null }>('/world'),
   /** without a slot: take a free seat */
   setName: (name: string, slot?: Slot) => call<{ slot: Slot; people: People }>('/people', { name, slot }),
   news: (me: Slot, day: string) => call<{ people: People; waiting: string[] }>(`/news?me=${me}&day=${day}`),
@@ -452,9 +467,13 @@ export const api = {
     react: (me: Slot, id: number, r: { react?: NightReact | null; note?: string | null }) => call<NightsState>('/nights/react', { me, id, ...r }),
     seen: (me: Slot) => call<NightsState>('/nights/seen', { me }),
   },
+  overview: {
+    get: (me: Slot, day: string) => call<Overview>(`/overview?me=${me}&day=${day}`),
+    mood: (me: Slot, day: string, mood: Mood | null) => call<Overview>('/overview/mood', { me, day, mood }),
+  },
   lights: {
     get: (me: Slot) => call<LightsState>(`/lights?me=${me}`),
-    send: (me: Slot) => call<LightsState>('/lights/send', { me }),
+    send: (me: Slot, n = 1) => call<LightsState>('/lights/send', { me, n }),
     seen: (me: Slot) => call<LightsState>('/lights/seen', { me }),
   },
   songs: {

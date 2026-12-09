@@ -112,6 +112,8 @@ function graphOf(map: WalkMap) {
 }
 
 const A = TOWN.aspect;
+/** how much larger than life the two of you are drawn */
+const BIG = 2;
 const dist = (p: Pt, q: Pt) => Math.hypot((p.x - q.x) * A, p.y - q.y);
 
 function nearestStop(map: WalkMap, p: Pt, within = Infinity) {
@@ -219,6 +221,17 @@ export class Walkers {
     return this.map.nodes[place];
   }
 
+  /** how tall the two of you are drawn right now (as a part of the picture's height) */
+  get height() {
+    return this.heightAt(this.pos.y);
+  }
+
+  /** the way along the paths from somewhere to where the two of you are (for the dog to run over) */
+  routeFrom(from: Pt): Pt[] {
+    const stop = nearestStop(this.map, this.pos);
+    return stop ? route(this.map, from, stop) : [];
+  }
+
   walkTo(place: string, done: () => void) {
     if (!this.map.nodes[place]) return done();
     this.go(route(this.map, this.pos, place), done);
@@ -253,13 +266,16 @@ export class Walkers {
   private heightAt(y: number) {
     const [top, bottom] = this.map.size;
     const [d0, d1] = this.map.depth ?? [0.2, 0.9];
-    return top + (bottom - top) * Math.min(1, Math.max(0, (y - d0) / (d1 - d0)));
+    // a good bit bigger than true to scale, so the two of you are easy to spot
+    // …and never tiny, even at the far end of town
+    const far = Math.max(top, bottom * 0.52);
+    return BIG * (far + (bottom - far) * Math.min(1, Math.max(0, (y - d0) / (d1 - d0))));
   }
 
   update(dt: number) {
     if (!this.path.length) return;
     // walk a bit slower further away so the pace looks even
-    const speed = 0.26 * (this.heightAt(this.pos.y) / 0.1);
+    const speed = 0.44 * (this.heightAt(this.pos.y) / (0.1 * BIG));
     let step = speed * dt;
     while (step > 0 && this.path.length) {
       const t = this.path[0];

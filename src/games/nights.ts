@@ -63,6 +63,8 @@ export class NightsCard extends SharedCard<NightsState> {
   private deleting: number | null = null;
   private marked = false;
   private sent = '';
+  /** opened from the dashboard's "Log a dream": go straight to the notebook */
+  writeNext = false;
 
   protected reset() {
     this.form = null;
@@ -283,6 +285,10 @@ export class NightsCard extends SharedCard<NightsState> {
 
   protected wire(root: HTMLElement, slot: Slot) {
     this.wireCommon();
+    if (this.writeNext) {
+      this.writeNext = false;
+      if (!this.form) return this.startForm();
+    }
     this.on('[data-start]', () => this.startForm());
     this.on('[data-show]', (el) => {
       this.show = el.dataset.show as typeof this.show;

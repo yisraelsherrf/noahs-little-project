@@ -762,33 +762,37 @@ export class Stage {
       c.style.opacity = src.style.opacity;
     }
     const from = this.overAngle() / 90;
+    const still = calm();
+    const sx = -dir * 5;
+    // the old view starts drifting the moment you let go, so the turn feels instant;
+    // the new picture is built underneath it meanwhile
+    const drift = still
+      ? null
+      : ghost.animate(
+          [{ transform: `translate3d(${(from * 28).toFixed(2)}%, 0, 0)` }, { transform: `translate3d(${sx}%, 0, 0)` }],
+          { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+        );
     this.over = 0;
     this.spin.style.transform = '';
     this.shade.style.opacity = '0';
     await this.load(def);
     const look = ready();
     if (look) this.centerOn(look);
-    // make sure the new picture is decoded and painted before anything moves, so nothing stutters
-    await Promise.all([this.dayImg, this.nightImg].map((i) => (i.src && i.style.display !== 'none' && i.decode ? i.decode().catch(() => {}) : null)));
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    // a soft fade, run by the phone's graphics chip: the old view drifts on and melts away,
-    // the new one settles in from a touch further along
-    const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 640;
-    const ease = 'cubic-bezier(0.45, 0, 0.2, 1)';
-    const sx = -dir * 6;
-    const out = ghost.animate(
-      [
-        { opacity: 1, transform: `translate3d(${(from * 28).toFixed(2)}%, 0, 0)` },
-        { opacity: 0, transform: `translate3d(${sx}%, 0, 0) scale(1.02)` },
-      ],
-      { duration: ms, easing: ease, fill: 'forwards' },
-    );
-    this.spin.animate(
-      [{ transform: `translate3d(${-sx * 0.6}%, 0, 0) scale(1.03)` }, { transform: 'translate3d(0, 0, 0) scale(1)' }],
-      { duration: ms, easing: ease },
-    );
-    this.spotLayer.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: ms + 120, easing: 'ease-out' });
+    // only the picture you can actually see needs to be ready before the fade
+    const shown = this.night >= 0.99 && def.night ? [this.nightImg] : this.night <= 0.01 ? [this.dayImg] : [this.dayImg, this.nightImg];
+    await Promise.all(shown.map((i) => (i.src && i.style.display !== 'none' && i.decode ? i.decode().catch(() => {}) : null)));
+    await new Promise((r) => requestAnimationFrame(r));
+    // then a quick melt, run by the phone's graphics chip: only sliding and fading, nothing resized
+    const ms = still ? 1 : 300;
+    const out = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'forwards' });
+    if (!still)
+      this.spin.animate([{ transform: `translate3d(${(-sx * 0.5).toFixed(2)}%, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }], {
+        duration: ms + 60,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      });
+    this.spotLayer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms + 80, easing: 'ease-out' });
     await out.finished.catch(() => {});
+    drift?.cancel();
     ghost.remove();
     this.animating = false;
   }
@@ -808,7 +812,7 @@ export class Stage {
     const z1 = 2.6;
     this.veil.classList.remove('on');
     await tween(
-      700,
+      520,
       (t) => {
         this.z = z0 + (z1 - z0) * t;
         // the point slides to the middle of the screen while we zoom
@@ -837,7 +841,7 @@ export class Stage {
     const to = this.toScene(this.vw / 2, this.vh / 2);
     const at = still ? to : (from.at ?? to);
     await tween(
-      still ? 260 : from.zoom && from.zoom > 1.5 ? 900 : 650,
+      still ? 260 : from.zoom && from.zoom > 1.5 ? 720 : 520,
       (t) => {
         this.z = z0 + (1 - z0) * t;
         const cx = at.x + (to.x - at.x) * t;

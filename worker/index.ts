@@ -14,6 +14,7 @@ import { Home } from './home';
 import { House } from './house';
 import { dayParam, Letters } from './letters';
 import { Lights } from './lights';
+import { Overview } from './overview';
 import { Nights } from './nights';
 import { Lives } from './lives';
 import { Movies } from './movies';
@@ -172,6 +173,8 @@ const MIGRATIONS = [
    CREATE TABLE IF NOT EXISTS night_reacts (
      night_id INTEGER NOT NULL, slot TEXT NOT NULL, react TEXT, note TEXT, at INTEGER NOT NULL, PRIMARY KEY (night_id, slot)
    );`,
+  // how many times the lighthouse blinks for a light (a little code between the two of you)
+  `ALTER TABLE lights ADD COLUMN n INTEGER NOT NULL DEFAULT 1;`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -192,6 +195,7 @@ export class World extends DurableObject<Env> {
   private lights: Lights;
   private nights: Nights;
   private travel: Travel;
+  private overview: Overview;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -235,6 +239,7 @@ export class World extends DurableObject<Env> {
     this.lights = new Lights(this.sql, people);
     this.nights = new Nights(this.sql, people);
     this.travel = new Travel(this.sql, people);
+    this.overview = new Overview(this.sql, people);
   }
 
   private migrate() {
@@ -255,7 +260,7 @@ export class World extends DurableObject<Env> {
       const [, , area = '', ...rest] = url.pathname.split('/');
       const sub = rest.length ? `/${rest.join('/')}` : '';
       if (req.method === 'GET') {
-        if (area === 'world') return json({ people: this.people() });
+        if (area === 'world') return json({ people: this.people(), pup: this.home.pupName() });
         if (area === 'photo') return this.home.photo(rest[0] ?? '');
         if (area === 'snap') return this.play.snap(rest[0] ?? '');
         const me = slotOf(url.searchParams.get('me'));
@@ -276,6 +281,7 @@ export class World extends DurableObject<Env> {
         if (area === 'travel') return json(this.travel.get());
         if (area === 'play') return json(this.play.get(me, url.searchParams.get('kind')));
         if (area === 'news') return json(this.news(me, url));
+        if (area === 'overview') return json(this.dash(me, url));
         throw new HttpError(404, 'Not found');
       }
       if (req.method !== 'POST') throw new HttpError(405, 'Not allowed');
@@ -299,8 +305,15 @@ export class World extends DurableObject<Env> {
       if (area === 'push') return json(await this.push.post(sub, me, body, origin));
       if (area === 'lights') {
         const res = this.lights.post(sub, me, body);
-        if (res.fresh) this.notify(other(me), origin, (n) => ({ title: `💛 ${n} is thinking of you`, body: 'A light from the lighthouse, just for you', url: '/?at=lighthouse-inside', tag: 'light' }));
+        const blinks = Number(body.n) > 1 ? Math.min(5, Math.floor(Number(body.n))) : 1;
+        if (res.fresh) this.notify(other(me), origin, (n) => ({ title: `💛 ${n} is thinking of you`, body: blinks > 1 ? `The lighthouse blinked ${blinks} times, just for you` : 'A light from the lighthouse, just for you', url: '/?at=lighthouse-inside', tag: 'light' }));
         return json(res);
+      }
+      if (area === 'overview') {
+        this.overview.post(sub, me, body);
+        const u = new URL(url);
+        if (typeof body.day === 'string') u.searchParams.set('day', body.day);
+        return json(this.dash(me, u));
       }
       if (area === 'nights') {
         const res = this.nights.post(sub, me, body);
@@ -462,6 +475,12 @@ export class World extends DurableObject<Env> {
   }
 
   // ---------- what's waiting for you ----------
+
+  /** the dashboard: what's waiting, what happened while you were away, and how your person is doing */
+  private dash(me: Slot, url: URL) {
+    const day = dayParam(url.searchParams.get('day'));
+    return { ...this.overview.get(me, day, url.searchParams.get('mark') !== '0'), waiting: this.news(me, url).waiting, pup: this.home.pupName() };
+  }
 
   /** little things waiting for you at the café, for the nudge when you open the app */
   private news(me: Slot, url: URL) {

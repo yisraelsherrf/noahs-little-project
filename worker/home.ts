@@ -180,6 +180,11 @@ export class Home {
     if (!c) throw new HttpError(404, 'That bottle floated away');
     return c;
   }
+  /** what the two of you called the dog */
+  pupName() {
+    return this.val('pup.name');
+  }
+
   private val(key: string) {
     const r = this.sql.exec(`SELECT value FROM meta WHERE key = ?`, key).toArray()[0];
     return r ? (r.value as string) : null;

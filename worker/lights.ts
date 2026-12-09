@@ -14,10 +14,12 @@ export class Lights {
     const unseen = this.sql
       .exec(`SELECT COUNT(*) AS n, MAX(created) AS last FROM lights WHERE from_slot = ? AND seen_at IS NULL`, other(me))
       .one();
+    const newest = this.sql.exec(`SELECT n FROM lights WHERE from_slot = ? AND seen_at IS NULL ORDER BY id DESC LIMIT 1`, other(me)).toArray()[0];
     const sent = (s: Slot) => Number(this.sql.exec(`SELECT COUNT(*) AS n FROM lights WHERE from_slot = ?`, s).one().n);
     return {
       people: this.people(),
       unseen: Number(unseen.n),
+      blinks: newest ? Number(newest.n) : 0,
       last: unseen.last == null ? null : Number(unseen.last),
       sentByMe: sent(me),
       sentByYou: sent(other(me)),
@@ -29,13 +31,14 @@ export class Lights {
     return Number(this.sql.exec(`SELECT COUNT(*) AS n FROM lights WHERE from_slot = ? AND seen_at IS NULL`, other(me)).one().n);
   }
 
-  post(path: string, me: Slot, _body: Body) {
+  post(path: string, me: Slot, body: Body) {
     switch (path) {
       case '/send': {
         const last = this.sql.exec(`SELECT MAX(created) AS t FROM lights WHERE from_slot = ?`, me).one().t;
         // a light every few seconds at most, so a happy double tap doesn't send two
         const fresh = last == null || Date.now() - Number(last) > 4000;
-        if (fresh) this.sql.exec(`INSERT INTO lights (from_slot, created) VALUES (?, ?)`, me, Date.now());
+        const n = Math.max(1, Math.min(5, Math.floor(Number(body.n) || 1)));
+        if (fresh) this.sql.exec(`INSERT INTO lights (from_slot, created, n) VALUES (?, ?, ?)`, me, Date.now(), n);
         return { ...this.get(me), fresh };
       }
       case '/seen':

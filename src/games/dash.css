@@ -1,0 +1,75 @@
+/* the dashboard: calm, roomy, nothing shouting */
+.dash { text-align: left; }
+.dash h2 { margin: 2px 0 2px; font-size: 24px; text-wrap: balance; }
+.ds-head { text-align: center; margin-bottom: 14px; }
+.ds-head p { margin: 0; color: var(--soft); font-size: 14.5px; }
+.dash section { margin-top: 18px; }
+.dash h3 { margin: 0 0 7px 4px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--soft); }
+.ds-calm { margin: 6px 4px 0; color: var(--soft); font-size: 14.5px; text-align: center; }
+.ds-fine { margin: 8px 4px 0; color: var(--soft); font-size: 12.5px; }
+
+.ds-list, .ds-board, .dash .menu-pop { background: #fff; border-radius: 18px; box-shadow: 0 1px 0 rgba(58, 51, 80, 0.06), 0 6px 18px rgba(58, 51, 80, 0.06); overflow: hidden; }
+.ds-row {
+  font: inherit; color: inherit; background: none; border: 0; width: 100%; min-height: 48px; padding: 8px 12px; display: flex; align-items: center; gap: 10px;
+  text-align: left; cursor: pointer; touch-action: manipulation; transition: background-color 0.12s ease-out;
+}
+.ds-row + .ds-row { box-shadow: inset 0 1px 0 rgba(58, 51, 80, 0.07); }
+.ds-row:active:not(:disabled) { background: rgba(58, 51, 80, 0.06); }
+.ds-row:disabled { cursor: default; }
+.ds-i { flex: none; width: 24px; text-align: center; font-size: 18px; }
+.ds-t { flex: 1; min-width: 0; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.ds-go { flex: none; color: var(--soft); font-size: 20px; }
+.ds-when { flex: none; color: var(--soft); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+.ds-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ds-quick button {
+  font: inherit; font-size: 14.5px; font-weight: 550; color: inherit; border: 0; border-radius: 16px; min-height: 48px; padding: 8px 12px; background: #fff;
+  box-shadow: 0 1px 0 rgba(58, 51, 80, 0.06), 0 6px 18px rgba(58, 51, 80, 0.06); display: flex; align-items: center; gap: 8px; cursor: pointer;
+  touch-action: manipulation; transition: transform 0.12s ease-out;
+}
+.ds-quick button:active { transform: scale(0.97); }
+.ds-quick button.wide { grid-column: 1 / -1; justify-content: center; }
+.ds-quick span { font-size: 18px; }
+
+.ds-dream { margin-top: 4px; padding: 14px; border-radius: 18px; color: #fff; background: linear-gradient(160deg, #4b4380, #2f2a5c); box-shadow: 0 8px 22px rgba(47, 42, 92, 0.25); }
+.ds-dream p { margin: 0; }
+.ds-dream-q { font-size: 16.5px; font-weight: 600; }
+.ds-dream-last { margin-top: 4px !important; font-size: 13.5px; color: rgba(255, 255, 255, 0.78); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ds-dream-row { display: flex; gap: 8px; margin-top: 11px; }
+.ds-mini { font: inherit; font-size: 14px; font-weight: 600; border: 0; border-radius: 999px; min-height: 38px; padding: 0 16px; color: #fff; background: rgba(255, 255, 255, 0.16); cursor: pointer; touch-action: manipulation; }
+.ds-mini.primary { background: #ffd98a; color: #3a3350; }
+.ds-mini:active { transform: scale(0.97); }
+
+.ds-board { list-style: none; margin: 0; padding: 4px 12px; }
+.ds-board li { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; font-size: 15px; line-height: 1.3; flex-wrap: wrap; }
+.ds-board li + li { box-shadow: inset 0 1px 0 rgba(58, 51, 80, 0.07); }
+.ds-board li > span { flex: none; width: 24px; text-align: center; font-size: 17px; }
+.ds-board b { font-weight: 600; overflow-wrap: anywhere; }
+.ds-board i { font-style: normal; color: var(--soft); font-size: 12.5px; }
+.ds-board li { display: block; padding-left: 34px; position: relative; }
+.ds-board li > span { position: absolute; left: 0; top: 8px; }
+
+.ds-moods { display: flex; flex-wrap: wrap; gap: 7px; }
+.ds-moods button {
+  font: inherit; font-size: 14px; font-weight: 550; color: inherit; border: 0; border-radius: 999px; min-height: 40px; padding: 0 13px 0 10px; background: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(58, 51, 80, 0.1); display: flex; align-items: center; gap: 6px; cursor: pointer; touch-action: manipulation;
+  transition: background-color 0.15s ease-out, box-shadow 0.15s ease-out, transform 0.12s ease-out;
+}
+.ds-moods button:active { transform: scale(0.96); }
+.ds-moods button.on { background: #fff1e6; box-shadow: inset 0 0 0 2px var(--coral); }
+
+.ds-us { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+.ds-us div { background: #fff; border-radius: 14px; padding: 10px 4px 8px; box-shadow: 0 1px 0 rgba(58, 51, 80, 0.06); }
+.ds-us b { display: block; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ds-us span { display: block; margin-top: 1px; font-size: 11px; line-height: 1.2; color: var(--soft); }
+
+/* the settings rows, at home on the light sheet */
+.dash .menu-pop {
+  position: static; width: auto; padding: 4px; color: var(--ink); opacity: 1; transform: none; pointer-events: auto;
+  backdrop-filter: none; -webkit-backdrop-filter: none; transition: none;
+}
+.dash .menu-row:active { background: rgba(58, 51, 80, 0.06); }
+.dash .menu-row .mv { color: var(--soft); }
+.dash .menu-sep { background: rgba(58, 51, 80, 0.08); }
+.dash .sw { background: rgba(58, 51, 80, 0.16); }
+.dash .sw.on { background: var(--coral); }
