@@ -1,0 +1,161 @@
+/* The globe at the seaplane dock: a travel journal page with a globe on it. */
+.globe {
+  --ox: 50%; --oy: 50%; --kb: 0px;
+  --ease-out: cubic-bezier(0.165, 0.84, 0.44, 1);
+  position: absolute; inset: 0; overflow: hidden; color: var(--ink); z-index: 5;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 38%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 70%),
+    linear-gradient(180deg, #fdf3dc 0%, #f8e6c3 55%, #f3d7ab 100%);
+  clip-path: circle(0px at var(--ox) var(--oy)); visibility: hidden;
+  transition: clip-path 0.4s cubic-bezier(0.55, 0, 0.85, 0.36), visibility 0s 0.4s;
+}
+.globe.open { clip-path: circle(150vmax at var(--ox) var(--oy)); visibility: visible; transition: clip-path 0.75s var(--ease-out); }
+/* faint map lines on the paper */
+.globe::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
+  background:
+    repeating-linear-gradient(0deg, rgba(176, 125, 36, 0.09) 0 1px, transparent 1px 46px),
+    repeating-linear-gradient(90deg, rgba(176, 125, 36, 0.09) 0 1px, transparent 1px 46px);
+  mask-image: radial-gradient(ellipse 100% 80% at 50% 40%, transparent 35%, #000 100%);
+  -webkit-mask-image: radial-gradient(ellipse 100% 80% at 50% 40%, transparent 35%, #000 100%);
+}
+.globe-canvas, .globe-pins { position: absolute; inset: 0; width: 100%; height: 100%; }
+.globe-canvas { touch-action: none; cursor: grab; }
+.globe-canvas:active { cursor: grabbing; }
+.globe-pins { pointer-events: none; z-index: 1; }
+.globe-top, .globe-dock, .globe-card, .globe-note, .globe-count { z-index: 2; }
+
+/* ---------- pins ---------- */
+.gpin {
+  --c: #4aa3f0; --d: #2b7fd0;
+  position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -40px 0 0 -22px; padding: 0; border: 0; background: none;
+  pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; will-change: transform;
+}
+.gpin.k-been { --c: #ff7a8a; --d: #e2556b; }
+.gpin.away, .gpin.unborn { visibility: hidden; }
+.gpin i {
+  position: absolute; left: 50%; bottom: 4px; width: 22px; height: 22px; margin-left: -11px;
+  border-radius: 50% 50% 50% 0; transform: rotate(-45deg); transform-origin: 50% 50%;
+  background: linear-gradient(135deg, var(--c), var(--d)); box-shadow: 0 0 0 2px #fff, 2px 3px 6px rgba(40, 30, 70, 0.35);
+  transition: scale 0.18s var(--ease-out);
+}
+.gpin i::after {
+  content: '★'; position: absolute; inset: 0; display: grid; place-items: center; transform: rotate(45deg);
+  color: #fff; font-size: 12px; line-height: 1;
+}
+.gpin.k-been i::after { content: '♥'; font-size: 11px; }
+.gpin span {
+  position: absolute; left: 50%; top: 100%; transform: translate(-50%, -2px); white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis;
+  padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--ink);
+  background: rgba(255, 250, 242, 0.96); box-shadow: 0 2px 8px rgba(40, 30, 70, 0.22);
+  opacity: 0; pointer-events: none; transition: opacity 0.15s ease-out;
+}
+.gpin.on { z-index: 99999 !important; }
+.gpin.on i { scale: 1.25; }
+.gpin.on span { opacity: 1; }
+.gpin:active i { scale: 0.94; }
+.gpin:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; border-radius: 50%; }
+/* a new pin drops in and the map ripples */
+.gpin.drop i { animation: gpin-drop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.gpin.drop::after {
+  content: ''; position: absolute; left: 50%; bottom: -3px; width: 12px; height: 6px; margin-left: -6px; border-radius: 50%;
+  border: 2px solid var(--d); animation: gpin-ripple 0.7s 0.25s ease-out both;
+}
+@keyframes gpin-drop { 0% { translate: 0 -46px; opacity: 0; } 55% { opacity: 1; } 100% { translate: 0 0; } }
+@keyframes gpin-ripple { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(3.6); opacity: 0; } }
+
+/* ---------- top, count, notes ---------- */
+.globe-top {
+  position: absolute; top: calc(env(safe-area-inset-top) + 14px); left: calc(env(safe-area-inset-left) + 14px);
+  display: flex; gap: 8px; align-items: center;
+}
+.globe-top .place { position: static; }
+.globe-count {
+  position: absolute; left: 0; right: 0; bottom: calc(max(env(safe-area-inset-bottom), 12px) + 134px);
+  text-align: center; font-size: 14px; font-weight: 500; color: #9a7b4a; pointer-events: none; font-variant-numeric: tabular-nums;
+  transition: opacity 0.15s ease-out;
+}
+.globe.typing .globe-count, .globe.reading .globe-count { opacity: 0; }
+.globe-note {
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 70px); max-width: min(88%, 380px);
+  padding: 10px 16px; border-radius: 16px; text-align: center; font-size: 15.5px; font-weight: 500;
+  background: var(--ink); color: #fff; box-shadow: 0 8px 24px rgba(40, 30, 70, 0.3);
+  opacity: 0; transform: translate(-50%, -8px); pointer-events: none;
+  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+}
+.globe-note.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- the search bar ---------- */
+.globe-dock {
+  position: absolute; left: 12px; right: 12px; bottom: calc(max(env(safe-area-inset-bottom), 12px) + var(--kb));
+  max-width: 460px; margin: 0 auto; padding: 10px; border-radius: 26px; display: grid; gap: 8px;
+  background: rgba(255, 252, 246, 0.96); box-shadow: 0 0 0 1px rgba(176, 125, 36, 0.16), 0 12px 32px rgba(120, 84, 40, 0.24);
+  transition: bottom 0.2s ease-out;
+}
+.globe-kinds { display: flex; gap: 6px; }
+.globe-kind {
+  --c: 74, 163, 240;
+  position: relative; flex: 1; font: inherit; font-size: 14.5px; font-weight: 600; height: 38px; padding: 0 6px; border-radius: 999px;
+  white-space: nowrap; color: var(--soft); background: rgba(58, 51, 80, 0.06); border: 0; box-shadow: inset 0 0 0 1.5px transparent; cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease-out;
+}
+.globe-kind::after { content: ''; position: absolute; inset: -4px 0; }
+.globe-kind.k-been { --c: 255, 122, 138; }
+.globe-kind.on { color: var(--ink); background: rgba(var(--c), 0.16); box-shadow: inset 0 0 0 1.5px rgba(var(--c), 0.9); }
+.globe-input {
+  width: 100%; min-width: 0; font: inherit; font-size: 16px; height: 48px; padding: 0 16px; border-radius: 16px; border: 0; outline: none;
+  color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1.5px rgba(58, 51, 80, 0.14);
+  user-select: text; -webkit-user-select: text; transition: box-shadow 0.15s ease;
+}
+.globe-input::placeholder { color: #a39cb5; }
+.globe-input:focus { box-shadow: inset 0 0 0 2px #f0b74a; }
+.globe-list { display: grid; gap: 2px; }
+.globe-list:empty { display: none; }
+.globe-list button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 4px 12px; border: 0; border-radius: 14px;
+  background: none; font: inherit; font-size: 16px; color: var(--ink); text-align: left; cursor: pointer;
+  transition: background-color 0.12s ease, transform 0.12s ease-out;
+}
+.globe-list button:first-child { background: rgba(240, 183, 74, 0.16); }
+.globe-list button:active { transform: scale(0.98); background: rgba(240, 183, 74, 0.28); }
+.globe-list span { font-size: 20px; flex: none; width: 26px; text-align: center; }
+.globe-list b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.globe-list small { margin-left: auto; padding-left: 8px; font-size: 13px; color: var(--soft); white-space: nowrap; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- reading a pin ---------- */
+.globe-card {
+  position: absolute; left: 12px; right: 12px; bottom: calc(max(env(safe-area-inset-bottom), 12px) + 128px); max-width: 460px; margin: 0 auto;
+  padding: 16px 16px 12px; border-radius: 22px; text-align: left; background: #fffdf8;
+  box-shadow: 0 0 0 1px rgba(176, 125, 36, 0.14), 0 14px 36px rgba(120, 84, 40, 0.28);
+  opacity: 0; transform: translateY(10px) scale(0.98); transform-origin: 50% 100%; pointer-events: none;
+  transition: opacity 0.16s ease-out, transform 0.16s ease-out;
+}
+.globe-card.show { opacity: 1; transform: none; pointer-events: auto; transition-duration: 0.22s; }
+.globe-card p { margin: 0; }
+.globe-card-name { font-size: 20px; font-weight: 600; line-height: 1.25; padding-right: 40px; overflow-wrap: anywhere; }
+.globe-card-sub { margin-top: 3px !important; font-size: 14px; color: var(--soft); text-wrap: pretty; }
+.globe-x {
+  position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(58, 51, 80, 0.06);
+  color: var(--soft); font-size: 14px; cursor: pointer; transition: transform 0.12s ease-out;
+}
+.globe-when { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 14.5px; font-weight: 500; color: var(--soft); }
+.globe-when input {
+  font: inherit; font-size: 16px; height: 40px; padding: 0 10px; border: 0; border-radius: 12px; color: var(--ink); background: rgba(58, 51, 80, 0.06);
+  min-width: 150px; font-variant-numeric: tabular-nums;
+}
+.globe-card-acts { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.globe-btn {
+  font: inherit; font-weight: 600; font-size: 15px; height: 44px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer;
+  color: #fff; background: linear-gradient(180deg, #ff8b97, #f0606f); box-shadow: 0 3px 0 #cf4b5c; transition: transform 0.12s ease-out;
+}
+.globe-quiet {
+  font: inherit; font-size: 14.5px; font-weight: 500; height: 44px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: none; color: var(--soft); cursor: pointer; transition: transform 0.12s ease-out;
+}
+.globe-btn:active, .globe-quiet:active, .globe-kind:active, .globe-x:active { transform: scale(0.96); }
+.globe-kind:focus-visible, .globe-btn:focus-visible, .globe-quiet:focus-visible, .globe-x:focus-visible, .globe-list button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .globe, .globe.open, .globe-card, .globe-note, .globe-dock, .gpin i, .gpin span { transition: none; }
+  .gpin.drop i, .gpin.drop::after { animation: none; }
+}

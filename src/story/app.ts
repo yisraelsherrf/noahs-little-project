@@ -16,10 +16,12 @@ import { PostCard } from '../games/post';
 import { RevealGame } from '../games/reveal';
 import { SongsCard } from '../games/songs';
 import { StoryCard } from '../games/story';
+import { TravelCard } from '../games/travel';
 import { api, me, partnerOf } from '../net/api';
 import { pushStatus, registerWorker } from '../net/push';
 import { Panels } from '../ui/panels';
 import { CAFE_FRONT, CAFE_INSIDE } from './cafe';
+import { Globe } from './globe';
 import { ROOMS, SAYINGS } from './rooms';
 import { Sky } from './sky';
 import { preload, Stage, TALL, type SceneDef } from './stage';
@@ -44,10 +46,6 @@ const BACK_LABEL: Record<string, string> = {
 };
 
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
-
-const COMING_SOON: Record<string, string> = {
-  ferry: 'The ferry will take you on a little welcome tour soon ⛴️',
-};
 
 const WISHES = [
   'Plink! The coin sinks and the water sparkles. Your wish is safe here ✨',
@@ -92,6 +90,8 @@ export class StoryApp {
   private notify: NotifyCard;
   /** the night sky through the lighthouse telescope */
   private sky: Sky;
+  /** the globe on the seaplane dock */
+  private globe: Globe;
   private ui: HTMLDivElement;
   private backBtn: HTMLButtonElement;
   private title: HTMLDivElement;
@@ -128,7 +128,7 @@ export class StoryApp {
     // keep sliding past the edge of the picture to walk around to the next side
     this.stage.onEdgeTurn = (dir) => this.turn(dir);
     addEventListener('keydown', (e) => {
-      if (this.sky.isOpen) return;
+      if (this.sky.isOpen || this.globe.isOpen) return;
       if (e.key === 'ArrowLeft') this.turn(-1);
       if (e.key === 'ArrowRight') this.turn(1);
     });
@@ -154,6 +154,9 @@ export class StoryApp {
       lighthouse: new DreamsCard(this.panels),
       arcade: new ArcadeCard(this.panels),
     };
+    const travel = new TravelCard(this.panels);
+    travel.onGlobe = () => this.openGlobe();
+    this.places.travel = travel;
     // a little record button to stop the café music from anywhere
     this.musicBtn = document.createElement('button');
     this.musicBtn.className = 'round-btn music';
@@ -173,6 +176,7 @@ export class StoryApp {
     this.ui.appendChild(this.bellBtn);
     this.panels.onClose = () => this.checkBell();
     this.sky = new Sky(root);
+    this.globe = new Globe(root);
 
     this.backBtn.addEventListener('click', () => this.back());
     this.timeBtn.addEventListener('click', () => {
@@ -363,7 +367,7 @@ export class StoryApp {
   }
 
   private spot(id: string) {
-    if (this.busy || this.panels.isOpen || this.sky.isOpen) return;
+    if (this.busy || this.panels.isOpen || this.sky.isOpen || this.globe.isOpen) return;
     if (this.scene === 'town') {
       this.dismissHint();
       // fetch the room's picture while the two of you walk over
@@ -389,7 +393,14 @@ export class StoryApp {
       // put your eye to the telescope
       const tag = this.stage.def!.spots.find((s) => s.id === id)!;
       this.sky.open(this.stage.toScreen(tag.hit ?? tag.at));
-    } else this.places[card]?.open(section);
+    } else if (id === 'travel:globe' && me()) this.openGlobe();
+    else this.places[card]?.open(card === 'travel' && section === 'plane' ? 'board' : section);
+  }
+
+  /** spin the globe on the dock */
+  private openGlobe() {
+    const tag = this.stage.def?.spots.find((s) => s.id === 'travel:globe');
+    this.globe.open(tag ? this.stage.toScreen(tag.hit ?? tag.at) : { x: innerWidth / 2, y: innerHeight / 2 });
   }
 
   /** the two of you reached a place on the map */
@@ -404,8 +415,6 @@ export class StoryApp {
       this.go(ROOMS[id].id, { at });
     } else if (id === 'fountain') {
       this.toast(pick(WISHES));
-    } else if (COMING_SOON[id]) {
-      this.toast(COMING_SOON[id]);
     }
   }
 

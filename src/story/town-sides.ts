@@ -45,7 +45,7 @@ export const TOWN_SEA: SceneDef = tall({
     { id: 'fountain', label: 'Wishing fountain', icon: '⛲', at: { x: 0.395, y: 0.405 }, hit: { x: 0.395, y: 0.46, r: 0.08 } },
     { id: 'arcade', label: 'Arcade', icon: '🕹️', at: { x: 0.6, y: 0.505 }, hit: { x: 0.6, y: 0.575, r: 0.12 } },
     { id: 'lighthouse', label: 'Lighthouse', icon: '✨', at: { x: 0.865, y: 0.42 }, hit: { x: 0.865, y: 0.55, r: 0.08 } },
-    { id: 'ferry', label: 'Ferry', icon: '⛴️', at: { x: 0.12, y: 0.62 }, hit: { x: 0.12, y: 0.69, r: 0.1 } },
+    { id: 'ferry', label: 'Seaplane', icon: '🛩️', at: { x: 0.12, y: 0.62 }, hit: { x: 0.12, y: 0.69, r: 0.1 } },
   ],
   effects: [
     ...lamps([
@@ -103,7 +103,7 @@ export const TOWN_HILL: SceneDef = tall({
   night: '/art/town-hill-evening.webp',
   focus: { x: 0.55, y: 0.45 },
   spots: [
-    { id: 'ferry', label: 'Ferry', icon: '⛴️', at: { x: 0.24, y: 0.2 }, hit: { x: 0.24, y: 0.245, r: 0.1 } },
+    { id: 'ferry', label: 'Seaplane', icon: '🛩️', at: { x: 0.24, y: 0.2 }, hit: { x: 0.24, y: 0.245, r: 0.1 } },
     { id: 'house', label: 'Beach house', icon: '🏡', at: { x: 0.83, y: 0.15 }, hit: { x: 0.86, y: 0.22, r: 0.12 } },
     { id: 'fountain', label: 'Wishing fountain', icon: '⛲', at: { x: 0.57, y: 0.355 }, hit: { x: 0.57, y: 0.405, r: 0.08 } },
     { id: 'cafe', label: 'Café', icon: '☕', at: { x: 0.86, y: 0.33 }, hit: { x: 0.85, y: 0.42, r: 0.14 } },
@@ -182,7 +182,7 @@ export const TOWN_CAFE: SceneDef = tall({
     { id: 'cinema', label: 'Cinema', icon: '🎬', at: { x: 0.17, y: 0.215 }, hit: { x: 0.16, y: 0.32, r: 0.14 } },
     { id: 'post', label: 'Post office', icon: '📮', at: { x: 0.41, y: 0.262 }, hit: { x: 0.42, y: 0.35, r: 0.1 } },
     { id: 'arcade', label: 'Arcade', icon: '🕹️', at: { x: 0.64, y: 0.26 }, hit: { x: 0.64, y: 0.34, r: 0.11 } },
-    { id: 'ferry', label: 'Ferry', icon: '⛴️', at: { x: 0.925, y: 0.29 }, hit: { x: 0.93, y: 0.355, r: 0.09 } },
+    { id: 'ferry', label: 'Seaplane', icon: '🛩️', at: { x: 0.925, y: 0.29 }, hit: { x: 0.93, y: 0.355, r: 0.09 } },
     { id: 'fountain', label: 'Wishing fountain', icon: '⛲', at: { x: 0.515, y: 0.415 }, hit: { x: 0.515, y: 0.465, r: 0.08 } },
     { id: 'cafe', label: 'Café', icon: '☕', at: { x: 0.25, y: 0.53 }, hit: { x: 0.3, y: 0.65, r: 0.2 } },
     { id: 'house', label: 'Beach house', icon: '🏡', at: { x: 0.86, y: 0.615 }, hit: { x: 0.86, y: 0.78, r: 0.14 } },

@@ -167,8 +167,37 @@ export const ARCADE: SceneDef = tall({
   ],
 });
 
+export const TRAVEL: SceneDef = tall({
+  id: 'travel-inside',
+  title: 'The seaplane dock',
+  icon: '🛩️',
+  aspect: 1360 / 2048,
+  day: '/art/room-travel.webp',
+  focus: { x: 0.45, y: 0.55 },
+  spots: [
+    { id: 'travel:globe', label: 'Our globe', icon: '🌍', at: { x: 0.12, y: 0.5 }, hit: { x: 0.12, y: 0.6, r: 0.11 } },
+    { id: 'travel:board', label: 'Departures', icon: '🛫', at: { x: 0.76, y: 0.3 }, hit: { x: 0.76, y: 0.38, r: 0.11 } },
+    { id: 'travel:passport', label: 'Our passport', icon: '📔', at: { x: 0.7, y: 0.67 }, hit: { x: 0.7, y: 0.74, r: 0.12 } },
+    { id: 'travel:plane', label: 'Where next?', icon: '🛩️', at: { x: 0.32, y: 0.27 }, hit: { x: 0.32, y: 0.35, r: 0.12 } },
+  ],
+  effects: [
+    {
+      kind: 'bulbs',
+      size: 0.026,
+      points: [
+        { x: 0.12, y: -0.125 }, { x: 0.121, y: 0.13 }, { x: 0.225, y: 0.159 }, { x: 0.247, y: 0.033 }, { x: 0.268, y: -0.039 }, { x: 0.3, y: 0.059 },
+        { x: 0.308, y: 0.156 }, { x: 0.334, y: -0.08 }, { x: 0.381, y: 0.148 }, { x: 0.387, y: 0.071 }, { x: 0.407, y: -0.071 }, { x: 0.447, y: 0.17 },
+        { x: 0.469, y: -0.08 }, { x: 0.469, y: 0.054 }, { x: 0.516, y: 0.176 }, { x: 0.54, y: 0.087 }, { x: 0.542, y: -0.094 }, { x: 0.607, y: -0.078 },
+        { x: 0.61, y: 0.098 }, { x: 0.681, y: 0.089 }, { x: 0.688, y: -0.078 }, { x: 0.75, y: 0.108 }, { x: 0.763, y: -0.091 }, { x: 0.806, y: 0.128 },
+        { x: 0.832, y: -0.056 }, { x: 0.939, y: -0.088 },
+      ],
+    },
+    { kind: 'glow', at: { x: 0.57, y: 0.33 }, size: 0.06, flicker: true },
+  ],
+});
+
 /** the room behind each place's door, by the place's id on the town map */
-export const ROOMS: Record<string, SceneDef> = { house: HOUSE, post: POST, cinema: CINEMA, lighthouse: LIGHTHOUSE, arcade: ARCADE };
+export const ROOMS: Record<string, SceneDef> = { house: HOUSE, post: POST, cinema: CINEMA, lighthouse: LIGHTHOUSE, arcade: ARCADE, ferry: TRAVEL };
 
 /** what the little "say:" spots say (one is picked at random) */
 export const SAYINGS: Record<string, string[]> = {

@@ -19,6 +19,7 @@ import { type Note, Push } from './push';
 import { RoundGame } from './rounds';
 import { Songs } from './songs';
 import { Stories } from './story';
+import { Travel } from './travel';
 import { type Body, HttpError, line, other, type People, type Slot, slotOf } from './util';
 
 interface Env {
@@ -127,8 +128,13 @@ const MIGRATIONS = [
   `CREATE TABLE IF NOT EXISTS push_subs (
      endpoint TEXT PRIMARY KEY, slot TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created INTEGER NOT NULL
    );
-   CREATE TABLE IF NOT EXISTS lights (id INTEGER PRIMARY KEY AUTOINCREMENT, from_slot TEXT NOT NULL, created INTEGER NOT NULL, seen_at INTEGER);`,  // where each dream's star sits in the sky (0..1 across and down)
+   CREATE TABLE IF NOT EXISTS lights (id INTEGER PRIMARY KEY AUTOINCREMENT, from_slot TEXT NOT NULL, created INTEGER NOT NULL, seen_at INTEGER);`,
+  // where each dream's star sits in the sky (0..1 across and down)
   `ALTER TABLE dreams ADD COLUMN sx REAL; ALTER TABLE dreams ADD COLUMN sy REAL;`,
+  `CREATE TABLE IF NOT EXISTS pins (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, cc TEXT, lat REAL NOT NULL, lon REAL NOT NULL, kind TEXT NOT NULL,
+     note TEXT, day TEXT, added_by TEXT, created INTEGER NOT NULL, went_at INTEGER
+   );`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -145,6 +151,7 @@ export class World extends DurableObject<Env> {
   private arcade: Arcade;
   private push: Push;
   private lights: Lights;
+  private travel: Travel;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -184,6 +191,7 @@ export class World extends DurableObject<Env> {
     this.arcade = new Arcade(this.sql, people);
     this.push = new Push(this.sql, people);
     this.lights = new Lights(this.sql, people);
+    this.travel = new Travel(this.sql, people);
   }
 
   private migrate() {
@@ -218,6 +226,7 @@ export class World extends DurableObject<Env> {
         if (area === 'arcade') return json(this.arcade.get(me));
         if (area === 'push') return json(await this.push.get(me));
         if (area === 'lights') return json(this.lights.get(me));
+        if (area === 'travel') return json(this.travel.get());
         if (area === 'news') return json(this.news(me, url));
         throw new HttpError(404, 'Not found');
       }
@@ -249,6 +258,7 @@ export class World extends DurableObject<Env> {
       if (area === 'movies') return done(this.movies.post(sub, me, body));
       if (area === 'dreams') return done(this.dreams.post(sub, me, body));
       if (area === 'arcade') return done(this.arcade.post(sub, me, body));
+      if (area === 'travel') return done(this.travel.post(sub, me, body));
       throw new HttpError(404, 'Not found');
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
@@ -310,6 +320,13 @@ export class World extends DurableObject<Env> {
       }));
     if (area === 'dreams' && path === '/add')
       this.notify(to, origin, (n) => ({ title: '✨ A new star', body: `${n} sent a dream up into the sky`, url: '/?at=lighthouse-inside', tag: 'dream' }));
+    if (area === 'travel' && path === '/add')
+      this.notify(to, origin, (n) => ({
+        title: '📍 A new pin on the globe',
+        body: body.kind === 'been' ? `${n} added a place you've been` : `${n} added a place to go together`,
+        url: '/?at=travel-inside',
+        tag: 'pin',
+      }));
     if (area === 'arcade' && path === '/move')
       this.notify(to, origin, (n) => ({ title: '🕹️ Your turn', body: `${n} made a move at the arcade`, url: '/?at=arcade-inside', tag: 'arcade' }));
   }

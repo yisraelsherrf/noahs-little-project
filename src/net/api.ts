@@ -164,6 +164,29 @@ export interface PushState {
   mine: number;
   theirs: number;
 }
+// ---------- the globe at the seaplane dock ----------
+
+export type PinKind = 'been' | 'want';
+export interface Pin {
+  id: number;
+  name: string;
+  /** two-letter country code, when we know it */
+  cc: string | null;
+  lat: number;
+  lon: number;
+  kind: PinKind;
+  note: string | null;
+  /** YYYY-MM-DD: when you went, or when you plan to go */
+  day: string | null;
+  addedBy: Slot;
+  created: number;
+  went: number | null;
+}
+export interface TravelState {
+  people: People;
+  pins: Pin[];
+}
+
 export interface LightsState {
   people: People;
   /** lights from the other one you haven't seen yet */
@@ -286,6 +309,14 @@ export const api = {
     subscribe: (me: Slot, sub: PushSubscriptionJSON) => call<PushState>('/push/subscribe', { me, sub }),
     unsubscribe: (me: Slot, endpoint: string) => call<PushState>('/push/unsubscribe', { me, endpoint }),
     test: (me: Slot) => call<PushState>('/push/test', { me }),
+  },
+  travel: {
+    get: (me: Slot) => call<TravelState>(`/travel?me=${me}`),
+    add: (me: Slot, pin: { name: string; cc: string | null; lat: number; lon: number; kind: PinKind }) =>
+      call<TravelState>('/travel/add', { me, ...pin }),
+    update: (me: Slot, id: number, change: { kind?: PinKind; day?: string | null; note?: string | null }) =>
+      call<TravelState>('/travel/update', { me, id, ...change }),
+    remove: (me: Slot, id: number) => call<TravelState>('/travel/remove', { me, id }),
   },
   lights: {
     get: (me: Slot) => call<LightsState>(`/lights?me=${me}`),

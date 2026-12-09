@@ -21,7 +21,7 @@ export const TOWN: SceneDef = tall({
     { id: 'arcade', label: 'Arcade', icon: '🕹️', at: { x: 0.885, y: 0.34 }, hit: { x: 0.9, y: 0.4, r: 0.1 } },
     { id: 'lighthouse', label: 'Lighthouse', icon: '✨', at: { x: 0.745, y: 0.07 }, hit: { x: 0.74, y: 0.14, r: 0.06 } },
     { id: 'fountain', label: 'Wishing fountain', icon: '⛲', at: { x: 0.54, y: 0.468 }, hit: { x: 0.54, y: 0.53, r: 0.08 } },
-    { id: 'ferry', label: 'Ferry', icon: '⛴️', at: { x: 0.9, y: 0.655 }, hit: { x: 0.91, y: 0.71, r: 0.09 } },
+    { id: 'ferry', label: 'Seaplane', icon: '🛩️', at: { x: 0.9, y: 0.655 }, hit: { x: 0.91, y: 0.71, r: 0.09 } },
   ],
   effects: [
     // lantern posts and lamps
