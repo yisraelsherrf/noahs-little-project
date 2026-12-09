@@ -164,6 +164,44 @@ export interface PushState {
   mine: number;
   theirs: number;
 }
+// ---------- the beach house's newer corners ----------
+
+export interface Capsule {
+  id: number;
+  title: string;
+  openOn: string;
+  createdBy: Slot;
+  created: number;
+  ready: boolean;
+  opened: number | null;
+  counts: Record<Slot, number>;
+  notes: { id: number; from: Slot; text: string; created: number }[] | null;
+}
+export interface Recipe {
+  id: number;
+  name: string;
+  link: string | null;
+  addedBy: Slot;
+  created: number;
+  made: number | null;
+  stars: Record<Slot, number | null>;
+}
+export interface Photo {
+  key: string;
+  caption: string | null;
+  day: string | null;
+  addedBy: Slot;
+  created: number;
+}
+export interface HomeState {
+  people: People;
+  day: string;
+  capsules: Capsule[];
+  recipes: Recipe[];
+  photos: Photo[];
+  pup: { name: string | null; pets: number; treats: number; treated: Record<Slot, boolean> };
+}
+
 // ---------- the globe at the seaplane dock ----------
 
 export type PinKind = 'been' | 'want';
@@ -309,6 +347,23 @@ export const api = {
     subscribe: (me: Slot, sub: PushSubscriptionJSON) => call<PushState>('/push/subscribe', { me, sub }),
     unsubscribe: (me: Slot, endpoint: string) => call<PushState>('/push/unsubscribe', { me, endpoint }),
     test: (me: Slot) => call<PushState>('/push/test', { me }),
+  },
+  home: {
+    get: (me: Slot, day: string) => call<HomeState>(`/home?me=${me}&day=${day}`),
+    post: (me: Slot, day: string, path: string, body: Record<string, unknown> = {}) => call<HomeState>(`/home/${path}`, { me, day, ...body }),
+    /** pin a picture on the wall: the picture itself is sent, not text */
+    async photo(me: Slot, today: string, blob: Blob, caption: string, day: string): Promise<HomeState> {
+      const q = new URLSearchParams({ me, today, caption, day });
+      let res: Response;
+      try {
+        res = await fetch(`/api/photo?${q}`, { method: 'POST', headers: { 'content-type': blob.type }, body: blob });
+      } catch {
+        throw new ApiError("Couldn't send the photo. Check the internet and try again.");
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) throw new ApiError(data?.error ?? "Couldn't send the photo. Try again in a moment.");
+      return data as HomeState;
+    },
   },
   travel: {
     get: (me: Slot) => call<TravelState>(`/travel?me=${me}`),

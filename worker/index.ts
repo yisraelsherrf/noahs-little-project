@@ -10,6 +10,7 @@ import { QUESTIONS } from '../src/shared/questions';
 import { REVEAL_QUESTIONS } from '../src/shared/reveal';
 import { Arcade } from './arcade';
 import { Dreams } from './dreams';
+import { Home } from './home';
 import { House } from './house';
 import { dayParam, Letters } from './letters';
 import { Lights } from './lights';
@@ -135,6 +136,21 @@ const MIGRATIONS = [
      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, cc TEXT, lat REAL NOT NULL, lon REAL NOT NULL, kind TEXT NOT NULL,
      note TEXT, day TEXT, added_by TEXT, created INTEGER NOT NULL, went_at INTEGER
    );`,
+  `CREATE TABLE IF NOT EXISTS capsules (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, open_on TEXT NOT NULL, created_by TEXT, created INTEGER NOT NULL,
+     opened_at INTEGER, told_at INTEGER
+   );
+   CREATE TABLE IF NOT EXISTS capsule_notes (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, capsule_id INTEGER NOT NULL, from_slot TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL
+   );
+   CREATE TABLE IF NOT EXISTS recipes (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, link TEXT, added_by TEXT, created INTEGER NOT NULL,
+     made_at INTEGER, a_rating INTEGER, b_rating INTEGER
+   );
+   CREATE TABLE IF NOT EXISTS photos (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, caption TEXT, day TEXT, added_by TEXT, created INTEGER NOT NULL,
+     type TEXT NOT NULL, data BLOB NOT NULL
+   );`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -145,6 +161,7 @@ export class World extends DurableObject<Env> {
   private stories: Stories;
   private songs: Songs;
   private house: House;
+  private home: Home;
   private letters: Letters;
   private movies: Movies;
   private dreams: Dreams;
@@ -185,6 +202,7 @@ export class World extends DurableObject<Env> {
     this.stories = new Stories(this.sql, people);
     this.songs = new Songs(this.sql, people);
     this.house = new House(this.sql, people);
+    this.home = new Home(this.sql, people);
     this.letters = new Letters(this.sql, people);
     this.movies = new Movies(this.sql, people);
     this.dreams = new Dreams(this.sql, people);
@@ -213,6 +231,7 @@ export class World extends DurableObject<Env> {
       const sub = rest.length ? `/${rest.join('/')}` : '';
       if (req.method === 'GET') {
         if (area === 'world') return json({ people: this.people() });
+        if (area === 'photo') return this.home.photo(rest[0] ?? '');
         const me = slotOf(url.searchParams.get('me'));
         if (area === 'guess') return json(this.guess.get(me));
         if (area === 'reveal') return json(this.reveal.get(me));
@@ -220,6 +239,7 @@ export class World extends DurableObject<Env> {
         if (area === 'story') return json(this.stories.get(me, url));
         if (area === 'songs') return json(this.songs.get());
         if (area === 'house') return json(this.house.get(me));
+        if (area === 'home') return json(this.home.get(me, dayParam(url.searchParams.get('day'))));
         if (area === 'letters') return json(this.letters.get(me, url));
         if (area === 'movies') return json(this.movies.get());
         if (area === 'dreams') return json(this.dreams.get());
@@ -231,6 +251,13 @@ export class World extends DurableObject<Env> {
         throw new HttpError(404, 'Not found');
       }
       if (req.method !== 'POST') throw new HttpError(405, 'Not allowed');
+      if (area === 'photo') {
+        // a picture for the wall upstairs: the picture itself is the body
+        const who = slotOf(url.searchParams.get('me'));
+        const res = await this.home.addPhoto(who, req, url, dayParam(url.searchParams.get('today')));
+        this.notify(other(who), url.origin, (n) => ({ title: '📸 A new photo', body: `${n} pinned a photo on the wall upstairs`, url: '/?at=house-upstairs', tag: 'photo' }));
+        return json(res);
+      }
       const body = await this.body(req);
       if (area === 'people') {
         return json(this.setName(body.slot == null ? null : slotOf(body.slot), line(body.name, MAX_NAME, 'a name')));
@@ -254,6 +281,15 @@ export class World extends DurableObject<Env> {
       if (area === 'story') return done(this.stories.post(sub, me, body));
       if (area === 'songs') return done(this.songs.post(sub, me, body));
       if (area === 'house') return done(this.house.post(sub, me, body));
+      if (area === 'home') {
+        const res = this.home.post(sub, me, body, dayParam(body.day));
+        if (sub === '/capsule') {
+          await this.ctx.storage.put('origin', origin);
+          await this.wake();
+        }
+        this.nudge(area, sub, me, body, origin);
+        return json(res);
+      }
       if (area === 'letters') return done(this.letters.post(sub, me, body));
       if (area === 'movies') return done(this.movies.post(sub, me, body));
       if (area === 'dreams') return done(this.dreams.post(sub, me, body));
@@ -298,6 +334,27 @@ export class World extends DurableObject<Env> {
     return { slot, people: this.people() };
   }
 
+  // ---------- bottles that open on their day ----------
+
+  /** set the alarm clock for the next bottle's day (mid-morning for most of the world's evenings and mornings alike) */
+  private async wake() {
+    const next = this.home.nextDue();
+    if (!next) return this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.setAlarm(Math.max(Date.now() + 60_000, Date.parse(`${next}T14:00:00Z`)));
+  }
+
+  async alarm() {
+    const origin = await this.ctx.storage.get<string>('origin');
+    const due = this.home.due(new Date().toISOString().slice(0, 10));
+    if (origin) {
+      for (const c of due) {
+        const note = { title: '🍾 A bottle is ready to open', body: `“${c.title}” can be opened today`, url: '/?at=house-inside', tag: 'bottle' };
+        for (const to of ['a', 'b'] as const) this.ctx.waitUntil(this.push.send(to, note, origin).catch((e) => console.warn('notify failed', e)));
+      }
+    }
+    await this.wake();
+  }
+
   // ---------- notifications ----------
 
   /** send a notification to one person's phones, in the background (the answer doesn't wait for it) */
@@ -318,6 +375,10 @@ export class World extends DurableObject<Env> {
         url: '/?at=post-inside',
         tag: 'letter',
       }));
+    if (area === 'home' && path === '/capsule')
+      this.notify(to, origin, (n) => ({ title: '🍾 A new bottle', body: `${n} sealed a bottle to open together. Slip a note inside!`, url: '/?at=house-inside', tag: 'bottle' }));
+    if (area === 'home' && path === '/recipe')
+      this.notify(to, origin, (n) => ({ title: '🍳 Something to cook', body: `${n} added “${String(body.name).slice(0, 60)}” to the cookbook`, url: '/?at=house-kitchen', tag: 'recipe' }));
     if (area === 'dreams' && path === '/add')
       this.notify(to, origin, (n) => ({ title: '✨ A new star', body: `${n} sent a dream up into the sky`, url: '/?at=lighthouse-inside', tag: 'dream' }));
     if (area === 'travel' && path === '/add')
@@ -345,6 +406,7 @@ export class World extends DurableObject<Env> {
       if (!t.me && t.youDone) out.push('story');
     }
     if (this.house.unseen(me)) out.push('tray');
+    if (this.home.ready(dayParam(day))) out.push('bottle');
     if (this.letters.waiting(me, dayParam(day))) out.push('letter');
     if (this.arcade.yourTurn(me).length) out.push('arcade');
     return { people: this.people(), waiting: out };

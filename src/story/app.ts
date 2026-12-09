@@ -7,6 +7,7 @@ import type { SharedCard } from '../games/base';
 import { CinemaCard } from '../games/cinema';
 import { DreamsCard } from '../games/dreams';
 import { GuessGame } from '../games/guess';
+import { BottleCard, KitchenCard, PupCard, WallCard } from '../games/home';
 import { HouseCard } from '../games/house';
 import { LivesCard } from '../games/lives';
 import { music } from '../games/music';
@@ -22,7 +23,7 @@ import { pushStatus, registerWorker } from '../net/push';
 import { Panels } from '../ui/panels';
 import { CAFE_FRONT, CAFE_INSIDE } from './cafe';
 import { Globe } from './globe';
-import { ROOMS, SAYINGS } from './rooms';
+import { HOUSE_ROOMS, ROOMS, SAYINGS } from './rooms';
 import { Sky } from './sky';
 import { preload, Stage, TALL, type SceneDef } from './stage';
 import { Walkers } from './town';
@@ -32,17 +33,17 @@ const SCENES: Record<string, SceneDef> = {
   town: TOWN_SIDES[0],
   'cafe-front': CAFE_FRONT,
   'cafe-inside': CAFE_INSIDE,
-  ...Object.fromEntries(Object.values(ROOMS).map((r) => [r.id, r])),
+  ...Object.fromEntries([...Object.values(ROOMS), ...HOUSE_ROOMS].map((r) => [r.id, r])),
 };
 const PARENT: Record<string, string> = {
   'cafe-front': 'town',
   'cafe-inside': 'cafe-front',
-  ...Object.fromEntries(Object.values(ROOMS).map((r) => [r.id, 'town'])),
+  ...Object.fromEntries([...Object.values(ROOMS), ...HOUSE_ROOMS].map((r) => [r.id, 'town'])),
 };
 const BACK_LABEL: Record<string, string> = {
   'cafe-front': 'Town',
   'cafe-inside': 'Outside',
-  ...Object.fromEntries(Object.values(ROOMS).map((r) => [r.id, 'Town'])),
+  ...Object.fromEntries([...Object.values(ROOMS), ...HOUSE_ROOMS].map((r) => [r.id, 'Town'])),
 };
 
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
@@ -90,6 +91,7 @@ export class StoryApp {
   private notify: NotifyCard;
   /** the night sky through the lighthouse telescope */
   private sky: Sky;
+  private roomTabs!: HTMLElement;
   /** the globe on the seaplane dock */
   private globe: Globe;
   private ui: HTMLDivElement;
@@ -157,6 +159,19 @@ export class StoryApp {
     const travel = new TravelCard(this.panels);
     travel.onGlobe = () => this.openGlobe();
     this.places.travel = travel;
+    this.places.bottle = new BottleCard(this.panels);
+    this.places.kitchen = new KitchenCard(this.panels);
+    this.places.wall = new WallCard(this.panels);
+    this.places.pup = new PupCard(this.panels);
+    // the rooms of the beach house
+    this.roomTabs = div('room-tabs', this.ui, HOUSE_ROOMS.map((r) => `<button data-room="${r.id}"><span>${r.icon}</span>${r.title.replace(/^The (.)/, (_, c: string) => c.toUpperCase())}</button>`).join(''));
+    this.roomTabs.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
+      b.addEventListener('click', () => {
+        const from = HOUSE_ROOMS.findIndex((r) => r.id === this.scene);
+        const to = HOUSE_ROOMS.findIndex((r) => r.id === b.dataset.room);
+        if (from >= 0 && to >= 0 && from !== to) this.turnRoom(to > from ? 1 : -1, to);
+      }),
+    );
     // a little record button to stop the café music from anywhere
     this.musicBtn = document.createElement('button');
     this.musicBtn.className = 'round-btn music';
@@ -307,18 +322,41 @@ export class StoryApp {
     const def = id === 'town' ? TOWN_SIDES[this.side] : SCENES[id];
     await this.stage.load(def);
     this.stage.setNight(this.night());
+    this.setScene(id, def);
+    if (id === 'town') this.walkers.attach(def.walk!);
+  }
+
+  /** the name on the sign, the way back, and which buttons this place has */
+  private setScene(id: string, def: SceneDef) {
     this.scene = id;
     this.title.innerHTML = `<span class="place-icon">${def.icon}</span><span>${def.title}</span>`;
     const parent = PARENT[id];
     this.backBtn.classList.toggle('show', !!parent);
     this.backBtn.innerHTML = parent ? `<span>‹</span> ${BACK_LABEL[id]}` : '';
     this.timeBtn.classList.toggle('show', !!def.night);
-    this.stage.turnable = id === 'town';
-    if (id === 'town') this.walkers.attach(def.walk!);
+    const home = HOUSE_ROOMS.some((r) => r.id === id);
+    this.stage.turnable = id === 'town' || home;
+    this.roomTabs.classList.toggle('show', home);
+    this.roomTabs.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.room === id));
+  }
+
+  /** walk through to the next room of the beach house */
+  private async turnRoom(dir: 1 | -1, to?: number) {
+    const from = HOUSE_ROOMS.findIndex((r) => r.id === this.scene);
+    const next = to ?? from + dir;
+    if (this.busy || this.panels.isOpen) return;
+    // the kitchen and upstairs are the ends of the house: the picture springs back
+    if (next < 0 || next >= HOUSE_ROOMS.length) return;
+    this.busy = true;
+    const def = HOUSE_ROOMS[next];
+    await this.stage.turn(def, dir, () => def.focus);
+    this.setScene(def.id, def);
+    this.busy = false;
   }
 
   /** walk around the town to the next side: 1 to the right, -1 to the left */
   private async turn(dir: 1 | -1) {
+    if (HOUSE_ROOMS.some((r) => r.id === this.scene)) return this.turnRoom(dir);
     if (this.scene !== 'town' || this.busy || this.panels.isOpen) return;
     this.busy = true;
     this.dismissHint();

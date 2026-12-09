@@ -8,15 +8,16 @@ import { tall, type SceneDef } from './stage';
 
 export const HOUSE: SceneDef = tall({
   id: 'house-inside',
-  title: 'The beach house',
-  icon: '🏠',
+  title: 'The living room',
+  icon: '🛋️',
   aspect: 1360 / 2048,
   day: '/art/room-house.webp',
   focus: { x: 0.45, y: 0.55 },
   spots: [
     { id: 'house:jar', label: 'Date jar', icon: '🫙', at: { x: 0.19, y: 0.545 }, hit: { x: 0.19, y: 0.67, r: 0.1 } },
     { id: 'house:tray', label: 'Love tray', icon: '💌', at: { x: 0.52, y: 0.615 }, hit: { x: 0.51, y: 0.69, r: 0.09 } },
-    { id: 'say:sea', label: 'The sea', icon: '🌊', at: { x: 0.61, y: 0.355 }, hit: { x: 0.61, y: 0.42, r: 0.09 } },
+    { id: 'bottle:open', label: 'Time capsule', icon: '🍾', at: { x: 0.3, y: 0.44 }, hit: { x: 0.3, y: 0.5, r: 0.07 } },
+    { id: 'pup:living', label: 'The dog', icon: '🐶', at: { x: 0.76, y: 0.75 }, hit: { x: 0.765, y: 0.82, r: 0.1 } },
   ],
   effects: [
     {
@@ -34,6 +35,61 @@ export const HOUSE: SceneDef = tall({
     { kind: 'glints', size: 0.016, points: [{ x: 0.56, y: 0.44 }, { x: 0.62, y: 0.43 }, { x: 0.68, y: 0.445 }, { x: 0.73, y: 0.425 }, { x: 0.6, y: 0.455 }] },
   ],
 });
+
+export const KITCHEN: SceneDef = tall({
+  id: 'house-kitchen',
+  title: 'The kitchen',
+  icon: '🍳',
+  aspect: 1360 / 2048,
+  day: '/art/room-kitchen.webp',
+  focus: { x: 0.5, y: 0.55 },
+  spots: [
+    { id: 'kitchen:book', label: 'Cookbook', icon: '📖', at: { x: 0.6, y: 0.59 }, hit: { x: 0.61, y: 0.66, r: 0.11 } },
+    { id: 'kitchen:made', label: 'We made it', icon: '🧲', at: { x: 0.12, y: 0.4 }, hit: { x: 0.12, y: 0.52, r: 0.11 } },
+    { id: 'kitchen:pot', label: "What's cooking?", icon: '🥘', at: { x: 0.85, y: 0.45 }, hit: { x: 0.86, y: 0.52, r: 0.08 } },
+    { id: 'pup:kitchen', label: 'The dog', icon: '🐶', at: { x: 0.2, y: 0.75 }, hit: { x: 0.2, y: 0.83, r: 0.1 } },
+  ],
+  effects: [
+    {
+      kind: 'bulbs',
+      size: 0.026,
+      points: [
+        { x: 0.415, y: 0.275 }, { x: 0.454, y: 0.255 }, { x: 0.489, y: 0.261 }, { x: 0.514, y: 0.268 }, { x: 0.561, y: 0.251 }, { x: 0.589, y: 0.239 },
+        { x: 0.62, y: 0.262 }, { x: 0.659, y: 0.251 }, { x: 0.698, y: 0.253 }, { x: 0.736, y: 0.247 }, { x: 0.77, y: 0.237 }, { x: 0.818, y: 0.253 },
+      ],
+    },
+    { kind: 'steam', at: { x: 0.845, y: 0.47 }, size: 0.03 },
+    { kind: 'glow', at: { x: 0.62, y: 0.37 }, size: 0.26, color: '255, 196, 140' },
+  ],
+});
+
+export const UPSTAIRS: SceneDef = tall({
+  id: 'house-upstairs',
+  title: 'Upstairs',
+  icon: '🛏️',
+  aspect: 1360 / 2048,
+  day: '/art/room-upstairs.webp',
+  focus: { x: 0.5, y: 0.55 },
+  spots: [
+    { id: 'wall:photos', label: 'Memory wall', icon: '📸', at: { x: 0.19, y: 0.34 }, hit: { x: 0.2, y: 0.45, r: 0.16 } },
+    { id: 'pup:bed', label: 'The dog', icon: '🐶', at: { x: 0.5, y: 0.6 }, hit: { x: 0.5, y: 0.655, r: 0.1 } },
+  ],
+  effects: [
+    {
+      kind: 'bulbs',
+      size: 0.026,
+      points: [
+        { x: 0.165, y: -0.043 }, { x: 0.239, y: -0.042 }, { x: 0.317, y: -0.059 }, { x: 0.497, y: -0.1 }, { x: 0.576, y: -0.073 }, { x: 0.655, y: -0.065 },
+        { x: 0.809, y: -0.097 }, { x: 0.058, y: 0.274 }, { x: 0.171, y: 0.299 }, { x: 0.029, y: 0.369 }, { x: 0.328, y: 0.405 }, { x: 0.277, y: 0.458 },
+      ],
+    },
+    { kind: 'glow', at: { x: 0.07, y: 0.66 }, size: 0.12, flicker: true },
+    { kind: 'glow', at: { x: 0.64, y: 0.39 }, size: 0.26, color: '255, 196, 140' },
+  ],
+});
+
+/** the rooms of the beach house, left to right: swipe or use the tabs to move between them */
+export const HOUSE_ROOMS: SceneDef[] = [KITCHEN, HOUSE, UPSTAIRS];
 
 export const POST: SceneDef = tall({
   id: 'post-inside',
@@ -201,7 +257,6 @@ export const ROOMS: Record<string, SceneDef> = { house: HOUSE, post: POST, cinem
 
 /** what the little "say:" spots say (one is picked at random) */
 export const SAYINGS: Record<string, string[]> = {
-  sea: ['Listen… you can hear the waves from here 🌊', 'The sea is extra sparkly today ✨', 'Perfect weather for a walk on the beach 🐚'],
   popcorn: ['Pop pop pop! Fresh popcorn for two 🍿', 'Extra butter, of course 🍿', 'One big bucket to share 🍿'],
   projector: ['Whirr… the projector is warming up 📽️', 'The reels are ready. Pick a movie! 🎬'],
   claw: ['So close! The bear slipped away 🧸', 'Got one! A little bear for you 🧸', 'The claw wiggles… and misses. Again? 🧸'],
