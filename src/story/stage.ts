@@ -284,8 +284,9 @@ export class Stage {
     this.fxNight.style.opacity = (hasNight ? n : 1).toFixed(3);
     this.fxDay.style.opacity = (hasNight ? 1 - n : 0).toFixed(3);
     // a room has one picture: at night it is dimmed, and the lamps and fairy lights do the rest
-    const dim = hasNight || this.def?.open ? 0 : n;
-    this.tint.style.opacity = (dim * 0.38).toFixed(3);
+    // rooms and entrances keep their lights on: only the town itself turns to night
+    const dim = 0;
+    this.tint.style.opacity = '0';
     this.root.style.setProperty('--night', dim.toFixed(3));
     if (this.def) this.backdrop.style.backgroundImage = `url("${hasNight && n > 0.5 ? this.def.night : this.def.day}")`;
   }
