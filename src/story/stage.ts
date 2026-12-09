@@ -284,8 +284,9 @@ export class Stage {
     this.fxNight.style.opacity = (hasNight ? n : 1).toFixed(3);
     this.fxDay.style.opacity = (hasNight ? 1 - n : 0).toFixed(3);
     // a room has one picture: at night it is dimmed, and the lamps and fairy lights do the rest
-    this.tint.style.opacity = (hasNight ? 0 : n * 0.62).toFixed(3);
-    this.root.style.setProperty('--night', (hasNight ? 0 : n).toFixed(3));
+    const dim = hasNight || this.def?.open ? 0 : n;
+    this.tint.style.opacity = (dim * 0.38).toFixed(3);
+    this.root.style.setProperty('--night', dim.toFixed(3));
     if (this.def) this.backdrop.style.backgroundImage = `url("${hasNight && n > 0.5 ? this.def.night : this.def.day}")`;
   }
 
@@ -697,20 +698,18 @@ export class Stage {
     await this.load(def);
     const look = ready();
     if (look) this.centerOn(look);
-    // the two pictures are two sides of a box that turns a quarter round
-    const a1 = -dir * 90;
-    const left = Math.abs(a1 - a0) / 90;
-    this.spin.style.transform = side(a0 + dir * 90);
+    // a soft fade: the picture we leave melts away over the new one, which settles in gently
+    void dir;
+    this.shade.style.opacity = '0';
+    ghostShade.style.opacity = '0';
+    this.spin.style.transform = 'scale(1.035)';
     await tween(
-      Math.max(340, 620 * left),
+      460,
       (t) => {
-        const a = a0 + (a1 - a0) * t;
-        ghost.style.transform = side(a);
-        ghostShade.style.opacity = ((Math.abs(a) / 90) * 0.2).toFixed(3);
-        this.spin.style.transform = side(a + dir * 90);
-        this.shade.style.opacity = ((Math.abs(a + dir * 90) / 90) * 0.2).toFixed(3);
+        ghost.style.opacity = (1 - t).toFixed(3);
+        this.spin.style.transform = `scale(${(1.035 - 0.035 * t).toFixed(4)})`;
       },
-      a0 ? easeOut : sineInOut,
+      easeOut,
     );
     ghost.remove();
     this.spin.style.transform = '';
@@ -879,15 +878,13 @@ export class Stage {
   private showOver() {
     const a = this.overAngle();
     this.spin.style.transform = Math.abs(a) < 0.01 ? '' : this.boxSide(a);
-    this.shade.style.opacity = (Math.abs(a) / 90 * 0.2).toFixed(3);
+    this.shade.style.opacity = '0';
   }
 
   /** a picture as one side of a box that turns around its middle */
   private boxSide(deg: number) {
-    // a calm glide: the pictures sit side by side and slide past, dipping back a touch on the way
-    const f = deg / 90;
-    const dip = 1 - 0.035 * Math.sin(Math.PI * Math.min(1, Math.abs(f)));
-    return `translate3d(${(f * 100).toFixed(3)}%, 0, 0) scale(${dip.toFixed(4)})`;
+    // sliding past the edge only nudges the picture a little; the turn itself is a fade
+    return `translate3d(${((deg / 90) * 28).toFixed(3)}%, 0, 0)`;
   }
 
   private up(e: PointerEvent) {
