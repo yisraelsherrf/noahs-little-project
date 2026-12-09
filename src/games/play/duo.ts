@@ -67,7 +67,7 @@ const DUOS: Duo[] = [
     card: () => `<small>Rock, paper, scissors…</small><b>Shoot!</b>`,
     ask: () => `<div class="du-opts three">${RPS.map((e, i) => `<button class="du-opt rps" data-pick="${i}" aria-label="${RPS_NAME[i]}">${e}</button>`).join('')}</div>`,
     wire: pickWire,
-    show: (v) => `<span class="rps-big">${RPS[v]}</span>`,
+    show: (v) => `<span class="rps-big"><i class="rps-fist">✊</i><i class="rps-hand">${RPS[v]}</i></span>`,
     verdict: (c) => {
       const d = (c.g.mine - c.g.theirs + 3) % 3;
       return d === 0 ? 'A draw! Go again 🤝' : d === 1 ? `${RPS_NAME[c.g.mine]} beats ${RPS_NAME[c.g.theirs].toLowerCase()}. You win! 🎉` : `${RPS_NAME[c.g.theirs]} beats ${RPS_NAME[c.g.mine].toLowerCase()}. ${c.their} wins 🏆`;

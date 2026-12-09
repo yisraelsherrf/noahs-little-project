@@ -67,7 +67,8 @@ export class PlayCard extends SharedCard<PlayState> {
     if (s.kind !== game.kind || !s.game) return `${this.head(DOTS)}`;
     return `
       <button class="g-link lv-back" data-menu>‹ All games</button>
-      ${game.bare ? '' : `<div class="sheet-icon">${game.icon}</div><h2>${game.name}</h2>`}
+      <i class="pl-th" data-g="${game.kind}" hidden></i>
+      ${game.bare ? '' : `<div class="pl-mast"><span class="pl-mast-ico">${game.icon}</span><h2>${game.name}</h2></div>`}
       ${game.kind === 'escape' ? '' : this.errorHtml()}
       <div class="pl-game pl-${game.kind}">${game.html(this.ctx(s))}</div>
       ${this.footer()}`;

@@ -367,3 +367,154 @@ button.tl-card:active { transform: scale(0.97); }
   .es-lock.no, .du-card.live, .du-side, .wd-row i.set, .wd-row i.typed, .sb-sea .hit, .is-cell.plop, .cl-shelf .got span { animation: none; }
   .mm-in, .jg-tile { transition: none; }
 }
+
+/* ---------- every game has its own table ---------- */
+.sheet:has([data-g="thisthat"]) { --bg: linear-gradient(115deg,#ffe3dc 0 50%,#d9f3ef 50% 100%); --pat: none; --ps: auto; --c1: #ff8a7a; --c2: #2bb3a3; --b1: #2bb3a3; --b2: #1f9488; --b3: #177a70; }
+.sheet:has([data-g="rather"]) { --bg: #efe8ff; --pat: radial-gradient(circle,#d9cdf7 2px,transparent 2.5px); --ps: 18px 18px; --c1: #9a7fe6; --c2: #6a4fc4; --b1: #8f6fe0; --b2: #6f51c6; --b3: #5a3fa8; }
+.sheet:has([data-g="rps"]) { --bg: linear-gradient(180deg,#241a4d,#3a1d5c); --pat: linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px); --ps: 24px 24px; --c1: #ff4fa3; --c2: #7a3cf0; --b1: #19d3c5; --b2: #0fb0a4; --b3: #0a8a80; }
+.sheet:has([data-g="rank"]) { --bg: linear-gradient(180deg,#fff6d6,#ffe9a8); --pat: repeating-linear-gradient(90deg,rgba(255,255,255,.45) 0 22px,transparent 22px 44px); --ps: auto; --c1: #f0a92b; --c2: #d9801a; --b1: #2f4b9a; --b2: #243b7d; --b3: #1a2c60; }
+.sheet:has([data-g="awards"]) { --bg: radial-gradient(120% 70% at 50% 0,#a8243a,#4a0f1f 75%); --pat: repeating-linear-gradient(90deg,rgba(0,0,0,.16) 0 14px,transparent 14px 34px); --ps: auto; --c1: #f6c74a; --c2: #c98a17; --b1: #f6c74a; --b2: #dba52a; --b3: #a9761a; }
+.sheet:has([data-g="whosaid"]) { --bg: #dff5ea; --pat: radial-gradient(circle at 30% 30%,#c5ebd8 7px,transparent 7.5px); --ps: 34px 34px; --c1: #3fb98a; --c2: #23876a; --b1: #3fb98a; --b2: #2c9c74; --b3: #1f7a5a; }
+.sheet:has([data-g="excuse"]) { --bg: #fff7c9; --pat: repeating-linear-gradient(180deg,transparent 0 27px,#f0dc8a 27px 28px); --ps: auto; --c1: #e8694f; --c2: #c4432d; --b1: #e8694f; --b2: #cf4f37; --b3: #a83a26; }
+.sheet:has([data-g="business"]) { --bg: #eef2f7; --pat: repeating-linear-gradient(90deg,#dde5ef 0 1px,transparent 1px 14px); --ps: auto; --c1: #34507c; --c2: #1d3157; --b1: #34507c; --b2: #263f66; --b3: #172a49; }
+.sheet:has([data-g="restaurant"]) { --bg: #fff1ee; --pat: linear-gradient(rgba(232,80,80,.13) 50%,transparent 50%),linear-gradient(90deg,rgba(232,80,80,.13) 50%,transparent 50%); --ps: 26px 26px; --c1: #e25555; --c2: #b53434; --b1: #e25555; --b2: #c63f3f; --b3: #9c2c2c; }
+.sheet:has([data-g="home"]) { --bg: #e4efff; --pat: linear-gradient(#cfe0fb 1px,transparent 1px),linear-gradient(90deg,#cfe0fb 1px,transparent 1px); --ps: 20px 20px; --c1: #4f86e0; --c2: #2f5fb8; --b1: #4f86e0; --b2: #3a6fcb; --b3: #2a55a3; }
+.sheet:has([data-g="doodle"]) { --bg: #fffdf6; --pat: radial-gradient(circle,#e6dcc8 1.2px,transparent 1.6px); --ps: 14px 14px; --c1: #ff9f43; --c2: #f0732a; --b1: #ff9f43; --b2: #ee7f2c; --b3: #c9601a; }
+.sheet:has([data-g="hunt"]) { --bg: #f1e2c8; --pat: repeating-linear-gradient(45deg,rgba(150,110,60,.07) 0 6px,transparent 6px 12px); --ps: auto; --c1: #8a623a; --c2: #5f4023; --b1: #d9663f; --b2: #bf4f2b; --b3: #96391c; }
+.sheet:has([data-g="truths"]) { --bg: linear-gradient(180deg,#2b2340,#3d2a55); --pat: radial-gradient(circle,rgba(255,255,255,.07) 1.5px,transparent 2px); --ps: 16px 16px; --c1: #ff6b8b; --c2: #c43d6a; --b1: #ffcf5a; --b2: #f0b53a; --b3: #b98420; }
+.sheet:has([data-g="closeup"]) { --bg: #dff4f7; --pat: radial-gradient(circle,transparent 9px,#c6e9ee 9px 10.5px,transparent 11px); --ps: 40px 40px; --c1: #2aa7b8; --c2: #177684; --b1: #2aa7b8; --b2: #1c8f9f; --b3: #126f7c; }
+.sheet:has([data-g="finish"]) { --bg: #fff3d6; --pat: repeating-linear-gradient(-8deg,transparent 0 16px,rgba(255,170,60,.14) 16px 19px); --ps: auto; --c1: #f25f8b; --c2: #d43a6b; --b1: #5aa8f0; --b2: #3f8ddb; --b3: #2c6fb6; }
+.sheet:has([data-g="pict"]) { --bg: #ffe9dc; --pat: radial-gradient(circle,#ffd3bb 3px,transparent 3.5px); --ps: 22px 22px; --c1: #f47a3e; --c2: #d2561f; --b1: #f47a3e; --b2: #dc6229; --b3: #b54a18; }
+.sheet:has([data-g="story"]) { --bg: #f8efd9; --pat: repeating-linear-gradient(180deg,transparent 0 25px,rgba(150,120,70,.2) 25px 26px); --ps: auto; --c1: #8b5a3c; --c2: #5c3823; --b1: #8b5a3c; --b2: #734730; --b3: #553220; }
+.sheet:has([data-g="memory"]) { --bg: radial-gradient(120% 90% at 50% 20%,#2f8f5f,#175238); --pat: radial-gradient(circle,rgba(255,255,255,.05) 1px,transparent 1.4px); --ps: 7px 7px; --c1: #e04a5a; --c2: #a8283a; --b1: #f6c74a; --b2: #dba52a; --b3: #a9761a; }
+.sheet:has([data-g="word"]) { --bg: #f6f4ee; --pat: linear-gradient(#e9e5da 1px,transparent 1px); --ps: 100% 9px; --c1: #3a3350; --c2: #1f1b30; --b1: #3a3350; --b2: #2a2440; --b3: #15121f; }
+.sheet:has([data-g="jigsaw"]) { --bg: #e3ecff; --pat: radial-gradient(circle at 50% 0,#cddcff 8px,transparent 8.5px),radial-gradient(circle at 0 50%,#cddcff 8px,transparent 8.5px); --ps: 44px 44px; --c1: #5b7fe8; --c2: #3857c0; --b1: #5b7fe8; --b2: #4668d2; --b3: #3350ac; }
+.sheet:has([data-g="island"]) { --bg: linear-gradient(180deg,#cdeffd,#8fd6f2); --pat: radial-gradient(60% 6px at 50% 50%,rgba(255,255,255,.55),transparent); --ps: 90px 34px; --c1: #1c9bd0; --c2: #0f6f9c; --b1: #ffa94d; --b2: #f08a2a; --b3: #c46a15; }
+.sheet:has([data-g="escape"]) { --bg: linear-gradient(180deg,#1d2444,#2c3566); --pat: radial-gradient(circle,rgba(255,240,180,.35) 1px,transparent 1.5px); --ps: 46px 38px; --c1: #f2b23a; --c2: #c9801c; --b1: #f2b23a; --b2: #dc9a26; --b3: #a87215; }
+.sheet:has([data-g="golf"]) { --bg: #dff3d0; --pat: repeating-linear-gradient(90deg,rgba(120,190,90,.22) 0 28px,transparent 28px 56px); --ps: auto; --c1: #4caf50; --c2: #2e7d32; --b1: #4caf50; --b2: #3c9a40; --b3: #2b7a2f; }
+.sheet:has([data-g="battle"]) { --bg: linear-gradient(180deg,#16284a,#1f3a66); --pat: radial-gradient(60% 5px at 50% 50%,rgba(255,255,255,.08),transparent); --ps: 80px 30px; --c1: #3d6fb0; --c2: #234a80; --b1: #e85f6a; --b2: #d0485a; --b3: #a83546; }
+.sheet:has([data-g="claw"]) { --bg: linear-gradient(180deg,#ffe3f1,#ffd0e6); --pat: radial-gradient(circle,rgba(255,255,255,.7) 2px,transparent 2.5px); --ps: 20px 20px; --c1: #ff5fa2; --c2: #d93a80; --b1: #ff5fa2; --b2: #e6468a; --b3: #b82f6a; }
+.sheet:has([data-g="shelf"]) { --bg: #f3e6d3; --pat: repeating-linear-gradient(90deg,rgba(140,100,60,.08) 0 2px,transparent 2px 40px); --ps: auto; --c1: #8a623a; --c2: #5f4023; --b1: #8a623a; --b2: #734f2d; --b3: #553a20; }
+
+.sheet:has(.pl-th) { background: var(--pat), var(--bg); background-size: var(--ps), auto; }
+.sheet:has(.pl-th) .du-card, .sheet:has(.pl-th) .mm-back { background: linear-gradient(155deg, var(--c1), var(--c2)); }
+.sheet:has(.pl-th) .du-card { box-shadow: 0 8px 20px color-mix(in srgb, var(--c2) 38%, transparent); }
+.sheet:has(.pl-th) .btn.primary, .sheet:has(.pl-th) .du-opt.go { background: linear-gradient(180deg, var(--b1), var(--b2)); box-shadow: 0 5px 0 var(--b3); }
+.sheet:has(.pl-th) .btn.primary:active { box-shadow: 0 2px 0 var(--b3); }
+.sheet:has(.pl-th) .du-verdict, .sheet:has(.pl-th) .rk-mine li::marker, .sheet:has(.pl-th) .rk-list li::marker { color: var(--c2); }
+.sheet:has(.pl-th) .du-opt:active { border-color: var(--c1); background: color-mix(in srgb, var(--c1) 10%, #fff); }
+.sheet:has(.pl-th) .du-side.mine { background: color-mix(in srgb, var(--c1) 9%, #fff); }
+.sheet:has(.pl-th) .sheet-close { background: rgba(255, 255, 255, 0.7); }
+
+/* the sign over each table */
+.pl-mast { display: grid; justify-items: center; gap: 2px; margin: 0 auto 4px; }
+.pl-mast-ico { font-size: 38px; line-height: 1; filter: drop-shadow(0 3px 4px rgba(40, 30, 70, 0.18)); animation: mast-in 0.5s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.pl-mast h2 { margin: 2px 0 0; font-size: 22px; animation: mast-in 0.5s 60ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes mast-in { from { opacity: 0; transform: translateY(-8px) scale(0.94); } to { opacity: 1; transform: none; } }
+
+.sheet:has([data-g="rank"]) .pl-mast h2, .sheet:has([data-g="restaurant"]) .pl-mast h2, .sheet:has([data-g="pict"]) .pl-mast h2, .sheet:has([data-g="island"]) .pl-mast h2, .sheet:has([data-g="golf"]) .pl-mast h2, .sheet:has([data-g="shelf"]) .pl-mast h2 {
+  position: relative; color: #fff; background: var(--c1); padding: 5px 20px 6px; font-size: 19px; border-radius: 4px; box-shadow: 0 3px 0 var(--c2);
+}
+.sheet:has([data-g="rank"]) .pl-mast h2::before, .sheet:has([data-g="restaurant"]) .pl-mast h2::before, .sheet:has([data-g="pict"]) .pl-mast h2::before, .sheet:has([data-g="island"]) .pl-mast h2::before, .sheet:has([data-g="golf"]) .pl-mast h2::before, .sheet:has([data-g="shelf"]) .pl-mast h2::before, .sheet:has([data-g="rank"]) .pl-mast h2::after, .sheet:has([data-g="restaurant"]) .pl-mast h2::after, .sheet:has([data-g="pict"]) .pl-mast h2::after, .sheet:has([data-g="island"]) .pl-mast h2::after, .sheet:has([data-g="golf"]) .pl-mast h2::after, .sheet:has([data-g="shelf"]) .pl-mast h2::after {
+  content: ''; position: absolute; top: 6px; width: 22px; height: 100%; background: var(--c2); z-index: -1;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 40% 50%);
+}
+.sheet:has([data-g="rank"]) .pl-mast h2::before, .sheet:has([data-g="restaurant"]) .pl-mast h2::before, .sheet:has([data-g="pict"]) .pl-mast h2::before, .sheet:has([data-g="island"]) .pl-mast h2::before, .sheet:has([data-g="golf"]) .pl-mast h2::before, .sheet:has([data-g="shelf"]) .pl-mast h2::before { left: -14px; }
+.sheet:has([data-g="rank"]) .pl-mast h2::after, .sheet:has([data-g="restaurant"]) .pl-mast h2::after, .sheet:has([data-g="pict"]) .pl-mast h2::after, .sheet:has([data-g="island"]) .pl-mast h2::after, .sheet:has([data-g="golf"]) .pl-mast h2::after, .sheet:has([data-g="shelf"]) .pl-mast h2::after { right: -14px; transform: scaleX(-1); }
+.sheet:has([data-g="rank"]) .pl-mast, .sheet:has([data-g="restaurant"]) .pl-mast, .sheet:has([data-g="pict"]) .pl-mast, .sheet:has([data-g="island"]) .pl-mast, .sheet:has([data-g="golf"]) .pl-mast, .sheet:has([data-g="shelf"]) .pl-mast { isolation: isolate; }
+.sheet:has([data-g="rather"]) .pl-mast h2, .sheet:has([data-g="whosaid"]) .pl-mast h2, .sheet:has([data-g="doodle"]) .pl-mast h2, .sheet:has([data-g="closeup"]) .pl-mast h2, .sheet:has([data-g="finish"]) .pl-mast h2, .sheet:has([data-g="jigsaw"]) .pl-mast h2 {
+  background: #fff; padding: 6px 18px; border-radius: 3px; rotate: -2deg; font-size: 20px; position: relative;
+  box-shadow: 0 3px 8px rgba(40, 30, 70, 0.12);
+}
+.sheet:has([data-g="rather"]) .pl-mast h2::before, .sheet:has([data-g="whosaid"]) .pl-mast h2::before, .sheet:has([data-g="doodle"]) .pl-mast h2::before, .sheet:has([data-g="closeup"]) .pl-mast h2::before, .sheet:has([data-g="finish"]) .pl-mast h2::before, .sheet:has([data-g="jigsaw"]) .pl-mast h2::before {
+  content: ''; position: absolute; left: 50%; top: -9px; width: 62px; height: 17px; translate: -50% 0; rotate: 3deg;
+  background: color-mix(in srgb, var(--c1) 55%, transparent); border-left: 2px dashed rgba(255,255,255,.6); border-right: 2px dashed rgba(255,255,255,.6);
+}
+.sheet:has([data-g="excuse"]) .pl-mast h2, .sheet:has([data-g="business"]) .pl-mast h2, .sheet:has([data-g="home"]) .pl-mast h2, .sheet:has([data-g="hunt"]) .pl-mast h2 {
+  color: var(--c2); border: 2.5px solid var(--c2); border-radius: 8px; padding: 4px 14px; rotate: -3deg; font-size: 18px;
+  text-transform: uppercase; letter-spacing: 1.5px; outline: 1.5px solid var(--c2); outline-offset: 3px; margin-top: 8px;
+}
+.sheet:has([data-g="rps"]) .pl-mast h2, .sheet:has([data-g="truths"]) .pl-mast h2, .sheet:has([data-g="escape"]) .pl-mast h2, .sheet:has([data-g="battle"]) .pl-mast h2 {
+  color: #fff; font-size: 23px; letter-spacing: 0.5px; padding: 4px 16px; border-radius: 14px; border: 2px solid var(--c1);
+  text-shadow: 0 0 8px var(--c1), 0 0 18px var(--c1); box-shadow: 0 0 12px color-mix(in srgb, var(--c1) 70%, transparent), inset 0 0 10px color-mix(in srgb, var(--c1) 45%, transparent);
+  animation: mast-in 0.5s 60ms cubic-bezier(0.23, 1, 0.32, 1) both, neon 3.6s 1s linear infinite;
+}
+@keyframes neon { 0%, 91%, 95%, 100% { opacity: 1; } 93% { opacity: 0.55; } }
+.sheet:has([data-g="awards"]) .pl-mast h2, .sheet:has([data-g="memory"]) .pl-mast h2, .sheet:has([data-g="claw"]) .pl-mast h2 {
+  color: #4a2a05; background: linear-gradient(180deg, #ffe9a6, #f6c74a); padding: 7px 22px; border-radius: 999px; font-size: 19px;
+  border: 4px dotted #fff7d6; background-clip: padding-box; box-shadow: 0 0 0 4px #c98a17, 0 6px 14px rgba(0, 0, 0, 0.28);
+  text-transform: uppercase; letter-spacing: 1px; margin-top: 6px;
+}
+.sheet:has([data-g="thisthat"]) .pl-mast h2 {
+  font-size: 24px; font-style: italic; font-weight: 700; color: #fff; padding: 2px 16px; rotate: -3deg;
+  background: linear-gradient(100deg, #ff8a7a 50%, #2bb3a3 50%); border-radius: 10px; box-shadow: 0 4px 0 rgba(40, 30, 70, 0.18);
+}
+.sheet:has([data-g="story"]) .pl-mast h2 { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 24px; color: #5c3823; border-bottom: 3px double #b08a5c; padding-bottom: 4px; }
+.sheet:has([data-g="word"]) .pl-mast h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 26px; letter-spacing: 4px; text-transform: uppercase; border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 3px 10px; }
+
+/* the dark tables: light writing on the table, dark writing on the cards */
+.sheet:has([data-g="rps"]), .sheet:has([data-g="awards"]), .sheet:has([data-g="truths"]), .sheet:has([data-g="memory"]), .sheet:has([data-g="escape"]), .sheet:has([data-g="battle"]) { --ink: #fff; --soft: rgba(255, 255, 255, 0.72); color: #fff; }
+.sheet:has([data-g="rps"]) .du-side, .sheet:has([data-g="awards"]) .du-side, .sheet:has([data-g="truths"]) .du-side, .sheet:has([data-g="memory"]) .du-side, .sheet:has([data-g="escape"]) .du-side, .sheet:has([data-g="battle"]) .du-side, .sheet:has([data-g="rps"]) .du-opt, .sheet:has([data-g="awards"]) .du-opt, .sheet:has([data-g="truths"]) .du-opt, .sheet:has([data-g="memory"]) .du-opt, .sheet:has([data-g="escape"]) .du-opt, .sheet:has([data-g="battle"]) .du-opt, .sheet:has([data-g="rps"]) .du-wait, .sheet:has([data-g="awards"]) .du-wait, .sheet:has([data-g="truths"]) .du-wait, .sheet:has([data-g="memory"]) .du-wait, .sheet:has([data-g="escape"]) .du-wait, .sheet:has([data-g="battle"]) .du-wait, .sheet:has([data-g="rps"]) .rk-mine li, .sheet:has([data-g="awards"]) .rk-mine li, .sheet:has([data-g="truths"]) .rk-mine li, .sheet:has([data-g="memory"]) .rk-mine li, .sheet:has([data-g="escape"]) .rk-mine li, .sheet:has([data-g="battle"]) .rk-mine li, .sheet:has([data-g="rps"]) .mm-face, .sheet:has([data-g="awards"]) .mm-face, .sheet:has([data-g="truths"]) .mm-face, .sheet:has([data-g="memory"]) .mm-face, .sheet:has([data-g="escape"]) .mm-face, .sheet:has([data-g="battle"]) .mm-face, .sheet:has([data-g="rps"]) .g-past li, .sheet:has([data-g="awards"]) .g-past li, .sheet:has([data-g="truths"]) .g-past li, .sheet:has([data-g="memory"]) .g-past li, .sheet:has([data-g="escape"]) .g-past li, .sheet:has([data-g="battle"]) .g-past li, .sheet:has([data-g="rps"]) .row input, .sheet:has([data-g="awards"]) .row input, .sheet:has([data-g="truths"]) .row input, .sheet:has([data-g="memory"]) .row input, .sheet:has([data-g="escape"]) .row input, .sheet:has([data-g="battle"]) .row input, .sheet:has([data-g="rps"]) .row textarea, .sheet:has([data-g="awards"]) .row textarea, .sheet:has([data-g="truths"]) .row textarea, .sheet:has([data-g="memory"]) .row textarea, .sheet:has([data-g="escape"]) .row textarea, .sheet:has([data-g="battle"]) .row textarea, .sheet:has([data-g="rps"]) .es-card, .sheet:has([data-g="awards"]) .es-card, .sheet:has([data-g="truths"]) .es-card, .sheet:has([data-g="memory"]) .es-card, .sheet:has([data-g="escape"]) .es-card, .sheet:has([data-g="battle"]) .es-card, .sheet:has([data-g="rps"]) .es-note, .sheet:has([data-g="awards"]) .es-note, .sheet:has([data-g="truths"]) .es-note, .sheet:has([data-g="memory"]) .es-note, .sheet:has([data-g="escape"]) .es-note, .sheet:has([data-g="battle"]) .es-note, .sheet:has([data-g="rps"]) .pad, .sheet:has([data-g="awards"]) .pad, .sheet:has([data-g="truths"]) .pad, .sheet:has([data-g="memory"]) .pad, .sheet:has([data-g="escape"]) .pad, .sheet:has([data-g="battle"]) .pad, .sheet:has([data-g="rps"]) .btn:not(.primary), .sheet:has([data-g="awards"]) .btn:not(.primary), .sheet:has([data-g="truths"]) .btn:not(.primary), .sheet:has([data-g="memory"]) .btn:not(.primary), .sheet:has([data-g="escape"]) .btn:not(.primary), .sheet:has([data-g="battle"]) .btn:not(.primary) { --ink: #3a3350; --soft: #7b7391; color: #3a3350; }
+.sheet:has([data-g="rps"]) .sheet-close, .sheet:has([data-g="awards"]) .sheet-close, .sheet:has([data-g="truths"]) .sheet-close, .sheet:has([data-g="memory"]) .sheet-close, .sheet:has([data-g="escape"]) .sheet-close, .sheet:has([data-g="battle"]) .sheet-close { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.sheet:has([data-g="rps"]) .du-verdict, .sheet:has([data-g="awards"]) .du-verdict, .sheet:has([data-g="truths"]) .du-verdict, .sheet:has([data-g="memory"]) .du-verdict, .sheet:has([data-g="escape"]) .du-verdict, .sheet:has([data-g="battle"]) .du-verdict { color: #ffd76a; }
+.sheet:has([data-g="rps"]) .g-link, .sheet:has([data-g="awards"]) .g-link, .sheet:has([data-g="truths"]) .g-link, .sheet:has([data-g="memory"]) .g-link, .sheet:has([data-g="escape"]) .g-link, .sheet:has([data-g="battle"]) .g-link { color: rgba(255, 255, 255, 0.8); }
+
+/* this or that: a split table with a VS in the middle */
+.pl-thisthat .du-reveal, .pl-rps .du-reveal { position: relative; }
+.pl-thisthat .du-reveal:not(.one)::after, .pl-rps .du-reveal:not(.one)::after {
+  content: 'VS'; position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; font-size: 12px; color: #fff; background: var(--c2); box-shadow: 0 0 0 3px #fff, 0 4px 10px rgba(40, 30, 70, 0.25); animation: vs-pop 0.4s 0.25s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes vs-pop { from { scale: 0.3; opacity: 0; } to { scale: 1; opacity: 1; } }
+.du-past .du-reveal::after { display: none; }
+.pl-thisthat .du-opts.two .du-opt:first-child { border-color: #ffb9ad; background: #fff3f0; }
+.pl-thisthat .du-opts.two .du-opt:last-child { border-color: #9fdcd3; background: #effaf8; }
+
+/* rock paper scissors: one, two, three, shoot */
+.rps-big { position: relative; display: grid; place-items: center; height: 74px; }
+.rps-big i { font-style: normal; grid-area: 1 / 1; font-size: 52px; line-height: 1; }
+.rps-fist { opacity: 0; }
+.du-side:not(.mine) .rps-big { transform: scaleX(-1); }
+.pl-rps > .du-reveal:not(.one) .rps-fist { animation: rps-shake 0.9s ease-in-out both; }
+.pl-rps > .du-reveal:not(.one) .rps-hand { animation: rps-show 0.3s 0.9s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.pl-rps > .du-reveal:not(.one) ~ .du-verdict { animation: mast-in 0.3s 1.15s ease-out both; }
+@keyframes rps-shake {
+  0% { opacity: 1; transform: translateY(0) rotate(0); } 16% { transform: translateY(-16px) rotate(-14deg); } 33% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-16px) rotate(-14deg); } 66% { transform: translateY(0) rotate(0); } 83% { transform: translateY(-16px) rotate(-14deg); }
+  99% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; }
+}
+@keyframes rps-show { from { opacity: 0; transform: scale(0.5) rotate(-20deg); } to { opacity: 1; transform: none; } }
+.pl-rps .du-opt.rps { background: rgba(255, 255, 255, 0.08); border-color: #19d3c5; box-shadow: 0 0 12px rgba(25, 211, 197, 0.4), inset 0 0 10px rgba(25, 211, 197, 0.2); }
+.du-past .rps-big { height: 44px; } .du-past .rps-big i { font-size: 30px; }
+
+/* awards show: a spotlight on the card */
+.pl-awards .du-card { color: #4a2a05; position: relative; overflow: hidden; }
+.pl-awards .du-card::before {
+  content: ''; position: absolute; inset: -40% -20%; background: linear-gradient(100deg, transparent 42%, rgba(255, 255, 255, 0.55) 50%, transparent 58%);
+  animation: aw-shine 3.2s ease-in-out infinite;
+}
+@keyframes aw-shine { 0%, 55% { transform: translateX(-70%); } 100% { transform: translateX(70%); } }
+.pl-awards .du-card > * { position: relative; }
+
+/* memory: playing cards on green felt */
+.pl-memory .mm-board { padding: 12px; border-radius: 20px; background: rgba(0, 0, 0, 0.16); box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.3); max-width: 330px; }
+.pl-memory .mm-back {
+  color: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 5px var(--c2), 0 3px 0 rgba(0, 0, 0, 0.25);
+  background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.14) 0 4px, transparent 4px 8px), linear-gradient(155deg, var(--c1), var(--c2)) !important;
+}
+.pl-memory .mm-face { box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25); }
+.pl-memory .mm-card.got .mm-in { animation: mm-got 0.5s 0.3s ease-out; }
+@keyframes mm-got { 40% { translate: 0 -7px; } }
+
+/* story: pages of a book */
+.pl-story .st-prev, .pl-story .du-side { font-family: Georgia, 'Times New Roman', serif; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-mast-ico, .pl-mast h2, .rps-fist, .rps-hand, .pl-awards .du-card::before, .pl-memory .mm-card.got .mm-in, .du-reveal::after, .pl-rps .du-verdict { animation: none !important; }
+  .rps-fist { opacity: 0 !important; }
+}
+.pl-thisthat .du-card { background: linear-gradient(100deg, #ff8a7a 0 50%, #2bb3a3 50% 100%) !important; }
+.sheet:has([data-g="rather"]) .pl-mast h2::before, .sheet:has([data-g="whosaid"]) .pl-mast h2::before { top: auto; bottom: -8px; }
+.sheet:has([data-g="truths"]) .tl-card, .sheet:has([data-g="truths"]) .tl-row, .sheet:has([data-g="truths"]) input, .sheet:has([data-g="escape"]) input, .sheet:has([data-g="escape"]) .es-lock { --ink: #3a3350; --soft: #7b7391; color: #3a3350; }
+.pl-thisthat .du-reveal:not(.one) .du-side.mine { padding-right: 20px; }
+.pl-thisthat .du-reveal:not(.one) .du-side:not(.mine) { padding-left: 22px; }
