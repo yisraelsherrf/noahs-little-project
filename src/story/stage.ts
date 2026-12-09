@@ -4,6 +4,7 @@
 // Everything on the painting is placed in "scene coordinates": x and y from
 // 0 to 1 across the picture, so it stays glued to the art at any screen size.
 
+import { refit } from './refit';
 import { LIFE } from './life';
 
 export type Pt = { x: number; y: number };
@@ -248,6 +249,7 @@ export class Stage {
 
   /** Swap in a scene (hidden behind the veil). */
   async load(def: SceneDef) {
+    def = refit(def);
     const imgs = [def.day, def.night].filter(Boolean) as string[];
     await Promise.all(imgs.map(preload));
     this.def = def;
