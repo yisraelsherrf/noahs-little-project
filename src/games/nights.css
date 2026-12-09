@@ -127,3 +127,4 @@
 .dic-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff6b6b; animation: dic-pulse 1.1s ease-in-out infinite; }
 @keyframes dic-pulse { 50% { opacity: 0.35; transform: scale(0.8); } }
 @media (prefers-reduced-motion: reduce) { .dic-dot { animation: none; } }
+.dic-note { margin: 8px 2px 0; font-size: 13px; line-height: 1.4; color: #ffd9b8; }

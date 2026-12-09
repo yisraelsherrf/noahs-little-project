@@ -21,8 +21,24 @@ let onText: (() => void) | null = null;
 
 export const canDictate = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
+/** a line right under the button, where your thumb already is */
+let note = '';
+function say(msg: string) {
+  note = msg;
+  paint();
+}
+
 function paint() {
   if (!btn?.isConnected) return;
+  let line = btn.nextElementSibling as HTMLElement | null;
+  if (!line?.classList.contains('dic-note')) {
+    line = document.createElement('p');
+    line.className = 'dic-note';
+    line.setAttribute('role', 'status');
+    btn.after(line);
+  }
+  line.textContent = note;
+  line.hidden = !note;
   btn.dataset.phase = phase;
   btn.disabled = phase === 'busy';
   const secs = Math.floor((Date.now() - started) / 1000);
@@ -81,6 +97,7 @@ async function finish() {
   phase = 'busy';
   paint();
   try {
+    note = '';
     if (blob.size < 800) throw new ApiError("Didn't catch anything. Try again?");
     const words = await api.dictate(await toWav(blob));
     if (!words) throw new ApiError("Didn't catch any words. Try a little closer to the phone?");
@@ -93,21 +110,34 @@ async function finish() {
       onText?.();
     }
   } catch (e) {
-    onFail?.(e instanceof ApiError ? e.message : "Couldn't make that out. Try again?");
+    say(e instanceof ApiError ? e.message : "Couldn't make that out. Try again?");
   }
   phase = 'idle';
   paint();
 }
 
 async function start() {
+  note = '';
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  } catch {
-    onFail?.('The microphone is off for this app. You can allow it in Settings.');
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    const name = e instanceof Error ? e.name : '';
+    say(
+      name === 'NotAllowedError' || name === 'SecurityError'
+        ? 'The microphone is blocked for this app. On your iPhone open Settings → Apps → Safari → Microphone and choose “Ask” or “Allow”, then close the app fully and open it again.'
+        : name === 'NotFoundError'
+          ? "Couldn't find a microphone on this device."
+          : `The microphone didn't start${name ? ` (${name})` : ''}. Close the app fully, open it again and try once more.`,
+    );
     return;
   }
   chunks = [];
-  rec = new MediaRecorder(stream);
+  try {
+    rec = new MediaRecorder(stream);
+  } catch {
+    hush();
+    return say("This phone can't record here. Try updating iOS.");
+  }
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   rec.onstop = () => void finish();
   rec.start();
