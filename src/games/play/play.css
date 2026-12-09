@@ -562,3 +562,9 @@ button.tl-card:active { transform: scale(0.97); }
 .tr-bar > :not(.primary) { padding: 9px 12px; font-size: 13px; }
 .tr-bar .btn:disabled { opacity: 0.45; }
 @media (prefers-reduced-motion: reduce) { .tr-tile { transition: none; } }
+
+.tr-clock { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tr-clock .tr-time { background: #fff; border-radius: 999px; padding: 5px 12px; box-shadow: 0 1px 4px rgba(60, 40, 20, 0.14); }
+.tr-clock.theirs .tr-time { opacity: 0.7; }
+.tr-clock.low .tr-time { background: #e25555; color: #fff; }
+.tr-clock .g-pill { padding: 6px 12px; font-size: 13px; }

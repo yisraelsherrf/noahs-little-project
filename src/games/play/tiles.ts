@@ -17,6 +17,15 @@ function work(c: Ctx): Work {
   return (c.ui.work = { table: (c.g.table as number[][]).map((g) => [...g]), rack: [...c.g.rack], at: c.g.moves });
 }
 
+const left = (ends: number) => {
+  const n = Math.max(0, Math.ceil((ends - Date.now()) / 1000));
+  return `⏱ ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+};
+
+// one ticking clock for whichever table is open
+let tick: number | null = null;
+let now: { ui: Ctx['ui']; root: HTMLElement } | null = null;
+
 export const tiles: Game = {
   kind: 'tiles', name: 'Tile rummy', icon: '🔢', blurb: 'Runs and sets. First to empty their rack wins.', cat: 'play', poll: 2500,
   html(c) {
@@ -54,8 +63,13 @@ export const tiles: Game = {
           : need
             ? `${points} of ${FIRST_MOVE} points for your first move.`
             : 'Looks good. End your turn when you are ready.';
+    // the turn clock: one minute, and thirty seconds more if you ask
+    c.ui.ends = g.over ? null : g.ends;
+    c.ui.mine = mine;
+    const clock = !g.over && g.ends ? `<p class="tr-clock ${mine ? '' : 'theirs'}"><span class="tr-time" aria-live="off">${left(g.ends)}</span>${mine && g.more ? '<button class="g-pill" data-more>+30s</button>' : ''}</p>` : '';
     return `
       ${status}
+      ${clock}
       <p class="tiny muted tr-count">${c.their}: ${g.theirCount} ${g.theirCount === 1 ? 'tile' : 'tiles'} · ${g.pool} in the bag</p>
       <div class="tr-table ${w.table.length ? '' : 'empty'}">
         ${groups.join('') || '<p class="tiny">The table is empty. Runs are numbers in a row in one colour. Sets are one number in different colours.</p>'}
@@ -74,13 +88,37 @@ export const tiles: Game = {
                ${mine ? (placed.length ? `<button class="btn primary" data-play ${allOk && !need ? '' : 'disabled'}>End turn</button>` : `<button class="btn primary" data-draw>${g.pool ? 'Draw a tile' : 'Pass'}</button>`) : ''}
              </div>`
       }
-      <details class="g-past" data-id="tr-rules"><summary>How to play</summary><p class="muted">Lay tiles down in groups of three or more: a <b>run</b> (4 5 6 in one colour) or a <b>set</b> (the same number in different colours). The ★ stands in for any tile. Your first move must add up to ${FIRST_MOVE} from your own tiles. After that you may add to groups on the table and break them up to make new ones, as long as every group is still a run or a set when you end your turn. Can't move? Draw a tile. First to empty their rack wins.</p></details>`;
+      <details class="g-past" data-id="tr-rules"><summary>How to play</summary><p class="muted">Lay tiles down in groups of three or more: a <b>run</b> (4 5 6 in one colour) or a <b>set</b> (the same number in different colours). The ★ stands in for any tile. Your first move must add up to ${FIRST_MOVE} from your own tiles. After that you may add to groups on the table and break them up to make new ones, as long as every group is still a run or a set when you end your turn. Can't move? Draw a tile. Each turn has one minute, with 30 seconds more if you ask. When time runs out you draw a tile. First to empty their rack wins.</p></details>`;
   },
   wire(c) {
     const g = c.g;
     const w = work(c);
     const sel: number[] = c.ui.sel;
     c.on('[data-next]', () => c.next());
+    now = { ui: c.ui, root: c.root };
+    tick ??= window.setInterval(() => {
+      const { ui, root } = now!;
+      if (!root.isConnected) {
+        window.clearInterval(tick!);
+        tick = null;
+        return;
+      }
+      const el = root.querySelector<HTMLElement>('.tr-time');
+      if (!el || !ui.ends) return;
+      el.textContent = left(ui.ends);
+      const secs = (ui.ends - Date.now()) / 1000;
+      el.parentElement!.classList.toggle('low', secs <= 10);
+      // out of time: the turn becomes a draw
+      if (ui.mine && secs <= 0 && ui.out !== ui.ends) {
+        ui.out = ui.ends;
+        ui.timeUp?.();
+      }
+    }, 250);
+    c.ui.timeUp = () => {
+      c.flash("Time's up! You drew a tile");
+      c.send('draw');
+    };
+    c.on('[data-more]', () => c.send('more'));
     c.on('[data-by]', () => {
       c.ui.by = c.ui.by === 'colour' ? 'number' : 'colour';
       c.redraw();

@@ -67,6 +67,9 @@ const DUO: Record<string, { cards: number; check: (v: unknown) => unknown }> = {
   hunt: { cards: HUNTS.length, check: snap },
 };
 const RELAY = ['truths', 'closeup', 'finish', 'pict', 'story'];
+const TURN_MS = 60_000;
+const TURN_EXTRA = 30_000;
+const TURN_GRACE = 4_000;
 const BOARD = ['memory', 'battle', 'word', 'jigsaw', 'island', 'golf', 'escape', 'tiles'];
 const LABEL: Record<string, string> = {
   thisthat: 'This or that', rather: 'Would you rather', rps: 'Rock paper scissors', rank: 'Rank and reveal', awards: 'Our awards show', whosaid: 'Who said it?',
@@ -403,22 +406,22 @@ export class Play {
       // ----- tile rummy -----
       case 'tiles/draw': {
         if (st.turn !== me) throw new HttpError(409, "It's not your turn yet");
-        st.moves++;
-        st.last = [];
-        if (st.pool.length) {
-          st.racks[me].push(st.pool.pop());
-          st.passes = 0;
-        } else if (++st.passes >= 2) {
-          // nothing left to draw and neither of you can move: the lighter rack wins
-          const left = (s: Slot) => (st.racks[s] as number[]).reduce((n, t) => n + cost(t), 0);
-          st.winner = left('a') === left('b') ? 'draw' : left('a') < left('b') ? 'a' : 'b';
-          return this.done(g.id, st, fresh);
-        }
-        st.turn = them;
+        if (this.tilesDraw(st)) return this.done(g.id, st, fresh);
+        break;
+      }
+      case 'tiles/more': {
+        // thirty more seconds, once a turn
+        if (st.turn !== me) throw new HttpError(409, "It's not your turn yet");
+        if (st.clock && !st.clock.extra) st.clock.extra = TURN_EXTRA;
         break;
       }
       case 'tiles/play': {
         if (st.turn !== me) throw new HttpError(409, "It's not your turn yet");
+        if (st.clock && Date.now() > st.clock.since + TURN_MS + st.clock.extra + TURN_GRACE) {
+          // too late: the turn becomes a draw
+          if (this.tilesDraw(st)) return this.done(g.id, st, fresh);
+          break;
+        }
         const raw = Array.isArray(body.table) ? (body.table as unknown[]) : [];
         const table = raw.map((gr) => (Array.isArray(gr) ? gr.map(int) : []));
         const flat = table.flat();
@@ -446,6 +449,7 @@ export class Play {
         st.last = added;
         st.moves++;
         st.passes = 0;
+        st.clock = null;
         if (!st.racks[me].length) {
           st.winner = me;
           return this.done(g.id, st, fresh);
@@ -526,7 +530,42 @@ export class Play {
       .map((r) => ({ id: Number(r.id), ...(JSON.parse(r.state as string) as J) }));
   }
 
+  /** draw a tile (or pass when the bag is empty) and hand the turn over; true when that ends the game */
+  private tilesDraw(st: J): boolean {
+    const me: Slot = st.turn;
+    st.moves++;
+    st.last = [];
+    st.clock = null;
+    if (st.pool.length) {
+      st.racks[me].push(st.pool.pop());
+      st.passes = 0;
+    } else if (++st.passes >= 2) {
+      // nothing left to draw and neither of you can move: the lighter rack wins
+      const left = (s: Slot) => (st.racks[s] as number[]).reduce((n, t) => n + cost(t), 0);
+      st.winner = left('a') === left('b') ? 'draw' : left('a') < left('b') ? 'a' : 'b';
+      return true;
+    }
+    st.turn = other(me);
+    return false;
+  }
+
+  /** the turn clock: it starts when the one whose turn it is looks at the table, and a turn left too long becomes a draw */
+  private tilesClock(me: Slot) {
+    const g = this.current('tiles');
+    const { st } = g;
+    if (g.over) return;
+    if (!st.clock) {
+      if (st.turn !== me) return;
+      st.clock = { since: Date.now(), extra: 0 };
+      this.save(g.id, st);
+    } else if (Date.now() > st.clock.since + TURN_MS + st.clock.extra + TURN_GRACE) {
+      if (this.tilesDraw(st)) this.save(g.id, st, true);
+      else this.save(g.id, st);
+    }
+  }
+
   private view(me: Slot, kind: string | null) {
+    if (kind === 'tiles') this.tilesClock(me);
     const base = { people: this.people(), turns: this.turns(me) };
     if (!kind) return { ...base, kind: null, game: null };
     if (kind === 'claw' || kind === 'shelf') {
@@ -610,6 +649,7 @@ export class Play {
           game = {
             ...head, turn: st.turn, table: st.table, rack: st.racks[me], theirCount: st.racks[them].length, pool: st.pool.length, melded: st.melded[me],
             moves: st.moves, last: st.last, winner: st.winner,
+            ends: st.clock ? st.clock.since + TURN_MS + st.clock.extra : null, more: !!st.clock && !st.clock.extra,
             // hands are shown once it's over
             theirs: g.over ? st.racks[them] : null,
           };
