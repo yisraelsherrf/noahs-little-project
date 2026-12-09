@@ -290,6 +290,35 @@ const MIGRATIONS = [
   // December doors at the fountain
   `CREATE TABLE IF NOT EXISTS advent (year INTEGER NOT NULL, day INTEGER NOT NULL, slot TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (year, day, slot));
    CREATE TABLE IF NOT EXISTS advent_open (year INTEGER NOT NULL, day INTEGER NOT NULL, slot TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (year, day, slot));`,
+  // a fresh start before sharing the town: everything from testing goes, except the
+  // two names, the dog's name, phones already set up for notifications, the photos
+  // on the wall upstairs and the pins on the globe
+  `DELETE FROM advent;
+   DELETE FROM advent_open;
+   DELETE FROM arcade_games;
+   DELETE FROM capsule_notes;
+   DELETE FROM capsules;
+   DELETE FROM dreams;
+   DELETE FROM guess_rounds;
+   DELETE FROM jar_done;
+   DELETE FROM jar_ideas;
+   DELETE FROM letters;
+   DELETE FROM life_answers;
+   DELETE FROM lights;
+   DELETE FROM lives;
+   DELETE FROM movies;
+   DELETE FROM night_reacts;
+   DELETE FROM nights;
+   DELETE FROM plays;
+   DELETE FROM prizes;
+   DELETE FROM recipes;
+   DELETE FROM reveal_rounds;
+   DELETE FROM snaps;
+   DELETE FROM songs;
+   DELETE FROM stories;
+   DELETE FROM story_swaps;
+   DELETE FROM tray_notes;
+   DELETE FROM meta WHERE key NOT IN ('version', 'vapid', 'pup.name');`,
 ];
 
 export class World extends DurableObject<Env> {
