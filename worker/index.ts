@@ -14,6 +14,7 @@ import { Home } from './home';
 import { House } from './house';
 import { dayParam, Letters } from './letters';
 import { Lights } from './lights';
+import { Nights } from './nights';
 import { Lives } from './lives';
 import { Movies } from './movies';
 import { Play } from './play';
@@ -161,6 +162,16 @@ const MIGRATIONS = [
    CREATE TABLE IF NOT EXISTS prizes (id INTEGER PRIMARY KEY AUTOINCREMENT, slot TEXT NOT NULL, prize INTEGER NOT NULL, at INTEGER NOT NULL);`,
   // a different question for today's story
   `CREATE TABLE IF NOT EXISTS story_swaps (day TEXT PRIMARY KEY, n INTEGER NOT NULL);`,
+  // the dream log at the lighthouse
+  `CREATE TABLE IF NOT EXISTS nights (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, slot TEXT NOT NULL, night TEXT NOT NULL, title TEXT, text TEXT NOT NULL,
+     mood TEXT, lucid INTEGER NOT NULL DEFAULT 0, recurring INTEGER NOT NULL DEFAULT 0, you INTEGER NOT NULL DEFAULT 0,
+     share TEXT NOT NULL DEFAULT 'all', at INTEGER NOT NULL, updated INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE INDEX IF NOT EXISTS nights_by_night ON nights (night, id);
+   CREATE TABLE IF NOT EXISTS night_reacts (
+     night_id INTEGER NOT NULL, slot TEXT NOT NULL, react TEXT, note TEXT, at INTEGER NOT NULL, PRIMARY KEY (night_id, slot)
+   );`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -179,6 +190,7 @@ export class World extends DurableObject<Env> {
   private arcade: Arcade;
   private push: Push;
   private lights: Lights;
+  private nights: Nights;
   private travel: Travel;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -221,6 +233,7 @@ export class World extends DurableObject<Env> {
     this.arcade = new Arcade(this.sql, people);
     this.push = new Push(this.sql, people);
     this.lights = new Lights(this.sql, people);
+    this.nights = new Nights(this.sql, people);
     this.travel = new Travel(this.sql, people);
   }
 
@@ -259,6 +272,7 @@ export class World extends DurableObject<Env> {
         if (area === 'arcade') return json(this.arcade.get(me));
         if (area === 'push') return json(await this.push.get(me));
         if (area === 'lights') return json(this.lights.get(me));
+        if (area === 'nights') return json(this.nights.get(me));
         if (area === 'travel') return json(this.travel.get());
         if (area === 'play') return json(this.play.get(me, url.searchParams.get('kind')));
         if (area === 'news') return json(this.news(me, url));
@@ -287,6 +301,23 @@ export class World extends DurableObject<Env> {
         const res = this.lights.post(sub, me, body);
         if (res.fresh) this.notify(other(me), origin, (n) => ({ title: `💛 ${n} is thinking of you`, body: 'A light from the lighthouse, just for you', url: '/?at=lighthouse-inside', tag: 'light' }));
         return json(res);
+      }
+      if (area === 'nights') {
+        const res = this.nights.post(sub, me, body);
+        const { told, ping, ...state } = res as typeof res & { ping?: { breakfast?: boolean; note?: string } | null };
+        const at = '/?at=lighthouse-inside&open=nights';
+        if (told)
+          this.notify(other(me), origin, (n) => ({
+            title: `🌙 ${n} had a dream`,
+            body: told.share === 'title' ? `“${told.title ?? 'A dream'}”. They'll tell you in person` : told.title ? `“${told.title}”` : 'Come and read it in the dream log',
+            url: at,
+            tag: 'night',
+          }));
+        if (ping?.breakfast)
+          this.notify(other(me), origin, (n) => ({ title: '☕ Tell me over breakfast', body: `${n} wants to hear all about your dream`, url: at, tag: 'night-react' }));
+        else if (ping?.note)
+          this.notify(other(me), origin, (n) => ({ title: `💭 ${n} has a theory`, body: ping.note!.slice(0, 120), url: at, tag: 'night-react' }));
+        return json(state);
       }
       const done = (res: unknown) => {
         // only once it worked: tell the other one
@@ -407,7 +438,7 @@ export class World extends DurableObject<Env> {
     if (area === 'home' && path === '/recipe')
       this.notify(to, origin, (n) => ({ title: '🍳 Something to cook', body: `${n} added “${String(body.name).slice(0, 60)}” to the cookbook`, url: '/?at=house-kitchen', tag: 'recipe' }));
     if (area === 'dreams' && path === '/add')
-      this.notify(to, origin, (n) => ({ title: '✨ A new star', body: `${n} sent a dream up into the sky`, url: '/?at=lighthouse-inside', tag: 'dream' }));
+      this.notify(to, origin, (n) => ({ title: '✨ A new star', body: `${n} sent a wish up into the sky`, url: '/?at=lighthouse-inside', tag: 'dream' }));
     if (area === 'travel' && path === '/add')
       this.notify(to, origin, (n) => ({
         title: '📍 A new pin on the globe',
@@ -436,6 +467,7 @@ export class World extends DurableObject<Env> {
     if (this.home.ready(dayParam(day))) out.push('bottle');
     if (this.letters.waiting(me, dayParam(day))) out.push('letter');
     if (this.arcade.yourTurn(me).length || this.play.turns(me).length) out.push('arcade');
+    if (this.nights.waiting(me)) out.push('night');
     return { people: this.people(), waiting: out };
   }
 }

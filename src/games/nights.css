@@ -1,0 +1,115 @@
+/* the dream log: a night-blue notebook on the lamp room's window seat */
+.guess:has(.dl-list) { text-align: left; }
+.guess:has(.dl-list) > .sheet-icon, .guess:has(.dl-list) > h2 { text-align: center; }
+
+/* "Last night I dreamt…": the way in, glowing a little when last night is still unwritten */
+.dl-start {
+  display: flex; align-items: center; gap: 14px; width: 100%; margin: 6px 0 14px; padding: 16px 18px; border: 0; border-radius: 20px;
+  font: inherit; text-align: left; color: #f4efff; cursor: pointer;
+  background: radial-gradient(120% 140% at 85% 0%, #4b4a8c 0%, #2a2a5a 55%, #1f2048 100%);
+  box-shadow: 0 8px 20px rgba(31, 32, 72, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: transform 0.16s ease-out;
+}
+.dl-start:active { transform: scale(0.98); }
+.dl-start b { display: block; font-size: 17px; font-weight: 600; }
+.dl-start small { display: block; font-size: 13px; opacity: 0.75; margin-top: 2px; }
+.dl-moon { font-size: 28px; line-height: 1; filter: drop-shadow(0 0 10px rgba(255, 236, 170, 0.55)); }
+.dl-start.fresh .dl-moon { animation: dl-glow 3.2s ease-in-out infinite; }
+@keyframes dl-glow { 50% { filter: drop-shadow(0 0 16px rgba(255, 236, 170, 0.95)); } }
+
+.dl-sent { margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; background: #eef0ff; color: #3b3a78; font-weight: 500; text-align: center; animation: g-in 0.35s ease-out; }
+
+/* the open notebook */
+.dl-pen {
+  margin: 6px 0 16px; padding: 16px; border-radius: 22px; color: #f4efff;
+  background: radial-gradient(120% 100% at 90% 0%, #47468a 0%, #26265a 60%, #1d1e45 100%);
+  box-shadow: 0 10px 24px rgba(31, 32, 72, 0.3);
+  animation: g-in 0.3s ease-out;
+}
+.dl-when { display: flex; align-items: center; gap: 8px; font-size: 13.5px; opacity: 0.9; margin-bottom: 10px; }
+.dl-when select {
+  font: inherit; font-size: 15px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.12); border: 0;
+  border-radius: 999px; padding: 6px 30px 6px 12px; appearance: none; -webkit-appearance: none; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, #fff 50%), linear-gradient(135deg, #fff 50%, transparent 50%);
+  background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px; background-repeat: no-repeat;
+}
+.dl-when select option { color: var(--ink); }
+.dl-pen input, .dl-pen textarea {
+  display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--ink);
+  background: #fffaf2; border: 2px solid transparent; border-radius: 14px; outline: none; transition: border-color 0.15s;
+}
+.dl-pen input { padding: 10px 14px; margin-bottom: 8px; font-weight: 600; }
+.dl-pen textarea { padding: 12px 14px; resize: none; line-height: 1.45; min-height: 140px; }
+.dl-pen input:focus, .dl-pen textarea:focus { border-color: #ffd98a; }
+.dl-label { margin: 14px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
+.dl-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.dl-pen .g-pill { font-size: 13.5px; padding: 5px 11px; color: #f4efff; background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); }
+.dl-pen .g-pill.on { background: #fff3cf; border-color: #ffd98a; color: #3a3350; }
+.dl-hint { color: rgba(244, 239, 255, 0.75) !important; margin: 2px 0 12px !important; }
+.dl-pen .btn.primary { width: 100%; }
+.dl-pen .g-link { display: block; margin: 8px auto 0; color: rgba(244, 239, 255, 0.8); text-decoration-color: rgba(255, 255, 255, 0.3); }
+
+/* the log itself */
+.dl-tabs { display: flex; justify-content: center; gap: 6px; margin: 4px 0 6px; }
+.dl-tabs .g-pill { font-size: 13.5px; padding: 5px 14px; }
+.dl-date { margin: 16px 0 8px; font-size: 12.5px; font-weight: 600; color: var(--soft); letter-spacing: 0.04em; text-transform: uppercase; }
+.dl-dream {
+  position: relative; margin: 0 0 10px; padding: 14px 16px 12px; border-radius: 18px; background: #fff;
+  box-shadow: 0 3px 12px rgba(40, 30, 70, 0.07); border-left: 4px solid #c9c4e8;
+}
+.dl-dream.mine { background: #fbfaff; }
+.dl-dream.m-sweet { border-left-color: #ffc94d; }
+.dl-dream.m-magic { border-left-color: #c48bff; }
+.dl-dream.m-funny { border-left-color: #ff9f6b; }
+.dl-dream.m-strange { border-left-color: #9fb3c8; }
+.dl-dream.m-sad { border-left-color: #6fa8dc; }
+.dl-dream.m-scary { border-left-color: #5b5a8f; }
+.dl-dream header { display: flex; align-items: center; gap: 10px; }
+.dl-dream header b { display: block; font-size: 16.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.dl-dream header small { display: block; font-size: 12.5px; color: var(--soft); }
+.dl-mood { font-size: 24px; line-height: 1; flex: none; }
+.dl-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 0; }
+.dl-tag { font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: 999px; background: #f1eefb; color: #4c4790; }
+.dl-tag.gold { background: #fff3cf; color: #8a5a00; }
+.dl-words { margin-top: 8px; }
+.dl-words p { margin: 0 0 6px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.dl-secret { margin: 8px 0 0 !important; font-size: 14px; }
+.dl-got { margin: 8px 0 0; padding: 7px 11px; border-radius: 12px; background: #f6f3ff; font-size: 13.5px; color: #4c4790; overflow-wrap: anywhere; }
+.dl-got.mine { background: #fffaf0; color: var(--ink); }
+.dl-got .g-link { font-size: 12.5px; padding: 0 2px; }
+.dl-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 4px; }
+.dl-actions .g-link { font-size: 13px; padding: 2px; }
+.g-link.danger { color: var(--coral-deep); }
+.dl-reacts { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
+.dl-reacts .g-pill { font-size: 13px; padding: 4px 10px; border-width: 1.5px; }
+.dl-dream .g-link { font-size: 13.5px; padding: 6px 2px 0; }
+.dl-note { display: flex; gap: 6px; margin-top: 8px; }
+.dl-note input {
+  flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 12px; border-radius: 12px; border: 2px solid #eadfd0; outline: none; color: var(--ink);
+}
+.dl-note input:focus { border-color: #c9c4e8; }
+.btn.small { padding: 8px 14px; font-size: 14px; }
+.dl-light { display: block; color: #8a5a00 !important; }
+.dl-empty { text-align: center; padding: 10px 6px; }
+.dl-empty p:first-child { font-size: 34px; margin: 6px 0 0; }
+
+/* this month: a dot a night */
+.dl-stats { margin: 18px 0 4px; padding: 14px 14px 10px; border-radius: 18px; background: #f6f3ff; }
+.dl-stats .dl-label { margin-top: 0; color: #4c4790; opacity: 1; }
+.dl-strip { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.dl-strip small { width: 48px; flex: none; font-size: 12px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-dots { flex: 1; display: grid; grid-template-columns: repeat(31, 1fr); gap: 2px; }
+.dl-dots i { aspect-ratio: 1; border-radius: 50%; background: #e3def5; }
+.dl-dots i.later { background: transparent; box-shadow: inset 0 0 0 1px #e3def5; }
+.dl-dots i.on { background: #8f89c9; }
+.dl-dots i.m-sweet { background: #ffc94d; }
+.dl-dots i.m-magic { background: #c48bff; }
+.dl-dots i.m-funny { background: #ff9f6b; }
+.dl-dots i.m-strange { background: #9fb3c8; }
+.dl-dots i.m-sad { background: #6fa8dc; }
+.dl-dots i.m-scary { background: #5b5a8f; }
+.dl-stats .tiny { margin: 8px 0 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-start.fresh .dl-moon, .dl-pen, .dl-sent { animation: none; }
+}

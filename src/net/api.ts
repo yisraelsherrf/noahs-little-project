@@ -137,6 +137,37 @@ export interface Dream {
   x: number;
   y: number;
 }
+// ---------- the dream log ----------
+
+export type NightMood = 'sweet' | 'magic' | 'funny' | 'strange' | 'sad' | 'scary';
+export type NightShare = 'all' | 'title' | 'me';
+export type NightReact = 'aww' | 'whoa' | 'haha' | 'breakfast';
+export interface NightDream {
+  id: number;
+  mine: boolean;
+  /** the morning you woke up from it, like 2026-12-09 */
+  night: string;
+  title: string | null;
+  /** null when they'll tell you this one in person */
+  text: string | null;
+  mood: NightMood | null;
+  lucid: boolean;
+  recurring: boolean;
+  you: boolean;
+  share: NightShare;
+  at: number;
+  edited: boolean;
+  /** on your dream: what they left; on theirs: what you left */
+  react: NightReact | null;
+  note: string | null;
+}
+export interface NightsState {
+  people: People;
+  dreams: NightDream[];
+  stats: { mine: number; theirs: number; meInTheirs: number; themInMine: number };
+}
+export type NightDraft = Pick<NightDream, 'night' | 'title' | 'text' | 'mood' | 'lucid' | 'recurring' | 'you' | 'share'> & { id?: number };
+
 export type GameKind = 'ttt' | 'c4';
 export interface Game {
   id: number;
@@ -402,6 +433,13 @@ export const api = {
     update: (me: Slot, id: number, change: { kind?: PinKind; day?: string | null; note?: string | null }) =>
       call<TravelState>('/travel/update', { me, id, ...change }),
     remove: (me: Slot, id: number) => call<TravelState>('/travel/remove', { me, id }),
+  },
+  nights: {
+    get: (me: Slot) => call<NightsState>(`/nights?me=${me}`),
+    write: (me: Slot, d: NightDraft) => call<NightsState>('/nights/write', { me, ...d }),
+    remove: (me: Slot, id: number) => call<NightsState>('/nights/delete', { me, id }),
+    react: (me: Slot, id: number, r: { react?: NightReact | null; note?: string | null }) => call<NightsState>('/nights/react', { me, id, ...r }),
+    seen: (me: Slot) => call<NightsState>('/nights/seen', { me }),
   },
   lights: {
     get: (me: Slot) => call<LightsState>(`/lights?me=${me}`),

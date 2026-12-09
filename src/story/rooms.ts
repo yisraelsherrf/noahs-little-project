@@ -166,7 +166,8 @@ export const LIGHTHOUSE: SceneDef = tall({
   focus: { x: 0.5, y: 0.55 },
   spots: [
     { id: 'lighthouse:sky', label: 'Our sky', icon: '🔭', at: { x: 0.77, y: 0.4 }, hit: { x: 0.76, y: 0.5, r: 0.1 } },
-    { id: 'lighthouse:list', label: 'Dream journal', icon: '📓', at: { x: 0.19, y: 0.6 }, hit: { x: 0.2, y: 0.63, r: 0.08 } },
+    { id: 'lighthouse:list', label: 'Wish list', icon: '⭐', at: { x: 0.19, y: 0.6 }, hit: { x: 0.2, y: 0.63, r: 0.08 } },
+    { id: 'nights:log', label: 'Dream log', icon: '🌙', at: { x: 0.8, y: 0.72 }, hit: { x: 0.8, y: 0.77, r: 0.1 } },
     { id: 'lighthouse:lamp', label: 'Send a light', icon: '💛', at: { x: 0.5, y: 0.28 }, hit: { x: 0.5, y: 0.42, r: 0.1 } },
   ],
   effects: [

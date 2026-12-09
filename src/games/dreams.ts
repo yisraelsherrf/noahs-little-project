@@ -65,7 +65,7 @@ export class DreamsCard extends SharedCard<State> {
       )
       .join('');
     return `
-      ${this.head('<p class="muted">Shine a light on your dreams: places to go, things to do, someday wishes.</p>')}
+      ${this.head('<p class="muted">Shine a light on your wishes: places to go, things to do, someday.</p>')}
       ${this.errorHtml()}
       ${lit ? `<div class="beam"><small>The light shines on…</small><b>${esc(lit.text)}</b>${open.length > 1 ? '<button class="g-link" data-shine>shine somewhere else</button>' : ''}</div>` : ''}
       <div class="g-ask dream-add">
@@ -73,8 +73,8 @@ export class DreamsCard extends SharedCard<State> {
         <div class="lv-who">${KINDS.map((k) => `<button class="g-pill ${this.kind === k.kind ? 'on' : ''}" data-kind="${k.kind}">${k.icon} ${k.label}</button>`).join('')}</div>
         <button class="btn primary" data-add>Add our dream</button>
       </div>
-      ${groups || '<p class="muted">No dreams yet. Add the first one!</p>'}
-      ${came ? `<details class="g-past" data-id="done"><summary>Dreams that came true (${done.length}) 🌟</summary><ul class="sg-list">${came}</ul></details>` : ''}
+      ${groups || '<p class="muted">No wishes yet. Add the first one!</p>'}
+      ${came ? `<details class="g-past" data-id="done"><summary>Wishes that came true (${done.length}) 🌟</summary><ul class="sg-list">${came}</ul></details>` : ''}
       ${this.footer()}`;
   }
 

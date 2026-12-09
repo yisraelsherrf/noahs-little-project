@@ -18,6 +18,7 @@ import { PostCard } from '../games/post';
 import { RevealGame } from '../games/reveal';
 import { SongsCard } from '../games/songs';
 import { StoryCard } from '../games/story';
+import { NightsCard } from '../games/nights';
 import { TravelCard } from '../games/travel';
 import { WhoCard } from '../games/who';
 import { api, me, partnerOf, setMe, type Dream, type People } from '../net/api';
@@ -191,6 +192,7 @@ export class StoryApp {
       post: new PostCard(this.panels),
       cinema: new CinemaCard(this.panels),
       lighthouse: new DreamsCard(this.panels),
+      nights: new NightsCard(this.panels),
       arcade: new PlayCard(this.panels),
     };
     const classic = new ArcadeCard(this.panels);
@@ -293,6 +295,10 @@ export class StoryApp {
     // a notification about a game opens straight on that game
     const game = q.get('game');
     if (game && first === ROOMS.arcade.id && me()) this.places.arcade.open(game);
+    // …and one about something in a room opens that thing ("?open=nights" opens the dream log)
+    const open = q.get('open');
+    const tag = open && me() ? this.stage.def?.spots.find((s) => s.id.startsWith(`${open}:`)) : undefined;
+    if (tag) this.spot(tag.id, true);
     // notifications: the helper that shows them, and what to do when one is tapped or arrives
     registerWorker();
     navigator.serviceWorker?.addEventListener('message', (e) => {

@@ -91,13 +91,13 @@ export class Sky {
       </div>
       <div class="sky-count" aria-live="polite"></div>
       <div class="sky-note" role="status"></div>
-      <div class="sky-card" role="dialog" aria-label="A dream"></div>
+      <div class="sky-card" role="dialog" aria-label="A wish"></div>
       <form class="sky-dock" autocomplete="off">
-        <div class="sky-kinds" role="radiogroup" aria-label="What kind of dream">
+        <div class="sky-kinds" role="radiogroup" aria-label="What kind of wish">
           ${KINDS.map((k) => `<button type="button" role="radio" class="sky-kind k-${k.kind}" data-kind="${k.kind}"><i></i>${k.icon} ${k.label}</button>`).join('')}
         </div>
         <div class="sky-row">
-          <input class="sky-input" maxlength="160" placeholder="One day we'll…" aria-label="Your dream" enterkeyhint="send" />
+          <input class="sky-input" maxlength="160" placeholder="One day we'll…" aria-label="Your wish" enterkeyhint="send" />
           <button class="sky-send" aria-label="Send it up"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3.2l2.3 5.6 6 .5-4.6 3.9 1.4 5.9L12 16l-5.1 3.1 1.4-5.9-4.6-3.9 6-.5z" fill="currentColor"/></svg></button>
         </div>
       </form>`;
@@ -320,7 +320,7 @@ export class Sky {
         const from = { x: to.x < this.w / 2 ? this.w + 20 : -20, y: this.h * 0.55 };
         this.fly(from, to, COLOR[d.kind]).then(() => this.stars.get(d.id)?.classList.remove('unborn'));
       }
-      if (theirs.length) this.say(`${this.them()} just sent up a dream ✨`);
+      if (theirs.length) this.say(`${this.them()} just sent up a wish ✨`);
     } catch (e) {
       if (first) this.say(e instanceof ApiError ? e.message : "Couldn't reach the sky right now.");
     }
@@ -368,7 +368,7 @@ export class Sky {
     if (line !== this.lineHtml) this.lines.innerHTML = this.lineHtml = line;
     const n = this.dreams.length;
     this.empty.classList.toggle('show', n === 0);
-    this.count.textContent = n === 0 ? '' : `${n} ${n === 1 ? 'dream' : 'dreams'} up there${gold.length ? `, ${gold.length} came true` : ''}`;
+    this.count.textContent = n === 0 ? '' : `${n} ${n === 1 ? 'wish' : 'wishes'} up there${gold.length ? `, ${gold.length} came true` : ''}`;
     if (this.selected != null && !ids.has(this.selected)) this.select(null);
     else if (this.selected != null) this.showCard();
   }
@@ -434,7 +434,7 @@ export class Sky {
           this.burst(this.at(d), COLOR.done);
           this.loop();
         }
-        this.say('A dream came true 🌟');
+        this.say('A wish came true 🌟');
       }
     } catch (e) {
       this.say(e instanceof ApiError ? e.message : 'Something went wrong');
@@ -494,7 +494,7 @@ export class Sky {
       this.placeStars(new Set(born ? [born.id] : []));
       await flight;
       if (born) this.stars.get(born.id)?.classList.remove('unborn');
-      this.say('Your dream is up there now ✨');
+      this.say('Your wish is up there now ✨');
     } catch (e) {
       await flight;
       this.input.value = text;

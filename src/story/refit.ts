@@ -49,7 +49,7 @@ const FIT: Record<string, Fit> = {
     ],
   },
   'lighthouse-inside': {
-    spots: { 'lighthouse:sky': [0.73, 0.43], 'lighthouse:list': [0.14, 0.565], 'lighthouse:lamp': [0.43, 0.335] },
+    spots: { 'lighthouse:sky': [0.73, 0.43], 'lighthouse:list': [0.14, 0.565], 'lighthouse:lamp': [0.43, 0.335], 'nights:log': [0.82, 0.715] },
     effects: [
       { kind: 'bulbs', size: 0.024, points: [{ x: 0.982, y: 0.243 }, { x: 0.882, y: 0.266 }, { x: 0.03, y: 0.28 }, { x: 0.834, y: 0.284 }, { x: 0.141, y: 0.284 }, { x: 0.221, y: 0.291 }, { x: 0.596, y: 0.304 }, { x: 0.276, y: 0.305 }, { x: 0.53, y: 0.308 }, { x: 0.337, y: 0.309 }] },
       { kind: 'glow', at: { x: 0.43, y: 0.455 }, size: 0.3, flicker: true, color: '255, 228, 160' },
