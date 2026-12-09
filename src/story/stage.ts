@@ -4,6 +4,8 @@
 // Everything on the painting is placed in "scene coordinates": x and y from
 // 0 to 1 across the picture, so it stays glued to the art at any screen size.
 
+import { LIFE } from './life';
+
 export type Pt = { x: number; y: number };
 
 export type Effect =
@@ -12,7 +14,26 @@ export type Effect =
   | { kind: 'smoke'; at: Pt; size?: number }
   | { kind: 'steam'; at: Pt; size?: number }
   | { kind: 'glints'; points: Pt[]; size?: number }
-  | { kind: 'pulse'; at: Pt; size: number; colors: string[]; night?: boolean };
+  | { kind: 'pulse'; at: Pt; size: number; colors: string[]; night?: boolean }
+  // The moving ones below cover a part of the picture. Their `rect` is written for the
+  // picture as it is now (the tall one), so tall() leaves them alone.
+  /** water that really moves: thin slices of the painting sliding against each other */
+  | { kind: 'water'; rect: Rect; strips?: number; amp?: number }
+  /** stars that come and go */
+  | { kind: 'stars'; rect: Rect; count: number; night?: boolean }
+  /** a piece of the painting that breathes, bobs or sways */
+  | { kind: 'patch'; rect: Rect; move: 'breathe' | 'bob' | 'sway' | 'wag'; slow?: number }
+  /** a window: whatever the weather is doing shows through it */
+  | { kind: 'window'; rect: Rect; round?: boolean }
+  /** a sleeping someone */
+  | { kind: 'zzz'; at: Pt }
+  /** birds crossing the sky now and then */
+  | { kind: 'birds'; rect: Rect }
+  /** the lighthouse lamp sweeping round at night */
+  | { kind: 'beam'; at: Pt; size: number };
+
+export type Rect = { x: number; y: number; w: number; h: number };
+export type Weather = 'clear' | 'snow' | 'rain' | 'petals' | 'leaves' | 'fireflies';
 
 export interface Spot {
   id: string;
@@ -69,7 +90,11 @@ export function tall(def: SceneDef): SceneDef {
   const y = (v: number) => TALL.top + v * TALL.share;
   const pt = <P extends Pt>(p: P): P => ({ ...p, y: y(p.y) });
   const effects = def.effects.map((fx) =>
-    'points' in fx ? ({ ...fx, points: fx.points.map(pt) } as Effect) : ({ ...fx, at: pt(fx.at) } as Effect),
+    'rect' in fx || fx.kind === 'zzz' || fx.kind === 'beam'
+      ? fx
+      : 'points' in fx
+        ? ({ ...fx, points: fx.points.map(pt) } as Effect)
+        : ({ ...fx, at: pt(fx.at) } as Effect),
   );
   const w = def.walk;
   return {
@@ -124,6 +149,10 @@ export class Stage {
   private dayImg: HTMLImageElement;
   private nightImg: HTMLImageElement;
   private fxAlways: HTMLDivElement;
+  private fxDay: HTMLDivElement;
+  private sky: HTMLCanvasElement;
+  private weather: Weather = 'clear';
+  private flakes: { x: number; y: number; r: number; v: number; sway: number; ph: number; hue: number }[] = [];
   private fxNight: HTMLDivElement;
   readonly actors: HTMLDivElement;
   private spotLayer: HTMLDivElement;
@@ -171,10 +200,12 @@ export class Stage {
     this.nightImg = el('img', 'stage-img night', this.world);
     this.dayImg.alt = this.nightImg.alt = '';
     this.dayImg.draggable = this.nightImg.draggable = false;
+    this.fxDay = el('div', 'fx', this.world);
     this.fxAlways = el('div', 'fx', this.world);
     this.fxNight = el('div', 'fx', this.world);
     this.actors = el('div', 'actors', this.world);
     this.spotLayer = el('div', 'spots', this.world);
+    this.sky = el('canvas', 'weather', this.root);
     this.veil = el('div', 'veil on', this.root);
 
     this.root.addEventListener('pointerdown', (e) => this.down(e));
@@ -207,6 +238,7 @@ export class Stage {
       last = now;
       this.coast(dt);
       this.onFrame(dt);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.drawWeather(dt);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -224,11 +256,14 @@ export class Stage {
     this.nightImg.src = def.night ?? '';
     this.nightImg.style.display = def.night ? '' : 'none';
     this.backdrop.style.backgroundImage = `url("${def.night && this.night > 0.5 ? def.night : def.day}")`;
+    this.fxDay.innerHTML = '';
     this.fxAlways.innerHTML = '';
     this.fxNight.innerHTML = '';
+    this.root.classList.toggle('outdoors', !!def.night);
+    this.root.dataset.weather = this.weather;
     this.actors.innerHTML = '';
     this.spotLayer.innerHTML = '';
-    for (const fx of def.effects) this.addEffect(fx);
+    for (const fx of [...def.effects, ...(LIFE[def.id] ?? [])]) this.addEffect(fx);
     for (const s of def.spots) this.addSpot(s);
     this.setNight(this.night);
     this.layout();
@@ -241,6 +276,7 @@ export class Stage {
     const hasNight = !!this.def?.night;
     this.nightImg.style.opacity = hasNight ? n.toFixed(3) : '0';
     this.fxNight.style.opacity = (hasNight ? n : 1).toFixed(3);
+    this.fxDay.style.opacity = (hasNight ? 1 - n : 0).toFixed(3);
     if (this.def) this.backdrop.style.backgroundImage = `url("${hasNight && n > 0.5 ? this.def.night : this.def.day}")`;
   }
 
@@ -257,6 +293,102 @@ export class Stage {
     e.style.left = `${at.x * 100}%`;
     e.style.top = `${at.y * 100}%`;
     if (size !== undefined) e.style.width = `${size * 100}%`;
+  }
+
+  private box<E extends HTMLElement>(e: E, r: Rect): E {
+    e.style.left = `${r.x * 100}%`;
+    e.style.top = `${r.y * 100}%`;
+    e.style.width = `${r.w * 100}%`;
+    e.style.height = `${r.h * 100}%`;
+    return e;
+  }
+
+  /** show just this part of a picture inside an element of the same shape */
+  private slice(e: HTMLElement, src: string, r: Rect) {
+    e.style.backgroundImage = `url("${src}")`;
+    e.style.backgroundSize = `${100 / r.w}% ${100 / r.h}%`;
+    e.style.backgroundPosition = `${(r.x / Math.max(0.0001, 1 - r.w)) * 100}% ${(r.y / Math.max(0.0001, 1 - r.h)) * 100}%`;
+  }
+
+  // ---------- weather ----------
+
+  /** what is falling from the sky today; it shows outdoors and through the windows */
+  setWeather(w: Weather) {
+    this.weather = w;
+    this.root.dataset.weather = w;
+    this.flakes = [];
+  }
+
+  private drawWeather(dt: number) {
+    const cv = this.sky;
+    const on = this.weather !== 'clear' && !!this.def?.night && !(this.weather === 'fireflies' && this.night < 0.5);
+    if (!on) {
+      if (cv.width) cv.width = 0;
+      return;
+    }
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const W = Math.round(this.vw * dpr), H = Math.round(this.vh * dpr);
+    if (cv.width !== W || cv.height !== H) (cv.width = W), (cv.height = H);
+    const g = cv.getContext('2d')!;
+    g.clearRect(0, 0, W, H);
+    const kind = this.weather;
+    const want = kind === 'snow' ? 110 : kind === 'rain' ? 90 : kind === 'fireflies' ? 22 : 26;
+    while (this.flakes.length < want) {
+      const depth = Math.random();
+      this.flakes.push({ x: Math.random(), y: Math.random(), r: 0.6 + depth * 2.2, v: 0.04 + depth * 0.09, sway: rand(0.4, 1.4), ph: rand(0, 6.28), hue: rand(0, 1) });
+    }
+    const t = performance.now() / 1000;
+    for (const f of this.flakes) {
+      if (kind === 'snow') {
+        f.y += f.v * dt;
+        const x = (f.x + Math.sin(t * f.sway + f.ph) * 0.012 + t * 0.006 * f.r) % 1;
+        g.globalAlpha = 0.45 + f.r * 0.18;
+        g.fillStyle = '#fff';
+        g.beginPath();
+        g.arc(x * W, f.y * H, f.r * dpr, 0, 6.3);
+        g.fill();
+      } else if (kind === 'rain') {
+        f.y += (0.9 + f.v * 6) * dt;
+        f.x -= 0.12 * dt;
+        g.globalAlpha = 0.28 + f.r * 0.08;
+        g.strokeStyle = '#dfeeff';
+        g.lineWidth = dpr * (0.6 + f.r * 0.25);
+        g.beginPath();
+        g.moveTo(f.x * W, f.y * H);
+        g.lineTo(f.x * W - 5 * dpr, f.y * H + (12 + f.r * 5) * dpr);
+        g.stroke();
+        if (f.x < 0) f.x += 1;
+      } else if (kind === 'fireflies') {
+        f.x += Math.sin(t * f.sway * 0.6 + f.ph) * 0.02 * dt;
+        f.y += Math.cos(t * f.sway * 0.5 + f.ph * 2) * 0.016 * dt;
+        const a = Math.max(0, Math.sin(t * f.sway * 1.4 + f.ph)) * this.night;
+        const x = f.x * W, y = (0.35 + f.y * 0.6) * H;
+        const rg = g.createRadialGradient(x, y, 0, x, y, 9 * dpr);
+        rg.addColorStop(0, `rgba(255, 244, 150, ${a})`);
+        rg.addColorStop(1, 'rgba(255, 244, 150, 0)');
+        g.globalAlpha = 1;
+        g.fillStyle = rg;
+        g.fillRect(x - 9 * dpr, y - 9 * dpr, 18 * dpr, 18 * dpr);
+        continue;
+      } else {
+        // petals in spring, leaves in autumn: tumbling as they fall
+        f.y += f.v * 0.9 * dt;
+        const x = (f.x + Math.sin(t * f.sway * 0.8 + f.ph) * 0.03 + t * 0.012) % 1;
+        const s = (3 + f.r * 2.2) * dpr;
+        g.save();
+        g.translate(x * W, f.y * H);
+        g.rotate(t * f.sway + f.ph);
+        g.scale(1, Math.abs(Math.sin(t * f.sway * 1.3 + f.ph)) * 0.8 + 0.2);
+        g.globalAlpha = 0.85;
+        g.fillStyle = kind === 'petals' ? (f.hue < 0.5 ? '#ffd0df' : '#fff0f5') : f.hue < 0.33 ? '#e0892f' : f.hue < 0.66 ? '#c9552b' : '#e8b93a';
+        g.beginPath();
+        g.ellipse(0, 0, s, s * 0.55, 0, 0, 6.3);
+        g.fill();
+        g.restore();
+      }
+      if (f.y > 1.03) (f.y = -0.03), (f.x = Math.random());
+    }
+    g.globalAlpha = 1;
   }
 
   /** a burst of light at a point in the scene (the lamp being lit, the lighthouse shining for you) */
@@ -314,6 +446,94 @@ export class Stage {
           p.style.animationDuration = `${dur}s`;
           p.style.animationDelay = `${(-dur * i) / n}s`;
         }
+        break;
+      }
+      case 'water': {
+        // one set over each picture, so the evening water moves in the evening picture
+        const pics: [HTMLElement, string][] = this.def!.night ? [[this.fxDay, this.def!.day], [this.fxNight, this.def!.night]] : [[this.fxAlways, this.def!.day]];
+        const n = fx.strips ?? Math.max(6, Math.round(fx.rect.h * 260));
+        for (const [into, src] of pics) {
+          const box = this.box(el('div', 'fx-water', into), fx.rect);
+          for (let i = 0; i < n; i++) {
+            const st = el('i', '', box);
+            const h = fx.rect.h / n;
+            st.style.top = `${(i / n) * 100}%`;
+            st.style.height = `${100 / n + 0.6}%`;
+            this.slice(st, src, { x: fx.rect.x, y: fx.rect.y + i * h, w: fx.rect.w, h });
+            st.style.setProperty('--amp', `${((fx.amp ?? 0.0035) / fx.rect.w) * 100 * (0.6 + (i / n) * 0.8)}%`);
+            st.style.animationDuration = `${(3.4 + (i % 3) * 0.5).toFixed(2)}s`;
+            st.style.animationDelay = `${(-i * 0.37).toFixed(2)}s`;
+          }
+        }
+        // light catching the tops of the waves
+        const top = this.box(el('div', 'fx-sparkles', this.fxAlways), fx.rect);
+        const m = Math.round(fx.rect.w * fx.rect.h * 900) + 4;
+        for (let i = 0; i < m; i++) {
+          const g = el('i', '', top);
+          g.style.left = `${rand(4, 96)}%`;
+          g.style.top = `${rand(6, 94)}%`;
+          g.style.width = `${rand(2.5, 7) / Math.max(0.25, fx.rect.w * 2.4)}%`;
+          g.style.animationDuration = `${rand(2.4, 5).toFixed(2)}s`;
+          g.style.animationDelay = `${-rand(0, 5).toFixed(2)}s`;
+        }
+        break;
+      }
+      case 'stars': {
+        const box = this.box(el('div', 'fx-stars', layer), fx.rect);
+        for (let i = 0; i < fx.count; i++) {
+          const st = el('i', Math.random() < 0.18 ? 'big' : '', box);
+          st.style.left = `${rand(0, 100)}%`;
+          st.style.top = `${rand(0, 100)}%`;
+          st.style.animationDuration = `${rand(1.8, 4.6).toFixed(2)}s`;
+          st.style.animationDelay = `${-rand(0, 5).toFixed(2)}s`;
+        }
+        break;
+      }
+      case 'patch': {
+        const pics: [HTMLElement, string][] = this.def!.night ? [[this.fxDay, this.def!.day], [this.fxNight, this.def!.night]] : [[this.fxAlways, this.def!.day]];
+        for (const [into, src] of pics) {
+          const p = this.box(el('div', `fx-patch ${fx.move}`, into), fx.rect);
+          this.slice(p, src, fx.rect);
+          if (fx.slow) p.style.animationDuration = `${fx.slow}s`;
+        }
+        break;
+      }
+      case 'window': {
+        const w = this.box(el('div', 'fx-window' + (fx.round ? ' round' : ''), this.fxAlways), fx.rect);
+        for (let i = 0; i < 26; i++) {
+          const f = el('i', '', w);
+          f.style.left = `${rand(0, 100)}%`;
+          f.style.setProperty('--s', `${rand(0.6, 1.5).toFixed(2)}`);
+          f.style.animationDuration = `${rand(3.5, 7.5).toFixed(2)}s`;
+          f.style.animationDelay = `${-rand(0, 7).toFixed(2)}s`;
+        }
+        break;
+      }
+      case 'zzz': {
+        const z = el('div', 'fx-zzz', this.fxAlways);
+        this.place(z, fx.at, 0.05);
+        for (let i = 0; i < 3; i++) {
+          const b = el('i', '', z);
+          b.textContent = 'z';
+          b.style.animationDelay = `${i * 1.1}s`;
+        }
+        break;
+      }
+      case 'birds': {
+        const box = this.box(el('div', 'fx-birds', this.fxAlways), fx.rect);
+        for (let i = 0; i < 3; i++) {
+          const b = el('i', '', box);
+          b.innerHTML = '<svg viewBox="0 0 24 10"><path d="M1 6 Q6 0 12 6 Q18 0 23 6" /></svg>';
+          b.style.top = `${rand(5, 80)}%`;
+          b.style.setProperty('--s', `${rand(0.7, 1.2).toFixed(2)}`);
+          b.style.animationDuration = `${rand(26, 44).toFixed(1)}s`;
+          b.style.animationDelay = `${-rand(0, 40).toFixed(1)}s`;
+        }
+        break;
+      }
+      case 'beam': {
+        const b = el('div', 'fx-sweep', this.fxNight);
+        this.place(b, fx.at, fx.size);
         break;
       }
       case 'glints': {

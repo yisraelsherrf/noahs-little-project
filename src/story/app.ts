@@ -24,6 +24,8 @@ import { pushStatus, registerWorker } from '../net/push';
 import { Panels } from '../ui/panels';
 import { CAFE_FRONT, CAFE_INSIDE } from './cafe';
 import { Globe } from './globe';
+import { todaysWeather, WEATHER_LINE } from './life';
+import type { Weather } from './stage';
 import { HOUSE_ROOMS, ROOMS, SAYINGS } from './rooms';
 import { Sky } from './sky';
 import { preload, Stage, TALL, type SceneDef } from './stage';
@@ -225,6 +227,7 @@ export class StoryApp {
     setTimeout(() => this.loading.remove(), 900);
     await this.stage.reveal({ zoom: 1.12 });
     if (first === 'town' && !localStorage.getItem('olw.hinted.slide')) this.hint.classList.add('show');
+    this.stage.setWeather((q.get('sky') as Weather | null) ?? todaysWeather());
     this.greet();
     // a notification about a game opens straight on that game
     const game = q.get('game');
@@ -256,7 +259,9 @@ export class StoryApp {
   private async greet() {
     const shone = await this.lights(1200);
     const msg = await cafeNews();
+    const sky = WEATHER_LINE[todaysWeather()];
     if (msg) setTimeout(() => this.toast(msg), shone ? 5600 : 1200);
+    else if (sky && !shone) setTimeout(() => this.toast(sky), 1400);
   }
 
   /** if the other one sent you a light, the lighthouse shines for you */

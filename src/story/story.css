@@ -198,3 +198,58 @@
 .room-tabs button:active { transform: scale(0.96); }
 .room-tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(40, 30, 70, 0.12); }
 @media (prefers-reduced-motion: reduce) { .room-tabs { transition: none; } }
+
+/* ---------- the world is alive ---------- */
+.weather { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fx-water, .fx-sparkles, .fx-stars, .fx-patch, .fx-window, .fx-birds { position: absolute; }
+.fx-water { overflow: hidden; -webkit-mask-image: radial-gradient(ellipse 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50%, #000 62%, transparent 100%); }
+.fx-water i { position: absolute; left: -2%; width: 104%; background-repeat: no-repeat; animation: water 3.6s infinite ease-in-out alternate; }
+@keyframes water { from { transform: translateX(calc(var(--amp) * -1)); } to { transform: translateX(var(--amp)); } }
+.fx-sparkles i {
+  position: absolute; aspect-ratio: 3.2; border-radius: 50%; transform: translate(-50%, -50%) scale(0); mix-blend-mode: screen;
+  background: radial-gradient(ellipse, rgba(255, 255, 250, 0.95), rgba(255, 245, 220, 0) 70%); animation: sparkle 4s infinite ease-in-out;
+}
+@keyframes sparkle { 0%, 55%, 100% { transform: translate(-50%, -50%) scale(0); opacity: 0; } 75% { transform: translate(-30%, -50%) scale(1); opacity: 0.9; } }
+.fx-stars i {
+  position: absolute; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px 1px rgba(255, 250, 220, 0.7);
+  animation: twinkle 3s infinite ease-in-out;
+}
+.fx-stars i.big { width: 4.5px; height: 4.5px; box-shadow: 0 0 7px 2px rgba(255, 246, 200, 0.85); }
+@keyframes twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1); } }
+.fx-patch { background-repeat: no-repeat; -webkit-mask-image: radial-gradient(ellipse 50% 50%, #000 70%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50%, #000 70%, transparent 100%); }
+.fx-patch.breathe { transform-origin: 50% 92%; animation: breathe 3.4s infinite ease-in-out; }
+@keyframes breathe { 0%, 100% { transform: scale(1, 1); } 45% { transform: scale(1.012, 1.035); } }
+.fx-patch.bob { animation: bob 4.6s infinite ease-in-out; }
+@keyframes bob { 0%, 100% { transform: translateY(-1.6%) rotate(-0.5deg); } 50% { transform: translateY(1.6%) rotate(0.5deg); } }
+.fx-patch.sway { transform-origin: 50% 0; animation: sway 5.2s infinite ease-in-out; }
+@keyframes sway { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+.fx-patch.wag { transform-origin: 50% 80%; animation: wag 2.8s infinite ease-in-out; }
+@keyframes wag { 0%, 60%, 100% { transform: rotate(0); } 68% { transform: rotate(-2.4deg); } 76% { transform: rotate(2.4deg); } 84% { transform: rotate(-1.6deg); } 92% { transform: rotate(1deg); } }
+.fx-window { overflow: hidden; display: none; }
+.fx-window.round { border-radius: 50%; }
+.stage[data-weather='snow'] .fx-window, .stage[data-weather='rain'] .fx-window { display: block; }
+.fx-window i { position: absolute; top: -6%; width: 3.5px; height: 3.5px; border-radius: 50%; background: #fff; opacity: 0.85; box-shadow: 0 0 2px rgba(255,255,255,0.8); transform: scale(var(--s)); animation: pane-snow 5s infinite linear; }
+@keyframes pane-snow { from { transform: translate(0, 0) scale(var(--s)); } to { transform: translate(14px, 2200%) scale(var(--s)); } }
+.stage[data-weather='rain'] .fx-window i { width: 1.5px; height: 12px; border-radius: 1px; background: #dfeeff; opacity: 0.6; animation-name: pane-rain; animation-duration: 0.9s !important; }
+@keyframes pane-rain { from { transform: translate(0, 0); } to { transform: translate(-10px, 1400%); } }
+.fx-window i { --y: 0; }
+.fx-zzz { position: absolute; aspect-ratio: 1; }
+.fx-zzz i { position: absolute; left: 0; bottom: 0; font: 700 13px/1 system-ui, sans-serif; font-style: normal; color: #fff; text-shadow: 0 1px 3px rgba(60, 40, 90, 0.6); opacity: 0; animation: zzz 3.3s infinite ease-out; }
+@keyframes zzz { 0% { opacity: 0; transform: translate(0, 0) scale(0.6); } 20% { opacity: 0.95; } 100% { opacity: 0; transform: translate(16px, -30px) scale(1.25) rotate(12deg); } }
+.fx-birds { overflow: hidden; }
+.fx-birds i { position: absolute; left: -8%; width: 14px; transform: scale(var(--s)); animation: bird-fly 34s infinite linear; }
+.fx-birds svg { display: block; width: 100%; overflow: visible; animation: bird-flap 0.9s infinite ease-in-out alternate; }
+.fx-birds path { fill: none; stroke: rgba(60, 44, 70, 0.75); stroke-width: 2; stroke-linecap: round; }
+@keyframes bird-fly { 0% { left: -8%; margin-top: 0; } 50% { margin-top: -5%; } 100% { left: 108%; margin-top: 2%; } }
+@keyframes bird-flap { from { transform: scaleY(1); } to { transform: scaleY(0.35); } }
+.fx-sweep {
+  position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; mix-blend-mode: screen; pointer-events: none;
+  background: conic-gradient(from 0deg, rgba(255, 240, 190, 0) 0deg, rgba(255, 240, 190, 0.42) 9deg, rgba(255, 240, 190, 0) 20deg, rgba(255, 240, 190, 0) 180deg, rgba(255, 240, 190, 0.3) 189deg, rgba(255, 240, 190, 0) 200deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 68%); mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+  animation: sweep 14s infinite linear;
+}
+@keyframes sweep { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .fx-water i, .fx-sparkles i, .fx-stars i, .fx-patch, .fx-window i, .fx-zzz i, .fx-birds i, .fx-birds svg, .fx-sweep { animation: none !important; }
+  .fx-window, .fx-zzz, .fx-birds, .fx-sweep { display: none !important; }
+}
