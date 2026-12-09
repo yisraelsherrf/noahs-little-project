@@ -162,6 +162,7 @@ export class StoryApp {
     this.toastEl = document.createElement('button');
     this.toastEl.className = 'toast';
     this.toastEl.tabIndex = -1;
+    this.toastEl.setAttribute('aria-live', 'polite');
     this.ui.appendChild(this.toastEl);
     this.toastEl.addEventListener('click', () => {
       const go = this.toastGo;

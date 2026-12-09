@@ -345,3 +345,4 @@
 }
 .nt-nowrap { white-space: nowrap; }
 .g-card .g-swap { display: block; margin: 8px auto -4px; font-size: 13.5px; }
+.sg-form .row input:focus, .mv-review input:focus { border-color: #ffb3b3; }
