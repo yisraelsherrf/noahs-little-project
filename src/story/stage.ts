@@ -707,6 +707,59 @@ export class Stage {
     this.world.style.transform = `translate3d(${this.tx.toFixed(2)}px, ${this.ty.toFixed(2)}px, 0) scale(${this.z.toFixed(4)})`;
     // name tags keep the same size on screen however far you zoom
     this.world.style.setProperty('--inv', (1 / this.z).toFixed(4));
+    if (!this.fitting) {
+      this.fitting = true;
+      requestAnimationFrame(() => {
+        this.fitting = false;
+        this.fitTags();
+      });
+    }
+  }
+
+  private fitting = false;
+  private tagSize = new WeakMap<HTMLElement, { w: number; h: number }>();
+
+  /**
+   * keep every name tag whole on the screen: one near an edge slides inward,
+   * and two that would sit on top of each other move apart
+   */
+  private fitTags() {
+    const tags = [...this.spotLayer.querySelectorAll<HTMLElement>('.spot')];
+    if (!tags.length) return;
+    const pad = 8, gap = 4;
+    const boxes = tags.map((b) => {
+      let size = this.tagSize.get(b);
+      if (!size || !size.w) {
+        size = { w: b.offsetWidth, h: b.offsetHeight };
+        // measure again once the fonts are in: until then the names are the wrong width
+        if (document.fonts.status === 'loaded') this.tagSize.set(b, size);
+      }
+      const cx = this.tx + (parseFloat(b.style.left) / 100) * this.ww * this.z;
+      const cy = this.ty + (parseFloat(b.style.top) / 100) * this.wh * this.z;
+      let x = cx - size.w / 2;
+      x = Math.max(pad, Math.min(this.vw - pad - size.w, x));
+      return { b, cx, cy, x, y: cy - size.h / 2, w: size.w, h: size.h };
+    });
+    // top to bottom: a tag that overlaps one above it steps down just enough
+    const placed: typeof boxes = [];
+    for (const t of [...boxes].sort((a, b) => a.y - b.y)) {
+      for (let moved = true, n = 0; moved && n < 6; n++) {
+        moved = false;
+        for (const o of placed) {
+          if (t.x < o.x + o.w + gap && o.x < t.x + t.w + gap && t.y < o.y + o.h + gap && o.y < t.y + t.h + gap) {
+            t.y = o.y + o.h + gap;
+            moved = true;
+          }
+        }
+      }
+      placed.push(t);
+    }
+    for (const t of boxes) {
+      const dx = (t.x + t.w / 2 - t.cx) / this.z;
+      const dy = (t.y + t.h / 2 - t.cy) / this.z;
+      t.b.style.setProperty('--dx', `${dx.toFixed(1)}px`);
+      t.b.style.setProperty('--dy', `${dy.toFixed(1)}px`);
+    }
   }
 
   // ---------- zoom ----------
