@@ -59,9 +59,9 @@ const MAX_TIDY = 3200;
 const TIDY_RULES = `You tidy up a dream that someone spoke out loud into their phone. It was written down word for word, so it has filler words, repeats, false starts and missing punctuation.
 
 Give back JSON with exactly these keys:
-- "title": a short name for the dream, 2 to 5 words, from their own words.
-- "moments": the key moments, in the order they happened. 2 to 5 short items, each under 12 words. Plain facts from the dream, nothing more.
-- "story": the whole dream in THEIR OWN WORDS, cleaned up. Keep "I" and the way they talk. Fix punctuation and small grammar slips. Take out filler words (um, uh, like, you know), repeats and false starts. Break it into short paragraphs separated by a blank line.
+- "title": a short name for the dream, 2 to 5 words, in sentence case (only the first word capitalised), from their own words.
+- "moments": the key moments, in the order they happened. 2 to 5 items. Each one is a short, complete, easy sentence in their voice, like "I was in a train station made of glass." No slashes, no shorthand, no notes.
+- "story": the whole dream in THEIR OWN WORDS, cleaned up. Keep "I" and the way they talk. Fix punctuation and small grammar slips. Take out filler words (um, uh, like, you know), repeats and false starts. Break it into short paragraphs of 2 or 3 sentences, separated by a blank line.
 
 Rules:
 - Never add anything that isn't in what they said. No new details, no feelings they didn't mention, no explaining what it means.
