@@ -1,6 +1,7 @@
 // The arcade's board games: memory match, sea battle, word duel, the shared
 // jigsaw, our island, and the escape room.
 
+import { battle } from './battle';
 import { LOCKS } from '../../shared/escape';
 import { esc } from '../base';
 import { type Any, type Ctx, type Game } from './core';
@@ -40,76 +41,6 @@ const memory: Game = {
 };
 
 // ---------- sea battle ----------
-
-const GRID = 6;
-const SHIPS = [3, 2, 2, 1];
-function randomFleet(): number[][] {
-  for (;;) {
-    const taken = new Set<number>();
-    const out: number[][] = [];
-    for (const len of SHIPS) {
-      let cells: number[] = [];
-      for (let t = 0; t < 60; t++) {
-        const flat = Math.random() < 0.5;
-        const r = Math.floor(Math.random() * (flat ? GRID : GRID - len + 1));
-        const col = Math.floor(Math.random() * (flat ? GRID - len + 1 : GRID));
-        cells = Array.from({ length: len }, (_, k) => (flat ? r * GRID + col + k : (r + k) * GRID + col));
-        if (cells.every((x) => !taken.has(x))) break;
-        cells = [];
-      }
-      if (!cells.length) break;
-      cells.forEach((x) => taken.add(x));
-      out.push(cells);
-    }
-    if (out.length === SHIPS.length) return out;
-  }
-}
-const battle: Game = {
-  kind: 'battle', name: 'Sea battle', icon: '🚢', blurb: 'Hide your boats. Find theirs.', cat: 'play', poll: 2500,
-  html(c) {
-    const g = c.g;
-    const sea = (cells: (i: number) => string, cls: string) => `<div class="sb-sea ${cls}">${Array.from({ length: GRID * GRID }, (_, i) => cells(i)).join('')}</div>`;
-    if (!g.ready.me) {
-      const fleet: number[][] = (c.ui.fleet ??= randomFleet());
-      const set = new Set(fleet.flat());
-      return `
-        <p class="muted">These are your boats. Shuffle until you like where they hide.</p>
-        ${sea((i) => `<i class="${set.has(i) ? 'boat' : ''}"></i>`, 'mine big')}
-        <div class="du-opts two"><button class="du-opt" data-shuffle>🔀 Shuffle</button><button class="du-opt go" data-place>⚓ Ready!</button></div>
-        <p class="tiny muted">${g.ready.them ? `${c.their} is ready and waiting.` : `${c.their} hasn't set up yet.`}</p>`;
-    }
-    const mineBoats = new Set((g.fleet as number[][]).flat());
-    const atMe = new Map<number, boolean>((g.theirs as Any[]).map((s) => [s.c, s.hit]));
-    const mySea = sea((i) => `<i class="${mineBoats.has(i) ? 'boat' : ''} ${atMe.has(i) ? (atMe.get(i) ? 'hit' : 'miss') : ''}"></i>`, 'mine');
-    if (!g.ready.them) return `<p class="ar-status">Your boats are out!</p>${mySea}<div class="du-wait"><span>⏳</span><b>Waiting for ${c.their}</b><small>They need to set out their boats.</small></div>`;
-    const shots = new Map<number, boolean>((g.mine as Any[]).map((s) => [s.c, s.hit]));
-    const sunk = new Set((g.sunk as number[][]).flat());
-    const myTurn = !g.over && g.turn === c.me;
-    const theirSea = sea(
-      (i) =>
-        shots.has(i) || sunk.has(i)
-          ? `<i class="${shots.get(i) ? 'hit' : shots.has(i) ? 'miss' : ''} ${sunk.has(i) ? 'sunk boat' : ''}"></i>`
-          : myTurn
-            ? `<button data-fire="${i}" aria-label="Fire"></button>`
-            : '<i></i>',
-      `theirs big ${myTurn ? 'go' : ''}`,
-    );
-    return `
-      ${g.over ? `<p class="ar-status win">${g.winner === c.me ? 'You sank them all! 🎉' : `${c.their} sank your fleet 🏆`}</p>` : turnLine(c, myTurn)}
-      <p class="lv-label">${c.their}'s sea · ${g.sunk.length} of ${SHIPS.length} sunk</p>${theirSea}
-      <p class="lv-label">Your sea</p>${mySea}
-      ${g.over ? again() : ''}`;
-  },
-  wire(c) {
-    c.on('[data-shuffle]', () => {
-      c.ui.fleet = randomFleet();
-      c.redraw();
-    });
-    c.on('[data-place]', () => c.send('place', { ships: c.ui.fleet }));
-    c.on('[data-fire]', (el) => c.send('fire', { cell: Number(el.dataset.fire) }));
-    nextWire(c);
-  },
-};
 
 // ---------- word duel ----------
 

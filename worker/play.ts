@@ -74,8 +74,8 @@ const LABEL: Record<string, string> = {
   memory: 'Memory match', battle: 'Sea battle', word: 'Word duel', golf: 'Mini golf',
 };
 
-const SHIPS = [3, 2, 2, 1];
-const GRID = 6;
+const SHIPS = [4, 3, 3, 2, 2];
+const GRID = 7;
 const HOLES = 6;
 const STORY_LINES = 10;
 const JIG = 20;
@@ -151,7 +151,7 @@ export class Play {
       case 'memory':
         return { first: turn, turn, cards: shuffled([...Array(8).keys(), ...Array(8).keys()]), found: Array(16).fill(null), flip: [] };
       case 'battle':
-        return { first: turn, turn, fleet: { a: null, b: null }, shots: { a: [], b: [] } };
+        return { v: 2, first: turn, turn, fleet: { a: null, b: null }, shots: { a: [], b: [] } };
       case 'word':
         return { first: turn, p: this.card(kind, FIVES.length), g: { a: [], b: [] } };
       case 'jigsaw': {
@@ -171,7 +171,13 @@ export class Play {
   private current(kind: string) {
     if (!DUO[kind] && !RELAY.includes(kind) && !BOARD.includes(kind)) throw new HttpError(400, 'Unknown game');
     const r = this.row(kind) ?? this.make(kind, this.fresh(kind));
-    return { id: Number(r.id), over: !!r.over, st: JSON.parse(r.state as string) as J };
+    let st = JSON.parse(r.state as string) as J;
+    // the sea got bigger: a round begun on the old small sea starts over
+    if (kind === 'battle' && !r.over && st.v !== 2) {
+      st = this.fresh(kind);
+      this.save(Number(r.id), st);
+    }
+    return { id: Number(r.id), over: !!r.over, st };
   }
 
   // ---------- moves ----------
@@ -509,7 +515,7 @@ export class Play {
             ...head, turn: st.turn, winner: st.winner ?? null, ready: { me: !!st.fleet[me], them: !!theirFleet },
             fleet: st.fleet[me], mine: hit(me, theirFleet), theirs: hit(them, st.fleet[me]),
             // their ships show once they're sunk (or the game is over)
-            sunk: (theirFleet ?? []).filter((s) => g.over || s.every((c) => st.shots[me].includes(c))),
+            sunk: (theirFleet ?? []).map((cells, k) => ({ k, cells })).filter((s) => g.over || s.cells.every((c) => st.shots[me].includes(c))),
           };
           break;
         }

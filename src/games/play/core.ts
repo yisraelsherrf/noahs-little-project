@@ -43,6 +43,8 @@ export interface Game {
   wire?(c: Ctx): void;
   /** how often to look for the other one's move (ms) */
   poll?: number;
+  /** the game brings its own look: no title above it */
+  bare?: boolean;
 }
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
