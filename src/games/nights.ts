@@ -3,6 +3,7 @@
 // leave a little reaction. Nothing here judges or explains a dream; the two
 // of you do that.
 
+import { canDictate, wireDictate } from '../ui/dictate';
 import { api, type NightDraft, type NightDream, type NightMood, type NightReact, type NightShare, type NightsState, type Slot } from '../net/api';
 import { localDay } from '../shared/stories';
 import { cap, esc, SharedCard } from './base';
@@ -140,6 +141,7 @@ export class NightsCard extends SharedCard<NightsState> {
             .join('')}</select></label>
         <input class="dl-title-in" data-keep="dl-title" maxlength="80" placeholder="Give it a name (optional)" aria-label="Name of the dream" autocomplete="off" />
         <textarea data-keep="dl-text" rows="6" maxlength="3000" placeholder="A place, a face, a feeling… even a fragment counts." aria-label="Your dream"></textarea>
+        ${canDictate() ? '<button class="dic" data-dictate type="button"></button>' : ''}
         <p class="dl-label">Dream weather</p>
         <div class="dl-pills">${MOODS.map((m) => pill(`data-mood="${m.id}"`, f.mood === m.id, `${m.icon} ${m.label}`)).join('')}</div>
         <div class="dl-pills">
@@ -295,6 +297,8 @@ export class NightsCard extends SharedCard<NightsState> {
       this.render(true);
     });
     // the open notebook
+    const mic = root.querySelector<HTMLButtonElement>('[data-dictate]');
+    if (mic) wireDictate(mic, () => this.root?.querySelector<HTMLTextAreaElement>('[data-keep="dl-text"]') ?? null, (msg) => this.flash(msg));
     root.querySelectorAll('[data-keep="dl-title"], [data-keep="dl-text"]').forEach((el) => el.addEventListener('input', () => this.keepDraft()));
     root.querySelector<HTMLSelectElement>('[data-night]')?.addEventListener('change', (e) => {
       this.form!.night = (e.target as HTMLSelectElement).value;

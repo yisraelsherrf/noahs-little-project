@@ -31,11 +31,34 @@ import { type Body, HttpError, line, other, type People, type Slot, slotOf } fro
 interface Env {
   ASSETS: Fetcher;
   WORLD: DurableObjectNamespace<World>;
+  AI?: { run(model: string, input: Record<string, unknown>): Promise<{ text?: string }> };
+}
+
+const MAX_VOICE = 5_000_000;
+
+/** a spoken note, written down: the sound goes in, the words come out, nothing is stored */
+async function dictate(req: Request, env: Env): Promise<Response> {
+  const say = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  if (req.method !== 'POST') return say({ error: 'Not found' }, 404);
+  if (!env.AI) return say({ error: "Dictation isn't switched on yet" }, 503);
+  const buf = new Uint8Array(await req.arrayBuffer());
+  if (!buf.length) return say({ error: "That came through empty. Try again?" }, 400);
+  if (buf.length > MAX_VOICE) return say({ error: 'That was a long one! Try a shorter piece at a time.' }, 413);
+  let b64 = '';
+  for (let i = 0; i < buf.length; i += 0x6000) b64 += btoa(String.fromCharCode(...buf.subarray(i, i + 0x6000)));
+  try {
+    const out = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: b64, vad_filter: true });
+    return say({ text: String(out?.text ?? '').replace(/\s+/g, ' ').trim() });
+  } catch (e) {
+    console.log('dictate failed', String(e));
+    return say({ error: "Couldn't write that down just now. Try again in a moment." }, 502);
+  }
 }
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === '/api/dictate') return dictate(req, env);
     if (url.pathname.startsWith('/api/')) {
       // one shared world for the two of you
       return env.WORLD.get(env.WORLD.idFromName('world')).fetch(req);

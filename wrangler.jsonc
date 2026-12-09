@@ -17,5 +17,7 @@
     "bindings": [{ "name": "WORLD", "class_name": "World" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }],
+  // the listening ear for the dream log: turns a spoken note into words (nothing is kept)
+  "ai": { "binding": "AI" },
   "observability": { "enabled": true }
 }

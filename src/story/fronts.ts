@@ -103,7 +103,7 @@ export const FRONTS: Record<string, SceneDef> = Object.fromEntries(
       aspect: 1440 / 2560,
       day: `/art/front-${key}.webp`,
       focus: { x: d.x, y: d.y + 0.04 },
-      spots: [{ id: 'enter', label: 'Go inside', icon: '🚪', at: { x: d.x, y: d.y }, hit: { x: d.x, y: d.y + 0.06, r: 0.13 } }],
+      spots: [{ id: 'enter', at: { x: d.x, y: d.y }, hit: { x: d.x, y: d.y + 0.06, r: 0.13 } }],
       effects: d.effects,
     };
     return [key, def];

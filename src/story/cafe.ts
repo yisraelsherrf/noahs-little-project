@@ -11,7 +11,7 @@ export const CAFE_FRONT: SceneDef = tall({
   aspect: 1360 / 2048,
   day: '/art/cafe-front.webp',
   focus: { x: 0.5, y: 0.6 },
-  spots: [{ id: 'enter', label: 'Go inside', icon: '🚪', at: { x: 0.532, y: 0.585 }, hit: { x: 0.532, y: 0.67, r: 0.1 } }],
+  spots: [{ id: 'enter', at: { x: 0.532, y: 0.585 }, hit: { x: 0.532, y: 0.67, r: 0.1 } }],
   effects: [
     {
       kind: 'bulbs',

@@ -466,6 +466,18 @@ export const api = {
       return data.key as string;
     },
   },
+  /** a spoken note (a small WAV) comes back as words */
+  async dictate(wav: Blob): Promise<string> {
+    let res: Response;
+    try {
+      res = await send('/api/dictate', { method: 'POST', headers: { 'content-type': 'audio/wav' }, body: wav }, 60_000);
+    } catch {
+      throw new ApiError("Couldn't send that. Check the internet and try again.");
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok || typeof data?.text !== 'string') throw new ApiError(data?.error ?? "Couldn't write that down. Try again in a moment.");
+    return data.text as string;
+  },
   travel: {
     get: (me: Slot) => call<TravelState>(`/travel?me=${me}`),
     add: (me: Slot, pin: { name: string; cc: string | null; lat: number; lon: number; kind: PinKind }) =>

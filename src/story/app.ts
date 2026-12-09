@@ -54,11 +54,12 @@ const FRONT_OF: Record<string, string> = {
   ...Object.fromEntries(Object.entries(FRONTS).map(([k, f]) => [ROOMS[k].id, f.id])),
   ...Object.fromEntries(HOUSE_ROOMS.map((r) => [r.id, 'house-front'])),
 };
+// the front of a place is only a glimpse on the way in: back always leads out to the town
 const PARENT: Record<string, string> = {
   'cafe-front': 'town',
-  'cafe-inside': 'cafe-front',
+  'cafe-inside': 'town',
   ...Object.fromEntries(Object.values(FRONTS).map((f) => [f.id, 'town'])),
-  ...FRONT_OF,
+  ...Object.fromEntries(Object.keys(FRONT_OF).map((id) => [id, 'town'])),
 };
 /** the back button names the place it goes back to, like "‹ Café" */
 const shortName = (t: string) => t.replace(/^The /, '').replace(/^./, (c) => c.toUpperCase());
@@ -763,11 +764,17 @@ export class StoryApp {
     this.busy = true;
     this.hint.classList.remove('show');
     this.hideToast();
-    sound.play('door');
+    if (!INSIDE[id]) sound.play('door');
     await this.stage.diveInto(from.at);
     await this.show(id);
     await this.stage.reveal();
     this.busy = false;
+    // at a front door: a short look at the place, then straight in
+    if (INSIDE[id]) {
+      setTimeout(() => {
+        if (this.scene === id && !this.busy && !this.panels.isOpen) this.spot('enter', true);
+      }, 700);
+    }
   }
 
   private async back() {
