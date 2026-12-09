@@ -75,7 +75,7 @@ export class Panels {
         if (e.touches.length !== 1) return (can = false);
         const t = e.target as HTMLElement;
         // games and boxes you type in keep their own touches
-        can = card.scrollTop <= 0 && !t.closest('input, textarea, select, canvas, [data-nodrag]');
+        can = card.scrollTop <= 0 && !t.closest('input, textarea, select, canvas, [data-nodrag]') && !ownsTouch(t, card);
         startY = lastY = e.touches[0].clientY;
         lastT = performance.now();
         dragging = false;
@@ -121,6 +121,12 @@ export class Panels {
     card.addEventListener('touchend', end);
     card.addEventListener('touchcancel', end);
   }
+}
+
+/** something you drag inside a game (a joystick, a ship, a ball) says so with touch-action: none */
+function ownsTouch(el: HTMLElement | null, stop: HTMLElement) {
+  for (; el && el !== stop; el = el.parentElement) if (getComputedStyle(el).touchAction === 'none') return true;
+  return false;
 }
 
 export function escapeHtml(s: string) {

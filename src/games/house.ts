@@ -117,7 +117,7 @@ export class HouseCard extends SharedCard<HouseState> {
       )
       .join('');
     return `
-      <button class="g-link lv-back" data-go="home">‹ The house</button>
+      <button class="g-link lv-back" data-go="home">‹ Beach house</button>
       <div class="sheet-icon jar-icon" data-jar>🫙</div>
       <h2>The date jar</h2>
       <p class="muted">Give it a shake and pull out a slip.</p>
@@ -149,7 +149,7 @@ export class HouseCard extends SharedCard<HouseState> {
       })
       .join('');
     return `
-      <button class="g-link lv-back" data-go="home">‹ The house</button>
+      <button class="g-link lv-back" data-go="home">‹ Beach house</button>
       <div class="sheet-icon">💌</div>
       <h2>The love tray</h2>
       <p class="muted">Leave a little note on the tray for each other.</p>
