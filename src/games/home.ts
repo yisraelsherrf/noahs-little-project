@@ -259,7 +259,7 @@ export class KitchenCard extends HomeCard {
       .map((r, k) => `<li class="kt-idea" style="--d:${k * 60}ms"><span>${r.icon} ${esc(r.name)}</span><button class="g-pill" data-take="${esc(r.name)}">＋ Add</button></li>`)
       .join('');
     return `
-      ${this.head('<p class="muted">Things to cook together, and the ones we made.</p>')}
+      ${this.head(`<p class="muted">${this.tab === 'made' ? 'Everything we\'ve cooked, and how we rated it.' : this.tonight ? 'The pot has decided. Tonight we\'re cooking…' : 'Our list of things to cook together.'}</p>`)}
       ${this.errorHtml()}
       ${
         this.tonight

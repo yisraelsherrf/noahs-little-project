@@ -66,7 +66,7 @@ export class PlayCard extends SharedCard<PlayState> {
     // the answer for another game may still be on its way
     if (s.kind !== game.kind || !s.game) return `${this.head(DOTS)}`;
     return `
-      <button class="g-link lv-back" data-menu>‹ All games</button>
+      ${game.kind === 'shelf' ? '' : '<button class="g-link lv-back" data-menu>‹ All games</button>'}
       <i class="pl-th" data-g="${game.kind}" hidden></i>
       ${game.bare ? '' : `<div class="pl-mast"><span class="pl-mast-ico">${game.icon}</span><h2>${game.name}</h2></div>`}
       ${game.kind === 'escape' ? '' : this.errorHtml()}
@@ -81,7 +81,7 @@ export class PlayCard extends SharedCard<PlayState> {
         <span class="pl-ico">${g.icon}</span><span class="pl-text"><b>${g.name}</b><small>${g.blurb}</small></span>
         ${turn.has(g.kind) ? '<span class="badge">your turn</span>' : '<span class="pl-go">›</span>'}</button></li>`;
     const waiting = GAMES.filter((g) => turn.has(g.kind));
-    const list = GAMES.filter((g) => g.cat === this.cat && g.kind !== 'shelf');
+    const list = GAMES.filter((g) => g.cat === this.cat && g.kind !== 'shelf' && !turn.has(g.kind));
     return `
       ${this.head('<p class="muted">Little games for two. Play together or whenever you each have a minute.</p>')}
       ${this.errorHtml()}

@@ -226,7 +226,7 @@ export const ARCADE: SceneDef = tall({
 
 export const TRAVEL: SceneDef = tall({
   id: 'travel-inside',
-  title: 'The seaplane dock',
+  title: 'Seaplane dock',
   icon: '🛩️',
   aspect: 1360 / 2048,
   day: '/art/room-travel.webp',

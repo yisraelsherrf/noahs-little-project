@@ -183,5 +183,10 @@ export class TravelCard extends SharedCard<TravelState> {
       };
       tick();
     });
+    // came in by the seaplane: the board starts picking where we go next right away
+    if (this.section === 'spin') {
+      this.section = 'board';
+      setTimeout(() => root.querySelector<HTMLElement>('[data-spin]')?.click(), 420);
+    }
   }
 }

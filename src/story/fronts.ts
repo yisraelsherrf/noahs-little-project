@@ -76,7 +76,7 @@ const DOOR: Record<string, { x: number; y: number; title: string; effects: Effec
     ],
   },
   ferry: {
-    x: 0.47, y: 0.5, title: 'The seaplane dock',
+    x: 0.47, y: 0.5, title: 'Seaplane dock',
     effects: [
       { kind: 'birds', rect: r(0, 0.08, 1, 0.1) },
       { kind: 'glow', at: { x: 0.88, y: 0.495 }, size: 0.18, color: '255, 214, 150' },
