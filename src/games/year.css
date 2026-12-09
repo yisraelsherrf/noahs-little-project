@@ -1,0 +1,34 @@
+/* our year: a little storybook */
+.yearbook { text-align: left; }
+.yb-cover { text-align: center; padding: 26px 16px 22px; border-radius: 22px; color: #fff; background: linear-gradient(160deg, #4b4380, #2f2a5c); box-shadow: 0 10px 26px rgba(47, 42, 92, 0.25); }
+.yb-cover h2 { margin: 2px 0 4px; font-size: 26px; text-wrap: balance; }
+.yb-cover p { margin: 0; color: rgba(255, 255, 255, 0.78); font-size: 14.5px; }
+.yb-cover .yb-year { font-size: 13px; font-weight: 600; letter-spacing: 3px; color: #ffd98a; }
+.yb-page { margin-top: 14px; padding: 16px; border-radius: 20px; background: #fff; box-shadow: 0 1px 0 rgba(58, 51, 80, 0.06), 0 6px 18px rgba(58, 51, 80, 0.06); break-inside: avoid; }
+.yb-page h3 { margin: 0 0 10px; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.yb-page ul { margin: 0; padding: 0; list-style: none; }
+.yb-page li { padding: 7px 0; font-size: 15.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.yb-page li + li { box-shadow: inset 0 1px 0 rgba(58, 51, 80, 0.07); }
+.yb-page li i { display: block; font-style: normal; font-size: 13px; color: var(--soft); }
+.yb-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.yb-nums b { display: block; font-size: 26px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.yb-nums span { font-size: 13.5px; color: var(--soft); }
+.yb-tags { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.yb-tags span { padding: 5px 11px; border-radius: 999px; background: #eef6ff; font-size: 14px; }
+.yb-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.yb-photos figure { margin: 0; }
+.yb-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; display: block; outline: 1px solid rgba(0, 0, 0, 0.08); outline-offset: -1px; }
+.yb-photos figcaption { margin-top: 3px; font-size: 12px; color: var(--soft); }
+.yb-end { margin: 16px 0 12px; text-align: center; color: var(--soft); font-size: 14.5px; }
+
+/* on paper: only the book */
+.print-root { display: none; }
+@media print {
+  html, body { height: auto !important; overflow: visible !important; position: static !important; background: #fff !important; }
+  body:has(.print-root) > :not(.print-root) { display: none !important; }
+  .print-root { display: block; padding: 8mm; }
+  .print-root [data-print], .print-root .yb-end { display: none; }
+  .print-root .yb-cover, .print-root .yb-page { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-root .yb-page { border: 1px solid #ddd; }
+  .print-root .yb-photos { grid-template-columns: repeat(4, 1fr); }
+}

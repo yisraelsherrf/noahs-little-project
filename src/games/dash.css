@@ -73,3 +73,5 @@
 .dash .menu-sep { background: rgba(58, 51, 80, 0.08); }
 .dash .sw { background: rgba(58, 51, 80, 0.16); }
 .dash .sw.on { background: var(--coral); }
+
+.ds-year { margin-top: 8px; }

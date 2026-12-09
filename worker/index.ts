@@ -15,6 +15,8 @@ import { House } from './house';
 import { dayParam, Letters } from './letters';
 import { Lights } from './lights';
 import { Overview } from './overview';
+import { Advent } from './advent';
+import { Year } from './year';
 import { Nights } from './nights';
 import { Lives } from './lives';
 import { Movies } from './movies';
@@ -175,6 +177,9 @@ const MIGRATIONS = [
    );`,
   // how many times the lighthouse blinks for a light (a little code between the two of you)
   `ALTER TABLE lights ADD COLUMN n INTEGER NOT NULL DEFAULT 1;`,
+  // December doors at the fountain
+  `CREATE TABLE IF NOT EXISTS advent (year INTEGER NOT NULL, day INTEGER NOT NULL, slot TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (year, day, slot));
+   CREATE TABLE IF NOT EXISTS advent_open (year INTEGER NOT NULL, day INTEGER NOT NULL, slot TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (year, day, slot));`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -196,6 +201,8 @@ export class World extends DurableObject<Env> {
   private nights: Nights;
   private travel: Travel;
   private overview: Overview;
+  private advent: Advent;
+  private year: Year;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -240,6 +247,8 @@ export class World extends DurableObject<Env> {
     this.nights = new Nights(this.sql, people);
     this.travel = new Travel(this.sql, people);
     this.overview = new Overview(this.sql, people);
+    this.advent = new Advent(this.sql, people);
+    this.year = new Year(this.sql, people);
   }
 
   private migrate() {
@@ -282,6 +291,8 @@ export class World extends DurableObject<Env> {
         if (area === 'play') return json(this.play.get(me, url.searchParams.get('kind')));
         if (area === 'news') return json(this.news(me, url));
         if (area === 'overview') return json(this.dash(me, url));
+        if (area === 'year') return json(this.year.get(Number(dayParam(url.searchParams.get('day')).slice(0, 4))));
+        if (area === 'advent') return json(this.advent.get(me, dayParam(url.searchParams.get('day'))));
         throw new HttpError(404, 'Not found');
       }
       if (req.method !== 'POST') throw new HttpError(405, 'Not allowed');
@@ -309,6 +320,7 @@ export class World extends DurableObject<Env> {
         if (res.fresh) this.notify(other(me), origin, (n) => ({ title: `💛 ${n} is thinking of you`, body: blinks > 1 ? `The lighthouse blinked ${blinks} times, just for you` : 'A light from the lighthouse, just for you', url: '/?at=lighthouse-inside', tag: 'light' }));
         return json(res);
       }
+      if (area === 'advent') return json(this.advent.post(sub, me, body, dayParam(body.day)));
       if (area === 'overview') {
         this.overview.post(sub, me, body);
         const u = new URL(url);
@@ -498,6 +510,7 @@ export class World extends DurableObject<Env> {
     if (this.letters.waiting(me, dayParam(day))) out.push('letter');
     if (this.arcade.yourTurn(me).length || this.play.turns(me).length) out.push('arcade');
     if (this.nights.waiting(me)) out.push('night');
+    if (this.advent.waiting(me, dayParam(day))) out.push('advent');
     return { people: this.people(), waiting: out };
   }
 }

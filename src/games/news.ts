@@ -22,6 +22,7 @@ export const NEWS_AT: Record<string, { scene: string; spot: string; place: strin
   letter: { scene: 'post-inside', spot: 'post:mailbox', place: 'post' },
   arcade: { scene: 'arcade-inside', spot: 'arcade:play', place: 'arcade' },
   night: { scene: 'lighthouse-inside', spot: 'nights:log', place: 'lighthouse' },
+  advent: { scene: 'town', spot: 'fountain', place: 'fountain' },
 };
 
 /** what's waiting for you; with strict, a failed check throws instead of saying "nothing" */
@@ -51,6 +52,8 @@ export async function cafeNews(strict = false): Promise<News | null> {
                     ? `📮 A letter from ${them} is waiting at the post office`
                     : one === 'night'
                       ? `🌙 ${them} wrote down a dream`
+                      : one === 'advent'
+                        ? `🎄 Today's door at the fountain is ready to open`
                       : `🕹️ It's your turn at the arcade!`;
     return { msg, go: NEWS_AT[known[0]], waiting: known };
   } catch (e) {

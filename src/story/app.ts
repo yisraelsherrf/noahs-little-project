@@ -14,6 +14,8 @@ import { LivesCard } from '../games/lives';
 import { music } from '../games/music';
 import { cafeNews, NEWS_AT } from '../games/news';
 import { DashCard, MOODS } from '../games/dash';
+import { AdventCard } from '../games/advent';
+import { YearCard } from '../games/year';
 import { localDay } from '../shared/stories';
 import type { Mood, Overview } from '../net/api';
 import { NotifyCard } from '../games/notify';
@@ -122,6 +124,7 @@ export class StoryApp {
   private menuBtn: HTMLButtonElement;
   private menu: HTMLDivElement;
   private dash!: DashCard;
+  private advent!: AdventCard;
   private scrim: HTMLDivElement;
   private notify: NotifyCard;
   private whoCard: WhoCard;
@@ -218,12 +221,17 @@ export class StoryApp {
     this.places.kitchen = new KitchenCard(this.panels);
     this.places.wall = new WallCard(this.panels);
     this.places.pup = new PupCard(this.panels);
+    this.advent = new AdventCard(this.panels);
     this.dash = new DashCard(this.panels);
     this.dash.onGo = (to, how) => {
+      // the December doors open from anywhere
+      if (to.spot === 'fountain') return this.advent.open();
       this.panels.close();
       if (how === 'write') (this.places.nights as NightsCard).writeNext = true;
       this.jump(to);
     };
+    const year = new YearCard(this.panels);
+    this.dash.onYear = () => year.open();
     this.dash.onLight = () => {
       this.panels.close();
       this.sendLight(this.scene === ROOMS.lighthouse.id);
@@ -345,9 +353,20 @@ export class StoryApp {
     this.refreshTown();
     setInterval(() => this.applyTime(false), 60_000);
     // now and then a shooting star over the town in the evening
+    // on the nights of the big meteor showers there are many more of them
+    const now = new Date();
+    const md = (now.getMonth() + 1) * 100 + now.getDate();
+    const SHOWERS: Record<number, string> = { 103: 'Quadrantids', 422: 'Lyrids', 812: 'Perseids', 813: 'Perseids', 1021: 'Orionids', 1213: 'Geminids', 1214: 'Geminids' };
+    const shower = SHOWERS[md];
+    let told = false;
     const shoot = () => {
-      if (this.scene === 'town' && this.night() > 0.5 && !document.hidden && !this.busy) this.stage.shootingStar();
-      setTimeout(shoot, 26_000 + Math.random() * 34_000);
+      const up = this.scene === 'town' && this.night() > 0.5 && !document.hidden && !this.busy;
+      if (up) this.stage.shootingStar();
+      if (up && shower && !told && !this.panels.isOpen) {
+        told = true;
+        this.toast(`🌠 The ${shower} are out tonight. Make a wish on every one!`);
+      }
+      setTimeout(shoot, shower ? 5000 + Math.random() * 7000 : 26_000 + Math.random() * 34_000);
     };
     setTimeout(shoot, 9000);
     // keep the signs around town fresh while the app is open
@@ -604,6 +623,7 @@ export class StoryApp {
   /** walk straight to where something is waiting and open it */
   private async jump(to: { scene: string; spot: string; place: string }) {
     if (this.busy || this.panels.isOpen || this.sky.isOpen || this.globe.isOpen) return;
+    if (to.spot === 'fountain') return this.advent.open();
     if (this.scene !== to.scene) {
       const tag = this.scene === 'town' ? TOWN_SIDES[this.side].spots.find((s) => s.id === to.place) : undefined;
       const at = (tag && (tag.hit ?? tag.at)) ?? this.stage.def!.focus;
@@ -615,7 +635,7 @@ export class StoryApp {
 
   /** little signs on the places where something is waiting for you */
   private showNews(waiting: string[]) {
-    const SIGN: Record<string, string> = { guess: '🎲', reveal: '🕯️', story: '🥐', tray: '💌', bottle: '🍾', letter: '✉️', arcade: '🕹️' };
+    const SIGN: Record<string, string> = { guess: '🎲', reveal: '🕯️', story: '🥐', tray: '💌', bottle: '🍾', letter: '✉️', arcade: '🕹️', advent: '🎄' };
     const marks: Record<string, string> = {};
     for (const w of waiting) {
       const at = NEWS_AT[w];
@@ -836,7 +856,9 @@ export class StoryApp {
       this.go(FRONTS[id].id, { at });
     } else if (id === 'fountain') {
       sound.play('sparkle');
-      this.toast(pick(WISHES));
+      // in December the fountain has its doors out
+      if (new Date().getMonth() === 11 && me()) this.advent.open();
+      else this.toast(pick(WISHES));
     }
   }
 

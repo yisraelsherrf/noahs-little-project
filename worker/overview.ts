@@ -13,7 +13,7 @@ const MOOD_LASTS = 26 * 3600_000;
 /** coming back after this long counts as a new visit */
 const VISIT_GAP = 20 * 60_000;
 
-type Item = { icon: string; text: string; at: number; go?: string };
+type Item = { icon: string; text: string; at: number; go?: string; plain?: boolean };
 
 export class Overview {
   constructor(
@@ -69,16 +69,16 @@ export class Overview {
     };
     const lights = rows(`SELECT COUNT(*) AS n, MAX(created) AS at FROM lights WHERE from_slot = ? AND created > ?`, you, since)[0];
     if (lights && Number(lights.n)) out.push({ icon: '💛', text: Number(lights.n) > 1 ? `sent you ${lights.n} lights` : 'sent you a light', at: Number(lights.at) });
-    for (const r of rows(`SELECT created FROM letters WHERE from_slot = ? AND created > ? ORDER BY id DESC LIMIT 3`, you, since))
-      out.push({ icon: '✉️', text: 'sent you a letter', at: Number(r.created), go: 'letter' });
-    for (const r of rows(`SELECT created FROM tray_notes WHERE from_slot = ? AND created > ? ORDER BY id DESC LIMIT 3`, you, since))
-      out.push({ icon: '💌', text: 'left a note on the love tray', at: Number(r.created), go: 'tray' });
+    const letters = rows(`SELECT COUNT(*) AS n, MAX(created) AS at FROM letters WHERE from_slot = ? AND created > ?`, you, since)[0];
+    if (letters && Number(letters.n)) out.push({ icon: '✉️', text: Number(letters.n) > 1 ? `sent you ${letters.n} letters` : 'sent you a letter', at: Number(letters.at), go: 'letter' });
+    const notes = rows(`SELECT COUNT(*) AS n, MAX(created) AS at FROM tray_notes WHERE from_slot = ? AND created > ?`, you, since)[0];
+    if (notes && Number(notes.n)) out.push({ icon: '💌', text: Number(notes.n) > 1 ? `left ${notes.n} notes on the love tray` : 'left a note on the love tray', at: Number(notes.at), go: 'tray' });
     for (const r of rows(`SELECT at FROM stories WHERE slot = ? AND at > ? ORDER BY at DESC LIMIT 2`, you, since))
       out.push({ icon: '🥐', text: "wrote the day's story", at: Number(r.at), go: 'story' });
     for (const r of rows(`SELECT text, created FROM dreams WHERE added_by = ? AND created > ? ORDER BY id DESC LIMIT 3`, you, since))
       out.push({ icon: '⭐', text: `wished for “${cut(r.text)}”`, at: Number(r.created), go: 'wish' });
     for (const r of rows(`SELECT text, done_at FROM dreams WHERE done_at > ? ORDER BY done_at DESC LIMIT 2`, since))
-      out.push({ icon: '🌟', text: `a wish came true: “${cut(r.text)}”`, at: Number(r.done_at), go: 'wish' });
+      out.push({ icon: '🌟', text: `A wish came true: “${cut(r.text)}”`, at: Number(r.done_at), go: 'wish', plain: true });
     for (const r of rows(`SELECT title, share, at FROM nights WHERE slot = ? AND at > ? AND share != 'me' ORDER BY id DESC LIMIT 3`, you, since))
       out.push({ icon: '🌙', text: r.title ? `logged a dream: “${cut(r.title)}”` : 'logged a dream', at: Number(r.at), go: 'night' });
     for (const r of rows(`SELECT name, kind, created FROM pins WHERE added_by = ? AND created > ? ORDER BY id DESC LIMIT 3`, you, since))
@@ -93,7 +93,7 @@ export class Overview {
       out.push({ icon: '📸', text: 'pinned a photo on the wall', at: Number(r.created), go: 'photos' });
     for (const r of rows(`SELECT created FROM jar_ideas WHERE added_by = ? AND created > ? ORDER BY id DESC LIMIT 2`, you, since))
       out.push({ icon: '🫙', text: 'put a date idea in the jar', at: Number(r.created), go: 'jar' });
-    return out.sort((a, b) => b.at - a.at).slice(0, 7);
+    return out.sort((a, b) => b.at - a.at).slice(0, 6);
   }
 
   /** games won by each of you, all the arcade together */

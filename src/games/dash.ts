@@ -54,6 +54,7 @@ export class DashCard extends SharedCard<Overview> {
   onGo: (to: Go, how?: 'write') => void = () => {};
   onLight: () => void = () => {};
   onPup: () => void = () => {};
+  onYear: () => void = () => {};
   /** is the dog out with us right now? */
   pupOut: () => boolean = () => false;
   /** your person's mood changed (for the windows of the beach house) */
@@ -92,6 +93,7 @@ export class DashCard extends SharedCard<Overview> {
       letter: ['📮', `A letter from ${them}`],
       arcade: ['🕹️', 'Your turn at the arcade'],
       night: ['🌙', `${them} wrote down a dream`],
+      advent: ['🎄', "Today's December door"],
     };
     const waiting = s.waiting.filter((w) => WAIT[w]);
     const wait = waiting.length
@@ -113,7 +115,7 @@ export class DashCard extends SharedCard<Overview> {
       ? `<section><h3>While you were away</h3><div class="ds-list">${s.away
           .map(
             (a, i) =>
-              `<button class="ds-row" ${a.go && AWAY_AT[a.go] ? `data-away="${i}"` : 'disabled'}><span class="ds-i">${a.icon}</span><span class="ds-t">${them} ${esc(a.text)}</span><span class="ds-when">${ago(a.at)}</span></button>`,
+              `<button class="ds-row" ${a.go && AWAY_AT[a.go] ? `data-away="${i}"` : 'disabled'}><span class="ds-i">${a.icon}</span><span class="ds-t">${a.plain ? '' : `${them} `}${esc(a.text)}</span><span class="ds-when">${ago(a.at)}</span></button>`,
           )
           .join('')}</div></section>`
       : '';
@@ -138,7 +140,7 @@ export class DashCard extends SharedCard<Overview> {
         <div><b>${u.wishes.done}/${u.wishes.all}</b><span>wishes come true</span></div>
         <div><b>${u.places}</b><span>places been</span></div>
         <div><b>${u.letters}</b><span>letters</span></div>
-      </div></section>`;
+      </div><div class="ds-list ds-year"><button class="ds-row" data-act="year"><span class="ds-i">📖</span><span class="ds-t">Our year so far</span><span class="ds-go" aria-hidden="true">›</span></button></div></section>`;
 
     return `<div class="dash">
       <div class="ds-head"><h2>${hello}, ${my}</h2><p>${seen}</p></div>
@@ -176,6 +178,7 @@ export class DashCard extends SharedCard<Overview> {
       } else if (a === 'dream') this.onGo(NEWS_AT.night, 'write');
       else if (a === 'letter') this.onGo({ scene: 'post-inside', spot: 'post:write', place: 'post' });
       else if (a === 'wish') this.onGo(AWAY_AT.wish);
+      else if (a === 'year') this.onYear();
     });
   }
 }

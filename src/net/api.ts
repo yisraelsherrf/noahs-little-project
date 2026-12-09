@@ -334,13 +334,27 @@ function rounds(area: string) {
   };
 }
 
+export type AdventDoor = { d: number; state: 'wait' | 'ready' | 'open'; mine: string | null; read: boolean; sealed: boolean; theirs: string | null; idea: string | null };
+export type AdventState = { people: People; season: boolean; today: number; doors: AdventDoor[] };
+export type YearState = {
+  people: People;
+  year: number;
+  counts: { stories: number; letters: number; lights: number; notes: number; dreams: number; games: number; photos: number; songs: number };
+  wishes: { text: string; note: string | null }[];
+  places: string[];
+  movies: { title: string; stars: number | null }[];
+  dates: string[];
+  recipes: string[];
+  photos: { key: string; caption: string | null }[];
+  dreamTitles: string[];
+};
 export type Mood = 'sunny' | 'cozy' | 'busy' | 'tired' | 'blue' | 'missing';
 export type Overview = {
   people: People;
   pup: string | null;
   waiting: string[];
   since: number | null;
-  away: { icon: string; text: string; at: number; go?: string }[];
+  away: { icon: string; text: string; at: number; go?: string; plain?: boolean }[];
   mood: { me: { m: Mood; at: number } | null; them: { m: Mood; at: number } | null };
   them: { seenAt: number | null; wishes: string[]; trip: string | null; dream: { title: string | null; night: string } | null };
   dream: { last: { title: string | null; text: string; night: string } | null; today: boolean };
@@ -466,6 +480,12 @@ export const api = {
     remove: (me: Slot, id: number) => call<NightsState>('/nights/delete', { me, id }),
     react: (me: Slot, id: number, r: { react?: NightReact | null; note?: string | null }) => call<NightsState>('/nights/react', { me, id, ...r }),
     seen: (me: Slot) => call<NightsState>('/nights/seen', { me }),
+  },
+  year: (me: Slot, day: string) => call<YearState>(`/year?me=${me}&day=${day}`),
+  advent: {
+    get: (me: Slot, day: string) => call<AdventState>(`/advent?me=${me}&day=${day}`),
+    open: (me: Slot, day: string, d: number) => call<AdventState>('/advent/open', { me, day, d }),
+    write: (me: Slot, day: string, d: number, text: string) => call<AdventState>('/advent/write', { me, day, d, text }),
   },
   overview: {
     get: (me: Slot, day: string) => call<Overview>(`/overview?me=${me}&day=${day}`),
