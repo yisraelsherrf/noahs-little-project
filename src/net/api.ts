@@ -202,6 +202,17 @@ export interface HomeState {
   pup: { name: string | null; pets: number; treats: number; treated: Record<Slot, boolean> };
 }
 
+// ---------- the arcade's newer games ----------
+
+export interface PlayState {
+  people: People;
+  /** the games waiting for your move */
+  turns: string[];
+  kind: string | null;
+  // each game has its own shape; the game's own code knows it
+  game: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
 // ---------- the globe at the seaplane dock ----------
 
 export type PinKind = 'been' | 'want';
@@ -363,6 +374,22 @@ export const api = {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) throw new ApiError(data?.error ?? "Couldn't send the photo. Try again in a moment.");
       return data as HomeState;
+    },
+  },
+  play: {
+    get: (me: Slot, kind: string | null) => call<PlayState>(`/play?me=${me}${kind ? `&kind=${kind}` : ''}`),
+    post: (me: Slot, path: string, body: Record<string, unknown>) => call<PlayState>(`/play/${path}`, { me, ...body }),
+    /** a photo taken for a game; gives back its key */
+    async snap(me: Slot, blob: Blob): Promise<string> {
+      let res: Response;
+      try {
+        res = await fetch(`/api/snap?me=${me}`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob });
+      } catch {
+        throw new ApiError("Couldn't send the photo. Check the internet and try again.");
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.key) throw new ApiError(data?.error ?? "Couldn't send the photo. Try again in a moment.");
+      return data.key as string;
     },
   },
   travel: {

@@ -73,6 +73,7 @@ export const UPSTAIRS: SceneDef = tall({
   spots: [
     { id: 'wall:photos', label: 'Memory wall', icon: '📸', at: { x: 0.19, y: 0.34 }, hit: { x: 0.2, y: 0.45, r: 0.16 } },
     { id: 'pup:bed', label: 'The dog', icon: '🐶', at: { x: 0.5, y: 0.6 }, hit: { x: 0.5, y: 0.655, r: 0.1 } },
+    { id: 'arcade:shelf', label: 'Plushie shelf', icon: '🧸', at: { x: 0.9, y: 0.5 }, hit: { x: 0.9, y: 0.56, r: 0.08 } },
   ],
   effects: [
     {
@@ -197,10 +198,10 @@ export const ARCADE: SceneDef = tall({
   day: '/art/room-arcade.webp',
   focus: { x: 0.5, y: 0.55 },
   spots: [
-    { id: 'arcade:ttt', label: 'Noughts & crosses', icon: '⭕', at: { x: 0.395, y: 0.465 }, hit: { x: 0.42, y: 0.6, r: 0.12 } },
-    { id: 'arcade:c4', label: 'Four in a row', icon: '🔵', at: { x: 0.66, y: 0.44 }, hit: { x: 0.64, y: 0.6, r: 0.12 } },
-    { id: 'say:claw', label: 'Claw machine', icon: '🧸', at: { x: 0.11, y: 0.38 }, hit: { x: 0.11, y: 0.5, r: 0.1 } },
-    { id: 'say:candy', label: 'Sweets', icon: '🍭', at: { x: 0.82, y: 0.57 }, hit: { x: 0.84, y: 0.67, r: 0.1 } },
+    { id: 'arcade:play', label: 'Board games', icon: '🎲', at: { x: 0.395, y: 0.465 }, hit: { x: 0.42, y: 0.6, r: 0.12 } },
+    { id: 'arcade:quick', label: 'Party games', icon: '🎉', at: { x: 0.66, y: 0.44 }, hit: { x: 0.64, y: 0.6, r: 0.12 } },
+    { id: 'arcade:claw', label: 'Claw machine', icon: '🧸', at: { x: 0.11, y: 0.38 }, hit: { x: 0.11, y: 0.5, r: 0.1 } },
+    { id: 'arcade:create', label: 'Draw & snap', icon: '✏️', at: { x: 0.82, y: 0.57 }, hit: { x: 0.84, y: 0.67, r: 0.1 } },
   ],
   effects: [
     {
@@ -256,7 +257,4 @@ export const TRAVEL: SceneDef = tall({
 export const ROOMS: Record<string, SceneDef> = { house: HOUSE, post: POST, cinema: CINEMA, lighthouse: LIGHTHOUSE, arcade: ARCADE, ferry: TRAVEL };
 
 /** what the little "say:" spots say (one is picked at random) */
-export const SAYINGS: Record<string, string[]> = {
-  claw: ['So close! The bear slipped away 🧸', 'Got one! A little bear for you 🧸', 'The claw wiggles… and misses. Again? 🧸'],
-  candy: ['A lollipop for you, and one for me 🍭', 'Sweets for the sweet 🍬', 'Gummy bears or jelly beans? Both 🍬'],
-};
+export const SAYINGS: Record<string, string[]> = {};

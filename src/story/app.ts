@@ -3,6 +3,7 @@
 // cards that pop up.
 
 import { ArcadeCard } from '../games/arcade';
+import { PlayCard } from '../games/play/hub';
 import type { SharedCard } from '../games/base';
 import { CinemaCard } from '../games/cinema';
 import { DreamsCard } from '../games/dreams';
@@ -154,8 +155,10 @@ export class StoryApp {
       post: new PostCard(this.panels),
       cinema: new CinemaCard(this.panels),
       lighthouse: new DreamsCard(this.panels),
-      arcade: new ArcadeCard(this.panels),
+      arcade: new PlayCard(this.panels),
     };
+    const classic = new ArcadeCard(this.panels);
+    (this.places.arcade as PlayCard).onClassic = (kind) => classic.open(kind);
     const travel = new TravelCard(this.panels);
     travel.onGlobe = () => this.openGlobe();
     this.places.travel = travel;
@@ -223,6 +226,9 @@ export class StoryApp {
     await this.stage.reveal({ zoom: 1.12 });
     if (first === 'town' && !localStorage.getItem('olw.hinted.slide')) this.hint.classList.add('show');
     this.greet();
+    // a notification about a game opens straight on that game
+    const game = q.get('game');
+    if (game && first === ROOMS.arcade.id && me()) this.places.arcade.open(game);
     // notifications: the helper that shows them, and what to do when one is tapped or arrives
     registerWorker();
     navigator.serviceWorker?.addEventListener('message', (e) => {

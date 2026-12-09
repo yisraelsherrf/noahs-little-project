@@ -336,13 +336,13 @@ export class KitchenCard extends HomeCard {
 // ---------- the photo wall upstairs ----------
 
 /** shrink a photo from the phone so it travels and stores easily */
-async function shrink(file: File): Promise<Blob> {
+export async function shrink(file: Blob, maxSide = 1500, maxBytes = 800_000): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    let side = 1500;
+    let side = maxSide;
     let q = 0.84;
     for (let i = 0; i < 6; i++) {
       const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
@@ -351,7 +351,7 @@ async function shrink(file: File): Promise<Blob> {
       c.height = Math.round(img.naturalHeight * k);
       c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
       const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', q));
-      if (blob && blob.size < 800_000) return blob;
+      if (blob && blob.size < maxBytes) return blob;
       side = Math.round(side * 0.82);
       q -= 0.05;
     }

@@ -16,6 +16,7 @@ import { dayParam, Letters } from './letters';
 import { Lights } from './lights';
 import { Lives } from './lives';
 import { Movies } from './movies';
+import { Play } from './play';
 import { type Note, Push } from './push';
 import { RoundGame } from './rounds';
 import { Songs } from './songs';
@@ -151,6 +152,13 @@ const MIGRATIONS = [
      id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, caption TEXT, day TEXT, added_by TEXT, created INTEGER NOT NULL,
      type TEXT NOT NULL, data BLOB NOT NULL
    );`,
+  `CREATE TABLE IF NOT EXISTS plays (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL,
+     over INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE INDEX IF NOT EXISTS plays_kind ON plays (kind, id);
+   CREATE TABLE IF NOT EXISTS snaps (key TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, created INTEGER NOT NULL);
+   CREATE TABLE IF NOT EXISTS prizes (id INTEGER PRIMARY KEY AUTOINCREMENT, slot TEXT NOT NULL, prize INTEGER NOT NULL, at INTEGER NOT NULL);`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -162,6 +170,7 @@ export class World extends DurableObject<Env> {
   private songs: Songs;
   private house: House;
   private home: Home;
+  private play: Play;
   private letters: Letters;
   private movies: Movies;
   private dreams: Dreams;
@@ -203,6 +212,7 @@ export class World extends DurableObject<Env> {
     this.songs = new Songs(this.sql, people);
     this.house = new House(this.sql, people);
     this.home = new Home(this.sql, people);
+    this.play = new Play(this.sql, people);
     this.letters = new Letters(this.sql, people);
     this.movies = new Movies(this.sql, people);
     this.dreams = new Dreams(this.sql, people);
@@ -232,6 +242,7 @@ export class World extends DurableObject<Env> {
       if (req.method === 'GET') {
         if (area === 'world') return json({ people: this.people() });
         if (area === 'photo') return this.home.photo(rest[0] ?? '');
+        if (area === 'snap') return this.play.snap(rest[0] ?? '');
         const me = slotOf(url.searchParams.get('me'));
         if (area === 'guess') return json(this.guess.get(me));
         if (area === 'reveal') return json(this.reveal.get(me));
@@ -247,6 +258,7 @@ export class World extends DurableObject<Env> {
         if (area === 'push') return json(await this.push.get(me));
         if (area === 'lights') return json(this.lights.get(me));
         if (area === 'travel') return json(this.travel.get());
+        if (area === 'play') return json(this.play.get(me, url.searchParams.get('kind')));
         if (area === 'news') return json(this.news(me, url));
         throw new HttpError(404, 'Not found');
       }
@@ -258,7 +270,11 @@ export class World extends DurableObject<Env> {
         this.notify(other(who), url.origin, (n) => ({ title: '📸 A new photo', body: `${n} pinned a photo on the wall upstairs`, url: '/?at=house-upstairs', tag: 'photo' }));
         return json(res);
       }
-      const body = await this.body(req);
+      if (area === 'snap') {
+        slotOf(url.searchParams.get('me'));
+        return json(await this.play.addSnap(req));
+      }
+      const body = await this.body(req, area === 'play' ? 400_000 : MAX_BODY);
       if (area === 'people') {
         return json(this.setName(body.slot == null ? null : slotOf(body.slot), line(body.name, MAX_NAME, 'a name')));
       }
@@ -295,6 +311,15 @@ export class World extends DurableObject<Env> {
       if (area === 'dreams') return done(this.dreams.post(sub, me, body));
       if (area === 'arcade') return done(this.arcade.post(sub, me, body));
       if (area === 'travel') return done(this.travel.post(sub, me, body));
+      if (area === 'play') {
+        // tell the other one when a game starts waiting for them
+        const before = new Set(this.play.turns(other(me)));
+        const res = this.play.post(sub, me, body);
+        const now = this.play.turns(other(me)).filter((k) => !before.has(k));
+        if (now.length)
+          this.notify(other(me), origin, (n) => ({ title: '🕹️ Your turn', body: `${n} is waiting for you in ${Play.label(now[0])}`, url: `/?at=arcade-inside&game=${now[0]}`, tag: `play-${now[0]}` }));
+        return json(res);
+      }
       throw new HttpError(404, 'Not found');
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
@@ -303,9 +328,9 @@ export class World extends DurableObject<Env> {
     }
   }
 
-  private async body(req: Request): Promise<Body> {
+  private async body(req: Request, max: number): Promise<Body> {
     const raw = await req.text();
-    if (raw.length > MAX_BODY) throw new HttpError(413, 'Too long');
+    if (raw.length > max) throw new HttpError(413, 'Too long');
     try {
       const v = JSON.parse(raw || '{}');
       if (v && typeof v === 'object' && !Array.isArray(v)) return v;
@@ -408,7 +433,7 @@ export class World extends DurableObject<Env> {
     if (this.house.unseen(me)) out.push('tray');
     if (this.home.ready(dayParam(day))) out.push('bottle');
     if (this.letters.waiting(me, dayParam(day))) out.push('letter');
-    if (this.arcade.yourTurn(me).length) out.push('arcade');
+    if (this.arcade.yourTurn(me).length || this.play.turns(me).length) out.push('arcade');
     return { people: this.people(), waiting: out };
   }
 }
