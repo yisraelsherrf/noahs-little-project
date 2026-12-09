@@ -1,4 +1,8 @@
-// The cozy pop-up card that every place and game opens in.
+// The cozy pop-up card that every place and game opens in: a sheet that
+// slides up from the bottom like on an iPhone. Swipe it down, tap outside it
+// or tap ✕ to close.
+
+import { sound } from './sound';
 
 export class Panels {
   private wrap: HTMLDivElement;
@@ -10,12 +14,16 @@ export class Panels {
     this.wrap.className = 'sheet-wrap';
     this.card = document.createElement('div');
     this.card.className = 'sheet';
+    this.card.setAttribute('role', 'dialog');
+    this.card.setAttribute('aria-modal', 'true');
     this.wrap.appendChild(this.card);
     parent.appendChild(this.wrap);
     this.wrap.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       if (e.target === this.wrap) this.close();
     });
+    addEventListener('keydown', (e) => e.key === 'Escape' && this.isOpen && this.close());
+    this.swipeToClose();
   }
 
   /** the card element, for screens that update themselves while open */
@@ -29,14 +37,89 @@ export class Panels {
 
   /** Show a card with this content. */
   open(html: string) {
-    this.card.innerHTML = `<button class="sheet-close" aria-label="Close">✕</button>${html}`;
+    this.card.innerHTML = `<div class="sheet-grab" aria-hidden="true"></div><button class="sheet-close" aria-label="Close">✕</button>${html}`;
     this.card.querySelector('.sheet-close')!.addEventListener('click', () => this.close());
+    if (!this.isOpen) {
+      sound.play('open');
+      this.card.style.transform = '';
+      this.card.scrollTop = 0;
+    }
+    this.wrap.style.removeProperty('--fade');
     this.wrap.classList.add('show');
   }
 
   close() {
+    if (!this.isOpen) return;
+    sound.play('close');
+    this.card.classList.remove('dragging');
+    this.card.style.transform = '';
+    this.wrap.style.removeProperty('--fade');
     this.wrap.classList.remove('show');
+    (document.activeElement as HTMLElement | null)?.blur?.();
     this.onClose();
+  }
+
+  /** pull the sheet down from the top to put it away */
+  private swipeToClose() {
+    const card = this.card;
+    let startY = 0;
+    let dy = 0;
+    let can = false;
+    let dragging = false;
+    let lastY = 0;
+    let lastT = 0;
+    let v = 0;
+    card.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length !== 1) return (can = false);
+        const t = e.target as HTMLElement;
+        // games and boxes you type in keep their own touches
+        can = card.scrollTop <= 0 && !t.closest('input, textarea, select, canvas, [data-nodrag]');
+        startY = lastY = e.touches[0].clientY;
+        lastT = performance.now();
+        dragging = false;
+        dy = v = 0;
+      },
+      { passive: true },
+    );
+    card.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!can) return;
+        const y = e.touches[0].clientY;
+        const d = y - startY;
+        if (!dragging) {
+          if (d < -4 || card.scrollTop > 0) return (can = false);
+          if (d < 8) return;
+          dragging = true;
+          startY = y;
+          card.classList.add('dragging');
+        }
+        e.preventDefault();
+        const now = performance.now();
+        v = (y - lastY) / Math.max(1, now - lastT);
+        lastY = y;
+        lastT = now;
+        dy = Math.max(0, y - startY);
+        card.style.transform = `translate3d(0, ${dy}px, 0)`;
+        this.wrap.style.setProperty('--fade', (1 - Math.min(1, dy / card.offsetHeight) * 0.9).toFixed(3));
+      },
+      { passive: false },
+    );
+    const end = () => {
+      if (!dragging) return;
+      dragging = false;
+      // a quick flick down, or pulled a good way: put it away; otherwise spring back
+      if (v > 0.5 || dy > Math.min(160, card.offsetHeight * 0.33)) this.close();
+      else {
+        card.classList.remove('dragging');
+        card.style.transform = '';
+        this.wrap.style.removeProperty('--fade');
+      }
+    };
+    card.addEventListener('touchend', end);
+    card.addEventListener('touchcancel', end);
   }
 }
 

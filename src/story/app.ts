@@ -12,16 +12,19 @@ import { BottleCard, KitchenCard, PupCard, WallCard } from '../games/home';
 import { HouseCard } from '../games/house';
 import { LivesCard } from '../games/lives';
 import { music } from '../games/music';
-import { cafeNews } from '../games/news';
+import { cafeNews, NEWS_AT } from '../games/news';
 import { NotifyCard } from '../games/notify';
 import { PostCard } from '../games/post';
 import { RevealGame } from '../games/reveal';
 import { SongsCard } from '../games/songs';
 import { StoryCard } from '../games/story';
 import { TravelCard } from '../games/travel';
-import { api, me, partnerOf } from '../net/api';
-import { pushStatus, registerWorker } from '../net/push';
-import { Panels } from '../ui/panels';
+import { WhoCard } from '../games/who';
+import { api, me, partnerOf, setMe, type Dream, type People } from '../net/api';
+import { localDay } from '../shared/stories';
+import { forget, pushStatus, registerWorker, standalone, type PushStatus } from '../net/push';
+import { escapeHtml, Panels } from '../ui/panels';
+import { sound } from '../ui/sound';
 import { CAFE_FRONT, CAFE_INSIDE } from './cafe';
 import { Globe } from './globe';
 import { todaysWeather, WEATHER_LINE } from './life';
@@ -51,12 +54,16 @@ const PARENT: Record<string, string> = {
   ...Object.fromEntries(Object.values(FRONTS).map((f) => [f.id, 'town'])),
   ...FRONT_OF,
 };
-const BACK_LABEL: Record<string, string> = {
-  'cafe-front': 'Town',
-  'cafe-inside': 'Outside',
-  ...Object.fromEntries(Object.values(FRONTS).map((f) => [f.id, 'Town'])),
-  ...Object.fromEntries(Object.keys(FRONT_OF).map((id) => [id, 'Outside'])),
-};
+/** the back button names the place it goes back to, like "‹ Café" */
+const shortName = (t: string) => t.replace(/^The /, '').replace(/^./, (c) => c.toUpperCase());
+const BACK_LABEL: Record<string, string> = Object.fromEntries(
+  Object.entries(PARENT).map(([id, p]) => [id, p === 'town' ? 'Town' : shortName(SCENES[p].title)]),
+);
+
+const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+const DOTS_ICON =
+  '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.9" fill="currentColor"/><circle cx="10" cy="10" r="1.9" fill="currentColor"/><circle cx="16" cy="10" r="1.9" fill="currentColor"/></svg>';
 
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
@@ -105,8 +112,14 @@ export class StoryApp {
   /** the places around town, by their id on the map */
   private places: Record<string, SharedCard<{ people: object }>>;
   private musicBtn: HTMLButtonElement;
-  private bellBtn: HTMLButtonElement;
+  private menuBtn: HTMLButtonElement;
+  private menu: HTMLDivElement;
+  private scrim: HTMLDivElement;
   private notify: NotifyCard;
+  private whoCard: WhoCard;
+  private people: People = {};
+  private dreams: Dream[] = [];
+  private push: PushStatus = 'on';
   /** the night sky through the lighthouse telescope */
   private sky: Sky;
   private roomTabs!: HTMLElement;
@@ -115,8 +128,8 @@ export class StoryApp {
   private ui: HTMLDivElement;
   private backBtn: HTMLButtonElement;
   private title: HTMLDivElement;
-  private timeBtn: HTMLButtonElement;
-  private toastEl: HTMLDivElement;
+  private toastEl: HTMLButtonElement;
+  private toastGo: (() => void) | null = null;
   private hint: HTMLDivElement;
   private loading: HTMLDivElement;
   private toastTimer = 0;
@@ -137,14 +150,6 @@ export class StoryApp {
     this.backBtn.className = 'round-btn back';
     top.appendChild(this.backBtn);
     this.title = div('place', top);
-    this.timeBtn = document.createElement('button');
-    this.timeBtn.className = 'round-btn time';
-    this.timeBtn.setAttribute('aria-label', 'Switch between day and evening');
-    this.ui.appendChild(this.timeBtn);
-    const zoom = div('zoom-btns', this.ui, '<button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button>');
-    const [zin, zout] = zoom.querySelectorAll('button');
-    zin.addEventListener('click', () => this.stage.zoomStep(1.4));
-    zout.addEventListener('click', () => this.stage.zoomStep(1 / 1.4));
     // keep sliding past the edge of the picture to walk around to the next side
     this.stage.onEdgeTurn = (dir) => this.turn(dir);
     addEventListener('keydown', (e) => {
@@ -152,7 +157,19 @@ export class StoryApp {
       if (e.key === 'ArrowLeft') this.turn(-1);
       if (e.key === 'ArrowRight') this.turn(1);
     });
-    this.toastEl = div('toast', this.ui);
+    // a little note that floats up from the bottom; tap it to go and see
+    this.toastEl = document.createElement('button');
+    this.toastEl.className = 'toast';
+    this.toastEl.tabIndex = -1;
+    this.ui.appendChild(this.toastEl);
+    this.toastEl.addEventListener('click', () => {
+      const go = this.toastGo;
+      this.hideToast();
+      if (go) {
+        sound.play('tap');
+        go();
+      }
+    });
     this.hint = div('hint', this.ui, '<b>Tap</b> a place to walk · <b>swipe</b> to turn');
     this.loading = div(
       'loading',
@@ -200,25 +217,51 @@ export class StoryApp {
     this.musicBtn.addEventListener('click', () => music.stop());
     this.ui.appendChild(this.musicBtn);
     music.onChange(() => this.musicBtn.classList.toggle('show', music.playing));
-    // a bell, only while this phone's notifications aren't on yet
     this.notify = new NotifyCard(this.panels);
     this.notify.onChange = () => this.checkBell();
-    this.bellBtn = document.createElement('button');
-    this.bellBtn.className = 'round-btn bell';
-    this.bellBtn.setAttribute('aria-label', 'Turn on notifications');
-    this.bellBtn.textContent = '🔔';
-    this.bellBtn.addEventListener('click', () => !this.busy && this.notify.open());
-    this.ui.appendChild(this.bellBtn);
-    this.panels.onClose = () => this.checkBell();
+    this.whoCard = new WhoCard(this.panels);
+    this.whoCard.onPicked = () => {
+      this.loadPeople();
+      this.refreshTown();
+    };
+    this.panels.onClose = () => {
+      this.checkBell();
+      this.refreshTown();
+    };
+    // one menu for the little settings: evening, sounds, notifications, who's on this phone
+    this.scrim = div('menu-scrim', this.ui);
+    this.scrim.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      this.closeMenu();
+    });
+    this.menuBtn = document.createElement('button');
+    this.menuBtn.className = 'round-btn menu show';
+    this.menuBtn.setAttribute('aria-label', 'Menu');
+    this.menuBtn.setAttribute('aria-expanded', 'false');
+    this.menuBtn.innerHTML = DOTS_ICON;
+    this.ui.appendChild(this.menuBtn);
+    this.menuBtn.addEventListener('click', () => (this.menu.classList.contains('show') ? this.closeMenu() : this.openMenu()));
+    this.menu = div(
+      'menu-pop',
+      this.ui,
+      `<button class="menu-row" data-m="time"><span class="mi" data-time-icon>🌙</span><span class="ml">Evening</span><span class="sw" data-sw="time"></span></button>
+       <button class="menu-row" data-m="sound"><span class="mi">🔊</span><span class="ml">Sounds</span><span class="sw" data-sw="sound"></span></button>
+       <button class="menu-row" data-m="notify"><span class="mi">🔔</span><span class="ml">Notifications</span><span class="mv" data-notify-val></span></button>
+       <button class="menu-row" data-m="home"><span class="mi">📲</span><span class="ml">Add to Home Screen</span><span class="mv dot"></span></button>
+       <div class="menu-sep"></div>
+       <button class="menu-row" data-m="who"><span class="mi">👋</span><span class="ml" data-who></span><span class="mv" data-who-act></span></button>`,
+    );
+    this.menu.setAttribute('role', 'menu');
+    this.menu.addEventListener('click', (e) => {
+      const row = (e.target as HTMLElement).closest<HTMLElement>('[data-m]');
+      if (row) this.menuPick(row.dataset.m!);
+    });
+    addEventListener('keydown', (e) => e.key === 'Escape' && this.closeMenu());
     this.sky = new Sky(root);
     this.globe = new Globe(root);
 
     this.backBtn.addEventListener('click', () => this.back());
-    this.timeBtn.addEventListener('click', () => {
-      const shown = this.night() > 0.5 ? 1 : 0;
-      this.nightOverride = 1 - shown;
-      this.applyTime(true);
-    });
     this.stage.onSpot = (id) => this.spot(id);
     this.stage.onTapGround = (p) => {
       if (this.scene !== 'town' || this.busy) return;
@@ -254,7 +297,12 @@ export class StoryApp {
       if (e.data?.type === 'push' && e.data.tag === 'light') this.lights();
     });
     this.checkBell();
+    this.loadPeople();
+    this.refreshTown();
     setInterval(() => this.applyTime(false), 60_000);
+    // keep the signs around town fresh while the app is open
+    setInterval(() => !document.hidden && this.refreshTown(), 90_000);
+    document.addEventListener('visibilitychange', () => !document.hidden && this.refreshTown());
     // fetch the café pictures quietly in the background so going in is instant
     setTimeout(() => [CAFE_FRONT.day, CAFE_INSIDE.day].forEach(preload), 1500);
     // and the other sides of the town, so turning is instant
@@ -273,10 +321,11 @@ export class StoryApp {
   /** when the app opens: a light from the other one first, then anything left around town */
   private async greet() {
     const shone = await this.lights(1200);
-    const msg = await cafeNews();
+    const news = await cafeNews();
     const sky = WEATHER_LINE[todaysWeather()];
-    if (msg) setTimeout(() => this.toast(msg), shone ? 5600 : 1200);
+    if (news) setTimeout(() => this.toast(news.msg, { go: news.go && (() => this.jump(news.go!)), chime: true }), shone ? 5600 : 1200);
     else if (sky && !shone) setTimeout(() => this.toast(sky), 1400);
+    this.showNews(news?.waiting ?? []);
   }
 
   /** if the other one sent you a light, the lighthouse shines for you */
@@ -288,7 +337,7 @@ export class StoryApp {
       if (!l.unseen) return false;
       const them = l.people[partnerOf(slot)] ?? 'Your person';
       setTimeout(() => {
-        this.toast(`💛 ${them} is thinking of you${l.unseen > 2 ? ` (${l.unseen} lights!)` : ''}`);
+        this.toast(`💛 ${them} is thinking of you${l.unseen > 2 ? ` (${l.unseen} lights!)` : ''}`, { chime: true });
         this.shine();
       }, delay);
       api.lights.seen(slot).catch(() => {});
@@ -324,14 +373,154 @@ export class StoryApp {
     }
   }
 
+  /** a little dot on the menu while this phone could still get notifications */
   private async checkBell() {
-    const status = me() ? await pushStatus() : 'on';
-    this.bellBtn.classList.toggle('show', status === 'ask' || status === 'needs-home-screen' || status === 'denied');
+    this.push = me() ? await pushStatus() : 'on';
+    this.menuBtn.classList.toggle('dot', this.push === 'ask' || this.push === 'needs-home-screen');
+    this.fillMenu();
+  }
+
+  /** the two names, for "Playing as …" in the menu */
+  private async loadPeople() {
+    try {
+      this.people = (await api.world()).people;
+    } catch {
+      /* keep what we had */
+    }
+    this.fillMenu();
+  }
+
+  // ---------- the menu ----------
+
+  private fillMenu() {
+    const row = (m: string) => this.menu.querySelector<HTMLElement>(`[data-m="${m}"]`)!;
+    const evening = this.night() > 0.5;
+    this.menu.querySelector('[data-time-icon]')!.textContent = evening ? '🌙' : '☀️';
+    this.menu.querySelector('[data-sw="time"]')!.classList.toggle('on', evening);
+    this.menu.querySelector('[data-sw="sound"]')!.classList.toggle('on', sound.on);
+    row('time').hidden = !this.stage.def?.night;
+    const home = this.push === 'needs-home-screen' || (isIos() && !standalone());
+    row('home').hidden = !home;
+    row('notify').hidden = this.push === 'needs-home-screen' || this.push === 'unsupported';
+    const val: Partial<Record<PushStatus, string>> = { on: 'On', ask: 'Turn on', denied: 'Off' };
+    const nv = this.menu.querySelector<HTMLElement>('[data-notify-val]')!;
+    nv.textContent = val[this.push] ?? '';
+    nv.classList.toggle('dot', this.push === 'ask');
+    const slot = me();
+    const name = slot ? this.people[slot] : null;
+    this.menu.querySelector('[data-who]')!.innerHTML = name ? `Playing as <b>${escapeHtml(name)}</b>` : "Who's here?";
+    this.menu.querySelector('[data-who-act]')!.textContent = name ? 'Switch' : '';
+  }
+
+  private openMenu() {
+    if (this.busy) return;
+    this.fillMenu();
+    sound.play('tap');
+    this.menu.classList.add('show');
+    this.scrim.classList.add('show');
+    this.menuBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  private closeMenu() {
+    this.menu.classList.remove('show');
+    this.scrim.classList.remove('show');
+    this.menuBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  private menuPick(m: string) {
+    if (m === 'time') {
+      this.nightOverride = this.night() > 0.5 ? 0 : 1;
+      this.applyTime(true);
+      this.fillMenu();
+      sound.play('tap');
+      return;
+    }
+    if (m === 'sound') {
+      sound.on = !sound.on;
+      this.fillMenu();
+      sound.play('tap');
+      return;
+    }
+    this.closeMenu();
+    if (m === 'notify') this.notify.open();
+    else if (m === 'home') this.homeScreenHelp();
+    else if (m === 'who') {
+      const was = me();
+      if (was) forget(was);
+      setMe(null);
+      this.whoCard.open();
+      this.checkBell();
+      this.refreshTown();
+    }
+  }
+
+  /** how to put the app on the Home Screen, so it opens full screen like an app */
+  private homeScreenHelp() {
+    this.panels.open(`
+      <div class="sheet-icon">📲</div>
+      <h2>Make it an app</h2>
+      <p class="muted">Our Little World opens full screen from your Home Screen, with its own icon, and can send you notifications.</p>
+      <ol class="nt-steps">
+        <li>In Safari, tap <span class="nt-nowrap"><b>Share</b><span class="nt-share" aria-hidden="true"></span></span> (on newer iPhones it's under the <b>•••</b> button).</li>
+        <li>Scroll down and choose <b>Add to Home Screen</b>.</li>
+        <li>Tap <b>Add</b>, then open it from your Home Screen.</li>
+      </ol>
+      <button class="btn primary" data-ok>Got it</button>`);
+    this.panels.el.querySelector('[data-ok]')?.addEventListener('click', () => this.panels.close());
+  }
+
+  /** walk straight to where something is waiting and open it */
+  private async jump(to: { scene: string; spot: string; place: string }) {
+    if (this.busy || this.panels.isOpen || this.sky.isOpen || this.globe.isOpen) return;
+    if (this.scene !== to.scene) {
+      const tag = this.scene === 'town' ? TOWN_SIDES[this.side].spots.find((s) => s.id === to.place) : undefined;
+      const at = (tag && (tag.hit ?? tag.at)) ?? this.stage.def!.focus;
+      this.cameFrom = to.place;
+      await this.go(to.scene, { at });
+    }
+    this.spot(to.spot, true);
+  }
+
+  /** little signs on the places where something is waiting for you */
+  private showNews(waiting: string[]) {
+    const SIGN: Record<string, string> = { guess: '🎲', reveal: '🕯️', story: '🥐', tray: '💌', bottle: '🍾', letter: '✉️', arcade: '🕹️' };
+    const marks: Record<string, string> = {};
+    for (const w of waiting) {
+      const at = NEWS_AT[w];
+      if (!at) continue;
+      marks[at.place] ??= SIGN[w];
+      marks[at.spot] ??= SIGN[w];
+    }
+    this.stage.setMarks(marks);
+  }
+
+  /** check what's new around town: the signs on the places and the dream stars */
+  private async refreshTown() {
+    const slot = me();
+    if (!slot) {
+      this.stage.setMarks({});
+      this.stage.setDreamStars([]);
+      return;
+    }
+    const [news, dreams] = await Promise.allSettled([api.news(slot, localDay()), api.dreams.get(slot)]);
+    if (news.status === 'fulfilled') this.showNews(news.value.waiting);
+    if (dreams.status === 'fulfilled') {
+      this.dreams = dreams.value.dreams;
+      this.stage.setDreamStars(this.dreams.map((d) => ({ id: d.id, x: d.x, y: d.y, done: !!d.done })));
+    }
+  }
+
+  /** a dream star over the town: what you wished for, and the way to the lighthouse */
+  private dreamStar(id: number) {
+    const d = this.dreams.find((x) => x.id === id);
+    if (!d) return;
+    sound.play('sparkle');
+    this.toast(`${d.done ? '🌟 Came true:' : '✨'} ${d.text}`, { go: () => this.jump({ scene: ROOMS.lighthouse.id, spot: 'lighthouse:list', place: 'lighthouse' }) });
   }
 
   private applyTime(animate: boolean) {
     const target = this.night();
-    this.timeBtn.textContent = target > 0.5 ? '🌙' : '☀️';
+    this.fillMenu();
     if (!animate) return this.stage.setNight(target);
     const from = target > 0.5 ? 0 : 1;
     const t0 = performance.now();
@@ -359,7 +548,8 @@ export class StoryApp {
     const parent = PARENT[id];
     this.backBtn.classList.toggle('show', !!parent);
     this.backBtn.innerHTML = parent ? `<span>‹</span> ${BACK_LABEL[id]}` : '';
-    this.timeBtn.classList.toggle('show', !!def.night);
+    this.backBtn.setAttribute('aria-label', parent ? `Back to ${BACK_LABEL[id]}` : 'Back');
+    this.fillMenu();
     const home = HOUSE_ROOMS.some((r) => r.id === id);
     this.stage.turnable = id === 'town' || home;
     this.roomTabs.classList.toggle('show', home);
@@ -374,6 +564,7 @@ export class StoryApp {
     if (this.busy || this.panels.isOpen) return;
     this.busy = true;
     const def = HOUSE_ROOMS[next];
+    sound.play('turn');
     await this.stage.turn(def, dir, () => def.focus);
     this.setScene(def.id, def);
     this.busy = false;
@@ -389,6 +580,7 @@ export class StoryApp {
     const place = this.walkers.nearestPlace();
     this.side = (this.side + dir + TOWN_SIDES.length) % TOWN_SIDES.length;
     const def = TOWN_SIDES[this.side];
+    sound.play('turn');
     await this.stage.turn(def, dir, () => {
       const at = def.walk!.nodes[place] ?? def.walk!.nodes.fountain;
       this.walkers.attach(def.walk!, at);
@@ -400,6 +592,8 @@ export class StoryApp {
   private async go(id: string, from: { at: { x: number; y: number } }) {
     this.busy = true;
     this.hint.classList.remove('show');
+    this.hideToast();
+    sound.play('door');
     await this.stage.diveInto(from.at);
     await this.show(id);
     await this.stage.reveal();
@@ -410,6 +604,7 @@ export class StoryApp {
     const parent = PARENT[this.scene];
     if (!parent || this.busy) return;
     this.busy = true;
+    sound.play('close');
     const leaving = this.scene;
     await this.stage.diveInto(SCENES[leaving].focus);
     await this.show(parent);
@@ -429,8 +624,10 @@ export class StoryApp {
     localStorage.setItem('olw.hinted.slide', '1');
   }
 
-  private spot(id: string) {
+  private spot(id: string, quiet = false) {
     if (this.busy || this.panels.isOpen || this.sky.isOpen || this.globe.isOpen) return;
+    if (id.startsWith('dream:')) return this.dreamStar(Number(id.slice(6)));
+    if (!quiet && id !== 'enter') sound.play('tap');
     if (this.scene === 'town') {
       this.dismissHint();
       // fetch the room's picture while the two of you walk over
@@ -480,14 +677,29 @@ export class StoryApp {
       this.cameFrom = id;
       this.go(FRONTS[id].id, { at });
     } else if (id === 'fountain') {
+      sound.play('sparkle');
       this.toast(pick(WISHES));
     }
   }
 
-  toast(msg: string) {
-    this.toastEl.textContent = msg;
+  /** a little note at the bottom; with go, tapping it walks you there */
+  toast(msg: string, opts: { go?: () => void; chime?: boolean } = {}) {
+    this.toastGo = opts.go ?? null;
+    this.toastEl.innerHTML = `<span>${escapeHtml(msg)}</span>${opts.go ? '<span class="toast-go" aria-hidden="true">›</span>' : ''}`;
+    this.toastEl.classList.toggle('tappable', !!opts.go);
+    this.toastEl.tabIndex = opts.go ? 0 : -1;
+    this.toastEl.classList.toggle('lift', this.roomTabs.classList.contains('show') || this.hint.classList.contains('show'));
     this.toastEl.classList.add('show');
+    if (opts.chime) sound.play('chime');
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), 3400);
+    // long enough to read; a little longer when there's somewhere to go
+    const ms = Math.min(5200, 1600 + msg.length * 38) + (opts.go ? 1200 : 0);
+    this.toastTimer = window.setTimeout(() => this.hideToast(), ms);
+  }
+
+  private hideToast() {
+    clearTimeout(this.toastTimer);
+    this.toastEl.classList.remove('show');
+    this.toastGo = null;
   }
 }

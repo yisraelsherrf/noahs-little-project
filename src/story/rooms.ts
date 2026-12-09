@@ -94,7 +94,7 @@ export const HOUSE_ROOMS: SceneDef[] = [KITCHEN, HOUSE, UPSTAIRS];
 
 export const POST: SceneDef = tall({
   id: 'post-inside',
-  title: 'The post office',
+  title: 'The mail room',
   icon: '📮',
   aspect: 1360 / 2048,
   day: '/art/room-post.webp',
@@ -126,7 +126,7 @@ export const POST: SceneDef = tall({
 
 export const CINEMA: SceneDef = tall({
   id: 'cinema-inside',
-  title: 'The cinema',
+  title: 'Inside the cinema',
   icon: '🎬',
   aspect: 1360 / 2048,
   day: '/art/room-cinema.webp',
@@ -159,7 +159,7 @@ export const CINEMA: SceneDef = tall({
 
 export const LIGHTHOUSE: SceneDef = tall({
   id: 'lighthouse-inside',
-  title: 'The lighthouse',
+  title: 'The lamp room',
   icon: '🗼',
   aspect: 1360 / 2048,
   day: '/art/room-lighthouse.webp',
@@ -192,7 +192,7 @@ export const LIGHTHOUSE: SceneDef = tall({
 
 export const ARCADE: SceneDef = tall({
   id: 'arcade-inside',
-  title: 'The arcade',
+  title: 'Inside the arcade',
   icon: '🕹️',
   aspect: 1360 / 2048,
   day: '/art/room-arcade.webp',
@@ -226,7 +226,7 @@ export const ARCADE: SceneDef = tall({
 
 export const TRAVEL: SceneDef = tall({
   id: 'travel-inside',
-  title: 'Seaplane dock',
+  title: 'On the dock',
   icon: '🛩️',
   aspect: 1360 / 2048,
   day: '/art/room-travel.webp',

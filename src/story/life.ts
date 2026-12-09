@@ -126,3 +126,11 @@ export const WEATHER_LINE: Record<Weather, string> = {
   leaves: '🍂 The leaves are falling in town',
   fireflies: '✨ The fireflies come out this evening',
 };
+
+/** the part of each evening sky you see without scrolling, where your dreams hang as golden stars */
+export const DREAM_SKY: Record<string, { x: number; y: number; w: number; h: number }> = {
+  town: r(0.46, 0.155, 0.52, 0.075),
+  'town-sea': r(0.05, 0.15, 0.9, 0.035),
+  'town-hill': r(0.04, 0.16, 0.92, 0.075),
+  'town-cafe': r(0.55, 0.155, 0.42, 0.085),
+};

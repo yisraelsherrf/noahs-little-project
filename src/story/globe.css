@@ -169,6 +169,4 @@
 .globe-count { transition: opacity 0.2s ease-out; }
 
 /* on the light map the buttons go back to cream so they stay easy to read */
-.globe-top .round-btn, .globe .zoom-btns { background: rgba(255, 250, 242, 0.92); color: var(--ink); text-shadow: none; box-shadow: var(--shadow); }
-.globe .zoom-btns button { color: var(--ink); }
-.globe .zoom-btns button + button { border-top-color: rgba(58, 51, 80, 0.12); }
+.globe-top .round-btn { background: rgba(255, 250, 242, 0.92); color: var(--ink); text-shadow: none; box-shadow: var(--shadow); }

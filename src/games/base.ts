@@ -218,8 +218,9 @@ export abstract class SharedCard<S extends { people: People }> {
     };
   }
 
+  /** "Playing as … · not you?" lives in the menu now, so cards end clean */
   protected footer() {
-    return `<p class="tiny muted g-whoami">Playing as ${this.names().my} · <button class="g-link" data-switch>not you?</button></p>`;
+    return '';
   }
 
   protected on(sel: string, fn: (el: HTMLElement) => void) {

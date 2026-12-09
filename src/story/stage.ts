@@ -5,7 +5,7 @@
 // 0 to 1 across the picture, so it stays glued to the art at any screen size.
 
 import { refit } from './refit';
-import { LIFE } from './life';
+import { DREAM_SKY, LIFE } from './life';
 
 export type Pt = { x: number; y: number };
 
@@ -271,6 +271,7 @@ export class Stage {
     this.spotLayer.innerHTML = '';
     for (const fx of [...def.effects, ...(LIFE[def.id] ?? [])]) this.addEffect(fx);
     for (const s of def.spots) this.addSpot(s);
+    this.drawDreams();
     this.setNight(this.night);
     this.layout();
     this.centerOn(def.focus);
@@ -288,6 +289,7 @@ export class Stage {
     const dim = 0;
     this.tint.style.opacity = '0';
     this.root.style.setProperty('--night', dim.toFixed(3));
+    this.root.classList.toggle('is-night', hasNight && n > 0.5);
     if (this.def) this.backdrop.style.backgroundImage = `url("${hasNight && n > 0.5 ? this.def.night : this.def.day}")`;
   }
 
@@ -298,6 +300,48 @@ export class Stage {
     b.style.left = `${s.at.x * 100}%`;
     b.style.top = `${s.at.y * 100}%`;
     b.innerHTML = `<span class="spot-icon">${s.icon ?? '✨'}</span><span class="spot-name">${s.label}</span>`;
+    this.mark(b);
+  }
+
+  // ---------- little signs the app puts on the picture ----------
+
+  /** something waiting at a place: its tag wears a little badge and glows */
+  private marks: Record<string, string> = {};
+  /** your dreams, as golden stars over the town at night */
+  private dreamStars: { id: number; x: number; y: number; done: boolean }[] = [];
+
+  setMarks(marks: Record<string, string>) {
+    this.marks = marks;
+    this.spotLayer.querySelectorAll<HTMLElement>('[data-spot]').forEach((b) => this.mark(b));
+  }
+
+  private mark(b: HTMLElement) {
+    const m = this.marks[b.dataset.spot!];
+    const had = b.querySelector<HTMLElement>('.spot-news');
+    if (had?.textContent === m) return;
+    had?.remove();
+    b.classList.toggle('news', !!m);
+    if (m) el('span', 'spot-news', b).textContent = m;
+  }
+
+  setDreamStars(stars: { id: number; x: number; y: number; done: boolean }[]) {
+    const same = JSON.stringify(stars) === JSON.stringify(this.dreamStars);
+    this.dreamStars = stars;
+    if (!same) this.drawDreams();
+  }
+
+  private drawDreams() {
+    this.fxNight.querySelector('.dream-sky')?.remove();
+    const sky = this.def?.night ? DREAM_SKY[this.def.id] : undefined;
+    if (!sky || !this.dreamStars.length) return;
+    const box = this.box(el('div', 'dream-sky', this.fxNight), sky);
+    for (const [i, d] of this.dreamStars.slice(0, 30).entries()) {
+      const st = el('i', d.done ? 'dream-star done' : 'dream-star', box);
+      st.dataset.spot = `dream:${d.id}`;
+      st.style.left = `${6 + d.x * 88}%`;
+      st.style.top = `${10 + d.y * 80}%`;
+      st.style.animationDelay = `${-((i * 1.7) % 5).toFixed(2)}s`;
+    }
   }
 
   private place(e: HTMLElement, at: Pt, size?: number) {
