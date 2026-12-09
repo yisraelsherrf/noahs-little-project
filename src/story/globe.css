@@ -159,3 +159,11 @@
   .globe, .globe.open, .globe-card, .globe-note, .globe-dock, .gpin i, .gpin span { transition: none; }
   .gpin.drop i, .gpin.drop::after { animation: none; }
 }
+
+.globe-zoom { position: absolute; right: 14px; top: 96px; display: grid; border-radius: 16px; overflow: hidden; background: rgba(255, 253, 248, 0.92); box-shadow: 0 4px 14px rgba(40, 60, 90, 0.18); z-index: 3; }
+.globe-zoom button { width: 44px; height: 44px; border: 0; background: none; font: inherit; font-size: 22px; font-weight: 600; color: var(--ink, #3a3350); cursor: pointer; }
+.globe-zoom button + button { border-top: 1px solid rgba(58, 51, 80, 0.12); }
+.globe-zoom button:active { background: rgba(58, 51, 80, 0.08); }
+.globe.reading .globe-zoom { display: none; }
+.globe.zoomed .globe-count { opacity: 0; }
+.globe-count { transition: opacity 0.2s ease-out; }

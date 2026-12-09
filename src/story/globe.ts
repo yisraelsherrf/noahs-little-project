@@ -14,6 +14,8 @@ interface Place {
   lat: number;
   lon: number;
   key: string;
+  /** how big: 0 shows first, 3 only when you are right over it */
+  tier?: number;
 }
 interface Pt {
   x: number;
@@ -24,6 +26,11 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const MAX_ZOOM = 26;
+/** the zoom at which each size of city appears */
+const CITY_ZOOM = [1.7, 3, 6, 11];
+const TINTS = ['#d6ebae', '#e6e7a6', '#c7e6b9', '#eadcae', '#cfe3a0', '#dcefc0'];
+interface Land { name: string; at: [number, number]; size: number; }
 
 /** 🇮🇹 from "IT" */
 export function flag(cc: string | null) {
@@ -82,6 +89,15 @@ export class Globe {
   private lon = 15;
   private lat = 25;
   private zoom = 1;
+  private placesLoad: Promise<void> | null = null;
+  /** the countries: coloured in groups, with the lines between them */
+  private shapes: { f: GeoPermissibleObjects; at: [number, number]; rad: number; tint: number }[] = [];
+  /** the finer coastline, land by land (only once you are zoomed right in) */
+  private coast: { f: GeoPermissibleObjects; at: [number, number]; rad: number }[] = [];
+  private lands: Land[] = [];
+  private fine: 'no' | 'loading' | 'yes' = 'no';
+  /** the city dots on screen right now, for tapping */
+  private dots: { x: number; y: number; p: Place }[] = [];
   private vx = 0;
   private vy = 0;
   private idle = true;
@@ -104,6 +120,7 @@ export class Globe {
         <div class="place"><span class="place-icon">🌍</span><span>Our map</span></div>
       </div>
       <div class="globe-count" aria-live="polite"></div>
+      <div class="globe-zoom"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">−</button></div>
       <div class="globe-note" role="status"></div>
       <div class="globe-card" role="dialog" aria-label="A place"></div>
       <form class="globe-dock" autocomplete="off">
@@ -124,6 +141,21 @@ export class Globe {
     this.input = $('.globe-input');
     this.list = $('.globe-list');
     $('[data-back]').addEventListener('click', () => this.close());
+    this.root.querySelectorAll<HTMLButtonElement>('[data-zoom]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const from = this.zoom;
+        const to = clamp(from * (b.dataset.zoom === '1' ? 1.9 : 1 / 1.9), 1, MAX_ZOOM);
+        const t0 = performance.now();
+        this.idle = false;
+        const go = (now: number) => {
+          const t = Math.min(1, (now - t0) / 260);
+          this.zoom = from + (to - from) * (1 - Math.pow(1 - t, 3));
+          this.dirty = true;
+          if (t < 1) requestAnimationFrame(go);
+        };
+        requestAnimationFrame(go);
+      }),
+    );
     this.root.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => this.setKind(b.dataset.kind as PinKind)));
     this.root.querySelector('form')!.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -186,10 +218,11 @@ export class Globe {
   private async loadMap() {
     if (this.geo) return;
     try {
-      const [geo, topo, world] = await Promise.all([import('d3-geo'), import('topojson-client'), import('world-atlas/land-110m.json')]);
+      const [geo, topo, world, lands] = await Promise.all([import('d3-geo'), import('topojson-client'), import('world-atlas/land-110m.json'), import('world-atlas/countries-110m.json')]);
       const w = (world as unknown as { default: unknown }).default as Parameters<typeof topo.feature>[0];
       this.land = topo.feature(w, w.objects.land) as GeoPermissibleObjects;
       this.geo = geo;
+      this.countries(geo, topo, (lands as unknown as { default: unknown }).default);
       this.proj = geo.geoOrthographic().clipAngle(90).precision(0.3);
       this.dirty = true;
     } catch {
@@ -197,17 +230,74 @@ export class Globe {
     }
   }
 
-  private async loadPlaces() {
-    if (this.places) return;
-    try {
-      const { CITIES } = await import('../shared/cities');
-      this.places = CITIES.split('\n').map((l) => {
-        const [name, cc, lat, lon] = l.split('|');
-        return { name, cc, lat: Number(lat), lon: Number(lon), key: norm(name) };
+  /** colour the countries in (no two neighbours alike), and remember where to write their names */
+  private countries(geo: Geo, topo: typeof import('topojson-client'), data: unknown, coast?: GeoPermissibleObjects) {
+    const w = data as Parameters<typeof topo.feature>[0];
+    const geoms = (w.objects.countries as unknown as { geometries: never[] }).geometries;
+    const all = (topo.feature(w, w.objects.countries) as unknown as { features: { properties: { name: string }; geometry: { type: string; coordinates: unknown } }[] }).features;
+    const next = topo.neighbors(geoms);
+    const tint: number[] = [];
+    // how far a shape reaches from its middle, so far-away ones can be skipped
+    const reach = (at: [number, number], rings: [number, number][][]) => {
+      let far = 0;
+      for (const ring of rings) for (let i = 0; i < ring.length; i += 3) far = Math.max(far, geo.geoDistance(at, ring[i]));
+      return far + 0.01;
+    };
+    const rings = (gm: { type: string; coordinates: unknown }) => (gm.type === 'Polygon' ? [(gm.coordinates as [number, number][][])[0]] : (gm.coordinates as [number, number][][][]).map((p) => p[0]));
+    const lands: Land[] = [];
+    this.shapes = [];
+    all.forEach((f, i) => {
+      const used = new Set(next[i].map((j) => tint[j]));
+      let t = i % TINTS.length;
+      for (let k = 0; k < TINTS.length && used.has(t); k++) t = (t + 1) % TINTS.length;
+      tint[i] = t;
+      if (!f.geometry) return;
+      const at = geo.geoCentroid(f as unknown as GeoPermissibleObjects);
+      if (!Number.isFinite(at[0])) return;
+      this.shapes.push({ f: f as unknown as GeoPermissibleObjects, at, rad: reach(at, rings(f.geometry)), tint: t });
+      lands.push({ name: f.properties.name, at, size: Math.sqrt(geo.geoArea(f as unknown as GeoPermissibleObjects)) });
+    });
+    this.lands = lands.sort((a, b) => b.size - a.size);
+    if (coast) {
+      // the coastline, cut into its separate lands
+      const gm = (coast as unknown as { features?: { geometry: { type: string; coordinates: [number, number][][][] } }[]; geometry?: { coordinates: [number, number][][][] } });
+      const polys = gm.features ? gm.features.flatMap((f) => f.geometry.coordinates) : (gm.geometry?.coordinates ?? []);
+      this.coast = polys.map((c) => {
+        const f = { type: 'Polygon', coordinates: c } as unknown as GeoPermissibleObjects;
+        const at = geo.geoCentroid(f);
+        return { f, at, rad: reach(at, [c[0]]) };
       });
-    } catch {
-      this.places = [];
     }
+    this.dirty = true;
+  }
+
+  /** zoomed right in: swap to the finer map */
+  private async sharpen() {
+    if (this.fine !== 'no' || !this.geo) return;
+    this.fine = 'loading';
+    try {
+      const [topo, lands, coast] = await Promise.all([import('topojson-client'), import('world-atlas/countries-50m.json'), import('world-atlas/land-50m.json')]);
+      const c = (coast as unknown as { default: unknown }).default as Parameters<typeof topo.feature>[0];
+      this.countries(this.geo, topo, (lands as unknown as { default: unknown }).default, topo.feature(c, c.objects.land) as GeoPermissibleObjects);
+      this.fine = 'yes';
+    } catch {
+      this.fine = 'no';
+    }
+  }
+
+  private loadPlaces() {
+    return (this.placesLoad ??= (async () => {
+      try {
+        const { CITIES } = await import('../shared/cities');
+        this.places = CITIES.split('\n').map((l) => {
+          const [name, cc, lat, lon, tier] = l.split('|');
+          return { name, cc, lat: Number(lat), lon: Number(lon), key: norm(name), tier: Number(tier ?? 2) };
+        });
+      } catch {
+        this.places = [];
+      }
+      this.dirty = true;
+    })());
   }
 
   private async refresh(first = false) {
@@ -348,14 +438,43 @@ export class Globe {
       g.strokeStyle = 'rgba(255, 255, 255, 0.2)';
       g.lineWidth = 0.7;
       g.stroke();
+      // close in, only what is on screen is drawn
+      if (this.zoom > 2.2) proj.clipExtent([[-40, -40], [this.w + 40, this.h + 40]]);
+      else proj.clipExtent(null);
+      proj.precision(this.zoom > 6 ? 0.6 : 0.3);
+      if (this.zoom > 3.4) void this.sharpen();
+      g.lineJoin = 'round';
+      const centre: [number, number] = [this.lon, this.lat];
+      const view = Math.min(1.58, Math.hypot(this.w, this.h) / 2 / R + 0.03);
+      const near = <T extends { at: [number, number]; rad: number }>(list: T[]) => (view > 1.5 ? list : list.filter((x) => this.geo!.geoDistance(x.at, centre) < view + x.rad));
+      if (this.shapes.length && this.zoom >= 1.25) {
+        const seen = near(this.shapes);
+        for (let t = 0; t < TINTS.length; t++) {
+          g.beginPath();
+          for (const sh of seen) if (sh.tint === t) path(sh.f);
+          g.fillStyle = TINTS[t];
+          g.fill();
+        }
+        g.beginPath();
+        for (const sh of seen) path(sh.f);
+        g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        g.lineWidth = this.zoom > 5 ? 1.6 : 1;
+        g.stroke();
+      } else {
+        g.beginPath();
+        path(this.land);
+        g.fillStyle = '#d6ebae';
+        g.fill();
+      }
       g.beginPath();
-      path(this.land);
-      g.fillStyle = '#d6ebae';
-      g.fill();
+      if (this.coast.length) for (const c of near(this.coast)) path(c.f);
+      else path(this.land);
       g.strokeStyle = '#7fb06c';
       g.lineWidth = 1;
-      g.lineJoin = 'round';
       g.stroke();
+      if (this.zoom >= 1.5 && !this.places) void this.loadPlaces();
+      this.root.classList.toggle('zoomed', this.zoom > 1.3);
+      this.labels(proj, R);
       // the way you've travelled, pin to pin
       const been = this.pins.filter((p) => p.kind === 'been' && p.id > 0).sort((a, b) => this.when(a) - this.when(b));
       if (been.length > 1) {
@@ -392,6 +511,71 @@ export class Globe {
     g.restore();
     if (this.flight) this.plane(cx, cy);
     this.placePins();
+  }
+
+  /** country names, then cities: more of them the closer you look */
+  private labels(proj: GeoProjection, R: number) {
+    const g = this.g;
+    this.dots = [];
+    if (!this.geo || this.zoom < 1.5) return;
+    const centre: [number, number] = [this.lon, this.lat];
+    const taken: [number, number, number, number][] = [];
+    const room = (x: number, y: number, w: number, h: number) => {
+      for (const t of taken) if (x < t[0] + t[2] && x + w > t[0] && y < t[1] + t[3] && y + h > t[1]) return false;
+      taken.push([x, y, w, h]);
+      return true;
+    };
+    const onScreen = (x: number, y: number) => x > 8 && x < this.w - 8 && y > 70 && y < this.h - 150;
+    // the cities first, so the biggest always get their name
+    const show = CITY_ZOOM.filter((z) => this.zoom >= z).length;
+    const reach = Math.min(1.35, Math.hypot(this.w, this.h) / 2 / R + 0.05);
+    let n = 0;
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    if (show && this.places) {
+      for (const p of this.places) {
+        if ((p.tier ?? 2) >= show) continue;
+        if (Math.abs(p.lat - this.lat) > reach * 57.3 + 2) continue;
+        if (this.geo.geoDistance([p.lon, p.lat], centre) > reach) continue;
+        const at = proj([p.lon, p.lat]);
+        if (!at || !onScreen(at[0], at[1])) continue;
+        const big = (p.tier ?? 2) === 0;
+        g.font = `${big ? 700 : 600} ${big ? 12.5 : 11.5}px Fredoka, system-ui, sans-serif`;
+        const w = g.measureText(p.name).width;
+        if (!room(at[0] - 5, at[1] - 8, w + 16, 16)) continue;
+        g.fillStyle = '#fff';
+        g.beginPath();
+        g.arc(at[0], at[1], big ? 4 : 3.2, 0, 6.3);
+        g.fill();
+        g.fillStyle = big ? '#e85f6a' : '#4b5a8c';
+        g.beginPath();
+        g.arc(at[0], at[1], big ? 2.6 : 2, 0, 6.3);
+        g.fill();
+        g.textAlign = 'left';
+        g.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        g.lineWidth = 3;
+        g.strokeText(p.name, at[0] + 7, at[1] + 0.5);
+        g.fillStyle = '#3a3350';
+        g.fillText(p.name, at[0] + 7, at[1] + 0.5);
+        this.dots.push({ x: at[0], y: at[1], p });
+        if (++n > 90) break;
+      }
+    }
+    g.textAlign = 'center';
+    for (const l of this.lands) {
+      const px = l.size * R;
+      if (px < 46) break;
+      if (this.geo.geoDistance(l.at, centre) > 1.15) continue;
+      const at = proj(l.at);
+      if (!at || !onScreen(at[0], at[1])) continue;
+      const size = clamp(px / 9, 10, 17);
+      const name = l.name.toUpperCase();
+      g.font = `700 ${size}px Fredoka, system-ui, sans-serif`;
+      const w = g.measureText(name).width * 1.12;
+      if (!room(at[0] - w / 2, at[1] - size * 0.7, w, size * 1.4)) continue;
+      g.fillStyle = 'rgba(74, 96, 52, 0.62)';
+      g.fillText(name, at[0], at[1]);
+    }
   }
 
   /** the brass ring and foot the globe sits in */
@@ -766,7 +950,7 @@ export class Globe {
       p.y = e.clientY;
       if (pts.size === 2) {
         const [a, b] = [...pts.values()];
-        this.zoom = clamp(Math.hypot(a.x - b.x, a.y - b.y) / pinch, 1, 3.2);
+        this.zoom = clamp(Math.hypot(a.x - b.x, a.y - b.y) / pinch, 1, MAX_ZOOM);
         moved += 10;
       } else {
         const k = 57.3 / (this.frame().r * this.zoom);
@@ -795,7 +979,7 @@ export class Globe {
     el.addEventListener('pointercancel', up);
     el.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.zoom = clamp(this.zoom * (e.deltaY < 0 ? 1.1 : 0.9), 1, 3.2);
+      this.zoom = clamp(this.zoom * (e.deltaY < 0 ? 1.1 : 0.9), 1, MAX_ZOOM);
       this.idle = false;
       this.dirty = true;
     }, { passive: false });
@@ -812,6 +996,16 @@ export class Globe {
     }
     if (this.selected != null) this.select(null);
     this.input.blur();
+    // a tap on a city offers to pin it
+    let best: Place | null = null, gap = 26;
+    for (const d of this.dots) {
+      const far = Math.hypot(d.x - (x - r.left), d.y - (y - r.top));
+      if (far < gap) (gap = far), (best = d.p);
+    }
+    if (best) {
+      this.input.value = best.name;
+      this.suggest();
+    }
   }
 
   private say(msg: string, ms = 3200) {
