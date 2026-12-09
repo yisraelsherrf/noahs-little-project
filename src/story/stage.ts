@@ -575,6 +575,8 @@ export class Stage {
     this.ww = this.wh * a;
     this.world.style.width = `${this.ww}px`;
     this.world.style.height = `${this.wh}px`;
+    // the soft blur behind is only needed when the picture doesn't cover the screen; it costs a lot to repaint
+    this.backdrop.style.display = this.ww >= this.vw - 1 && this.wh >= this.vh - 1 ? 'none' : '';
     this.clamp();
     this.apply();
   }
@@ -678,8 +680,9 @@ export class Stage {
     this.animating = true;
     this.vx = this.vy = 0;
     await Promise.all(([def.day, def.night].filter(Boolean) as string[]).map(preload));
-    // a quick copy of the picture we are leaving
+    // a still copy of the picture we are leaving: it lies on top while the new one is built underneath
     const ghost = el('div', 'stage-spin ghost', this.root);
+    ghost.style.transform = this.spin.style.transform;
     const g = el('div', 'stage-world', ghost);
     g.style.width = this.world.style.width;
     g.style.height = this.world.style.height;
@@ -690,31 +693,35 @@ export class Stage {
       c.src = src.src;
       c.style.opacity = src.style.opacity;
     }
-    const ghostShade = el('div', 'stage-shade', ghost);
-    // carry on from however far the picture already leans
-    const a0 = this.overAngle();
-    const side = (deg: number) => this.boxSide(deg);
-    ghost.style.transform = side(a0);
+    const from = this.overAngle() / 90;
     this.over = 0;
+    this.spin.style.transform = '';
+    this.shade.style.opacity = '0';
     await this.load(def);
     const look = ready();
     if (look) this.centerOn(look);
-    // a soft fade: the picture we leave melts away over the new one, which settles in gently
-    void dir;
-    this.shade.style.opacity = '0';
-    ghostShade.style.opacity = '0';
-    this.spin.style.transform = 'scale(1.035)';
-    await tween(
-      460,
-      (t) => {
-        ghost.style.opacity = (1 - t).toFixed(3);
-        this.spin.style.transform = `scale(${(1.035 - 0.035 * t).toFixed(4)})`;
-      },
-      easeOut,
+    // make sure the new picture is decoded and painted before anything moves, so nothing stutters
+    await Promise.all([this.dayImg, this.nightImg].map((i) => (i.src && i.style.display !== 'none' && i.decode ? i.decode().catch(() => {}) : null)));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // a soft fade, run by the phone's graphics chip: the old view drifts on and melts away,
+    // the new one settles in from a touch further along
+    const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 640;
+    const ease = 'cubic-bezier(0.45, 0, 0.2, 1)';
+    const sx = -dir * 6;
+    const out = ghost.animate(
+      [
+        { opacity: 1, transform: `translate3d(${(from * 28).toFixed(2)}%, 0, 0)` },
+        { opacity: 0, transform: `translate3d(${sx}%, 0, 0) scale(1.02)` },
+      ],
+      { duration: ms, easing: ease, fill: 'forwards' },
     );
+    this.spin.animate(
+      [{ transform: `translate3d(${-sx * 0.6}%, 0, 0) scale(1.03)` }, { transform: 'translate3d(0, 0, 0) scale(1)' }],
+      { duration: ms, easing: ease },
+    );
+    this.spotLayer.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: ms + 120, easing: 'ease-out' });
+    await out.finished.catch(() => {});
     ghost.remove();
-    this.spin.style.transform = '';
-    this.shade.style.opacity = '0';
     this.animating = false;
   }
 

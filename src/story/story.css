@@ -179,7 +179,7 @@
 /* ---------- turning around the town ---------- */
 .stage { perspective: 1100px; }
 .stage-spin { position: absolute; inset: 0; transform-origin: 50% 50%; backface-visibility: hidden; }
-.stage-spin.ghost { pointer-events: none; }
+.stage-spin.ghost { pointer-events: none; will-change: transform, opacity; contain: strict; }
 .stage-shade { position: absolute; inset: 0; background: #1d1626; opacity: 0; pointer-events: none; }
 
 /* the rooms of the beach house */
