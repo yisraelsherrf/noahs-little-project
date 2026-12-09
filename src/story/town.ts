@@ -258,7 +258,7 @@ export class Walkers {
   update(dt: number) {
     if (!this.path.length) return;
     // walk a bit slower further away so the pace looks even
-    const speed = 0.16 * (this.heightAt(this.pos.y) / 0.1);
+    const speed = 0.26 * (this.heightAt(this.pos.y) / 0.1);
     let step = speed * dt;
     while (step > 0 && this.path.length) {
       const t = this.path[0];

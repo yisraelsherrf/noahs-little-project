@@ -45,10 +45,10 @@ export const CAFE_INSIDE: SceneDef = {
   focus: { x: 0.52, y: 0.5 },
   spots: [
     { id: 'reveal', label: 'Blind reveal', icon: '🕯️', at: { x: 0.765, y: 0.445 }, hit: { x: 0.75, y: 0.57, r: 0.17 } },
-    { id: 'guess', label: 'Guess my answer', icon: '🎲', at: { x: 0.37, y: 0.395 }, hit: { x: 0.37, y: 0.425, r: 0.07 } },
-    { id: 'lives', label: 'Imaginary lives', icon: '📖', at: { x: 0.37, y: 0.3 }, hit: { x: 0.37, y: 0.33, r: 0.07 } },
-    { id: 'story', label: "Today's story", icon: '🥐', at: { x: 0.25, y: 0.465 }, hit: { x: 0.22, y: 0.53, r: 0.12 } },
-    { id: 'music', label: 'Music', icon: '🎶', at: { x: 0.415, y: 0.485 }, hit: { x: 0.415, y: 0.51, r: 0.05 } },
+    { id: 'guess', label: 'Guess my answer', icon: '🎲', at: { x: 0.44, y: 0.4 }, hit: { x: 0.42, y: 0.415, r: 0.07 } },
+    { id: 'lives', label: 'Imaginary lives', icon: '📖', at: { x: 0.37, y: 0.28 }, hit: { x: 0.37, y: 0.32, r: 0.07 } },
+    { id: 'story', label: "Today's story", icon: '🥐', at: { x: 0.17, y: 0.5 }, hit: { x: 0.2, y: 0.53, r: 0.12 } },
+    { id: 'music', label: 'Music', icon: '🎶', at: { x: 0.43, y: 0.505 }, hit: { x: 0.42, y: 0.51, r: 0.05 } },
   ],
   effects: [
     {

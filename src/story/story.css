@@ -6,29 +6,35 @@
   filter: blur(24px) brightness(0.8) saturate(1.1);
 }
 .stage-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+/* the picture sits on the blur like a page, with a soft shadow */
+.stage-world { box-shadow: 0 0 36px rgba(20, 12, 30, 0.35); }
 .stage-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .stage-img.night { opacity: 0; }
 .fx, .actors, .spots { position: absolute; inset: 0; pointer-events: none; }
 .veil { position: absolute; inset: 0; background: #2a1f2f; pointer-events: none; opacity: 0; }
 .veil.on { opacity: 1; }
 
-/* ---------- name tags ---------- */
+/* ---------- name tags: a small round icon on the thing, its name underneath ---------- */
 .spot {
   position: absolute; pointer-events: auto; cursor: pointer;
-  display: flex; align-items: center; gap: 5px; white-space: nowrap;
-  font: inherit; font-weight: 600; font-size: 13px; color: var(--ink);
-  padding: 5px 11px 5px 8px; border: 0; border-radius: 999px;
-  background: rgba(255, 250, 242, 0.9); box-shadow: 0 4px 14px rgba(40, 30, 70, 0.22);
-  transform: translate(-50%, -100%) scale(var(--inv, 1)); transform-origin: 50% 100%;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: nowrap;
+  font: inherit; color: #fff; padding: 0; border: 0; background: none;
+  /* the middle of the round icon sits on the point; the name hangs below */
+  transform: translate(-50%, -14px) scale(var(--inv, 1)); transform-origin: 50% 14px;
   animation: tag-in 0.5s cubic-bezier(.3,1.5,.6,1) both;
+  -webkit-tap-highlight-color: transparent;
 }
-.spot::after {
-  content: ''; position: absolute; left: 50%; bottom: -4px; width: 9px; height: 9px; margin-left: -4.5px;
-  background: inherit; transform: rotate(45deg); border-radius: 2px;
+.spot-icon {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; line-height: 1;
+  background: rgba(255, 250, 242, 0.94); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55), 0 3px 10px rgba(40, 30, 70, 0.3);
 }
-.spot:active { transform: translate(-50%, -100%) scale(calc(var(--inv, 1) * 0.94)); }
-.spot-icon { font-size: 14px; }
-@keyframes tag-in { from { opacity: 0; transform: translate(-50%, -80%) scale(calc(var(--inv, 1) * 0.8)); } }
+.spot-name {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.1px; padding: 2px 7px 2.5px; border-radius: 999px;
+  background: rgba(38, 30, 58, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.spot:active { transform: translate(-50%, -14px) scale(calc(var(--inv, 1) * 0.92)); }
+@keyframes tag-in { from { opacity: 0; transform: translate(-50%, -6px) scale(calc(var(--inv, 1) * 0.7)); } }
 
 /* ---------- living touches ---------- */
 .fx-glow {

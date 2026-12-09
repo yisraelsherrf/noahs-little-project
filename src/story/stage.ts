@@ -162,6 +162,7 @@ export class Stage {
       { passive: false },
     );
     addEventListener('resize', () => this.layout());
+    window.visualViewport?.addEventListener('resize', () => this.layout());
 
     let last = performance.now();
     const loop = (now: number) => {
@@ -212,7 +213,7 @@ export class Stage {
     b.dataset.spot = s.id;
     b.style.left = `${s.at.x * 100}%`;
     b.style.top = `${s.at.y * 100}%`;
-    b.innerHTML = `${s.icon ? `<span class="spot-icon">${s.icon}</span>` : ''}<span>${s.label}</span>`;
+    b.innerHTML = `<span class="spot-icon">${s.icon ?? '✨'}</span><span class="spot-name">${s.label}</span>`;
   }
 
   private place(e: HTMLElement, at: Pt, size?: number) {
@@ -280,12 +281,14 @@ export class Stage {
   // ---------- camera ----------
 
   private layout() {
-    this.vw = innerWidth;
-    this.vh = innerHeight;
+    // the stage's own size: on phones the browser bars make innerHeight unreliable
+    this.vw = this.root.clientWidth || innerWidth;
+    this.vh = this.root.clientHeight || innerHeight;
     if (!this.def) return;
     const a = this.def.aspect;
-    // cover the screen; on wide screens don't blow it up endlessly, show a soft blurred edge instead
-    this.wh = Math.max(this.vh, Math.min(this.vw / a, this.vh * 1.35));
+    // the whole picture fits on screen, like a page of a book: nothing hides past the
+    // edges, so sliding turns the page instead of moving the picture (a soft blur fills the rest)
+    this.wh = Math.min(this.vh, this.vw / a);
     this.ww = this.wh * a;
     this.world.style.width = `${this.ww}px`;
     this.world.style.height = `${this.wh}px`;
@@ -609,6 +612,14 @@ export class Stage {
     this.drag = null;
     if (!d || d.id !== e.pointerId) return;
     if (d.moved) {
+      // a swipe turns the page: a quick flick, or a slide that's a good way along
+      if (this.turnable && this.over && !this.animating) {
+        const flick = performance.now() - d.t < 120 && Math.abs(this.vx) > 450 && Math.sign(this.vx) === Math.sign(this.over);
+        if (flick || Math.abs(this.over) > this.turnDistance * 0.35) {
+          this.vx = this.vy = 0;
+          return this.onEdgeTurn(this.over > 0 ? -1 : 1);
+        }
+      }
       if (performance.now() - d.t > 80) this.vx = this.vy = 0;
       return;
     }

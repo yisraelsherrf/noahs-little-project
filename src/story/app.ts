@@ -105,7 +105,7 @@ export class StoryApp {
       if (e.key === 'ArrowRight') this.turn(1);
     });
     this.toastEl = div('toast', this.ui);
-    this.hint = div('hint', this.ui, '<b>Tap</b> a place to walk · <b>slide</b> to turn');
+    this.hint = div('hint', this.ui, '<b>Tap</b> a place to walk · <b>swipe</b> to turn');
     this.loading = div(
       'loading',
       this.ui,
