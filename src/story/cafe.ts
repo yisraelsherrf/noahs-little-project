@@ -2,9 +2,9 @@
 // cozy room inside. Each thing you can tap inside opens one of the café
 // activities (they live in src/games).
 
-import type { SceneDef } from './stage';
+import { tall, type SceneDef } from './stage';
 
-export const CAFE_FRONT: SceneDef = {
+export const CAFE_FRONT: SceneDef = tall({
   id: 'cafe-front',
   title: 'The café',
   icon: '☕',
@@ -34,9 +34,9 @@ export const CAFE_FRONT: SceneDef = {
     { kind: 'smoke', at: { x: 0.635, y: 0.11 }, size: 0.08 },
     { kind: 'glints', size: 0.025, points: [{ x: 0.9, y: 0.615 }, { x: 0.95, y: 0.64 }, { x: 0.98, y: 0.6 }, { x: 0.88, y: 0.66 }] },
   ],
-};
+});
 
-export const CAFE_INSIDE: SceneDef = {
+export const CAFE_INSIDE: SceneDef = tall({
   id: 'cafe-inside',
   title: 'Inside the café',
   icon: '🍰',
@@ -78,4 +78,4 @@ export const CAFE_INSIDE: SceneDef = {
     },
     { kind: 'glow', at: { x: 0.915, y: 0.338 }, size: 0.06, flicker: true, color: '255, 240, 200' },
   ],
-};
+});

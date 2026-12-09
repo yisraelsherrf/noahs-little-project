@@ -16,7 +16,7 @@ import { SongsCard } from '../games/songs';
 import { StoryCard } from '../games/story';
 import { Panels } from '../ui/panels';
 import { CAFE_FRONT, CAFE_INSIDE } from './cafe';
-import { preload, Stage, type SceneDef } from './stage';
+import { preload, Stage, TALL, type SceneDef } from './stage';
 import { Walkers } from './town';
 import { TOWN_SIDES } from './town-sides';
 
@@ -245,8 +245,8 @@ export class StoryApp {
     if (parent === 'town') {
       // step back out of the café door and zoom out over the town
       const door = this.walkers.doorOf('cafe')!;
-      this.walkers.attach(TOWN_SIDES[this.side].walk!, { x: door.x + 0.01, y: door.y + 0.02 });
-      await this.stage.reveal({ at: door, zoom: 2.4, to: { x: door.x + 0.04, y: door.y + 0.06 } });
+      this.walkers.attach(TOWN_SIDES[this.side].walk!, { x: door.x + 0.01, y: door.y + 0.02 * TALL.share });
+      await this.stage.reveal({ at: door, zoom: 2.4, to: { x: door.x + 0.04, y: door.y + 0.06 * TALL.share } });
     } else {
       await this.stage.reveal({ zoom: 1.6 });
     }

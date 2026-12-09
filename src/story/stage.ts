@@ -32,8 +32,10 @@ export interface WalkMap {
   edges: string[];
   /** where the two of you stand at first */
   start: string;
-  /** how tall the two of you look (share of the picture height) near the top (y 0.2) and the bottom (y 0.9) */
+  /** how tall the two of you look (share of the picture height) near the top and the bottom of `depth` */
   size: [number, number];
+  /** the stretch of the picture (top and bottom y) over which the two of you grow from `size[0]` to `size[1]`; 0.2 to 0.9 if not given */
+  depth?: [number, number];
 }
 
 export interface SceneDef {
@@ -49,6 +51,41 @@ export interface SceneDef {
   spots: Spot[];
   effects: Effect[];
   walk?: WalkMap;
+  /**
+   * the part of the picture (top and bottom y) that must always be in view; the rest is
+   * extra painting around it so the picture can fill taller screens edge to edge
+   */
+  safe?: [number, number];
+}
+
+/**
+ * The paintings were made taller (new sky painted above, more garden below) so they fill a
+ * phone screen. The scenes' points are written for the original picture, which now sits in
+ * the middle of the taller one: `tall` moves every point onto the taller picture.
+ */
+export const TALL = { top: 448 / 2944, share: 2048 / 2944, aspect: 1360 / 2944 };
+
+export function tall(def: SceneDef): SceneDef {
+  const y = (v: number) => TALL.top + v * TALL.share;
+  const pt = <P extends Pt>(p: P): P => ({ ...p, y: y(p.y) });
+  const effects = def.effects.map((fx) =>
+    'points' in fx ? ({ ...fx, points: fx.points.map(pt) } as Effect) : ({ ...fx, at: pt(fx.at) } as Effect),
+  );
+  const w = def.walk;
+  return {
+    ...def,
+    aspect: TALL.aspect,
+    focus: pt(def.focus),
+    spots: def.spots.map((s) => ({ ...s, at: pt(s.at), hit: s.hit && pt(s.hit) })),
+    effects,
+    walk: w && {
+      ...w,
+      nodes: Object.fromEntries(Object.entries(w.nodes).map(([k, p]) => [k, pt(p)])),
+      size: [w.size[0] * TALL.share, w.size[1] * TALL.share],
+      depth: [y(w.depth?.[0] ?? 0.2), y(w.depth?.[1] ?? 0.9)],
+    },
+    safe: [y(0), y(1)],
+  };
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -286,9 +323,11 @@ export class Stage {
     this.vh = this.root.clientHeight || innerHeight;
     if (!this.def) return;
     const a = this.def.aspect;
-    // the whole picture fits on screen, like a page of a book: nothing hides past the
-    // edges, so sliding turns the page instead of moving the picture (a soft blur fills the rest)
-    this.wh = Math.min(this.vh, this.vw / a);
+    const [s0, s1] = this.def.safe ?? [0, 1];
+    // the picture fills the screen edge to edge, like a phone wallpaper (only the extra
+    // painting around the main part gets trimmed), but never so big that the main part is
+    // cut off: on wide screens it shows whole and a soft blur fills the sides
+    this.wh = Math.max(this.vh, Math.min(this.vw / a, this.vh / (s1 - s0)));
     this.ww = this.wh * a;
     this.world.style.width = `${this.ww}px`;
     this.world.style.height = `${this.wh}px`;
@@ -339,6 +378,13 @@ export class Stage {
 
   private clamp() {
     const w = this.ww * this.z, h = this.wh * this.z;
+    if (this.z < 1.001) {
+      // at normal size the picture stays put, centred on its main part: sliding turns the page instead
+      const [s0, s1] = this.def?.safe ?? [0, 1];
+      this.tx = (this.vw - w) / 2;
+      this.ty = h <= this.vh ? (this.vh - h) / 2 : Math.min(0, Math.max(this.vh - h, this.vh / 2 - ((s0 + s1) / 2) * h));
+      return;
+    }
     this.tx = w <= this.vw ? (this.vw - w) / 2 : Math.min(0, Math.max(this.vw - w, this.tx));
     this.ty = h <= this.vh ? (this.vh - h) / 2 : Math.min(0, Math.max(this.vh - h, this.ty));
   }
@@ -458,11 +504,12 @@ export class Stage {
   async reveal(from: { at?: Pt; zoom?: number; to?: Pt } = {}) {
     if (!this.def) return;
     this.animating = true;
-    const to = from.to ?? this.def.focus;
-    const at = from.at ?? to;
     const z0 = from.zoom ?? 1.18;
-    this.centerOn(to);
+    this.centerOn(from.to ?? this.def.focus);
     const gx = this.tx, gy = this.ty;
+    // where the view really settles (at normal size the picture stays put), so the settle ends without a jump
+    const to = this.toScene(this.vw / 2, this.vh / 2);
+    const at = from.at ?? to;
     await tween(
       from.zoom && from.zoom > 1.5 ? 900 : 650,
       (t) => {

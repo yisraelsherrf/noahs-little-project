@@ -2,7 +2,7 @@
 // Going right from the front: from the sea, from the hill, from behind the café.
 // Each side is its own painting with its own name tags, living touches and paths.
 
-import type { Effect, Pt, SceneDef } from './stage';
+import { tall, type Effect, type Pt, type SceneDef } from './stage';
 import { TOWN } from './town';
 
 const lamps = (pts: Pt[], size = 0.1): Effect[] =>
@@ -28,9 +28,10 @@ const fountain = (x: number, y: number): Effect => ({
   points: [{ x: x - 0.012, y: y - 0.01 }, { x: x + 0.01, y }, { x: x - 0.025, y: y + 0.012 }, { x: x + 0.022, y: y + 0.018 }],
 });
 
-const base = { title: 'Our little town', icon: '🌅', aspect: TOWN.aspect };
+// points below are written for the original pictures; tall() moves them onto the taller ones
+const base = { title: 'Our little town', icon: '🌅', aspect: 1360 / 2048 };
 
-export const TOWN_SEA: SceneDef = {
+export const TOWN_SEA: SceneDef = tall({
   ...base,
   id: 'town-sea',
   day: '/art/town-sea-day.webp',
@@ -93,9 +94,9 @@ export const TOWN_SEA: SceneDef = {
       'arcade-w2', 'w2-lighthouse',
     ],
   },
-};
+});
 
-export const TOWN_HILL: SceneDef = {
+export const TOWN_HILL: SceneDef = tall({
   ...base,
   id: 'town-hill',
   day: '/art/town-hill-day.webp',
@@ -168,9 +169,9 @@ export const TOWN_HILL: SceneDef = {
       'l2-lighthouse', 'l2-s1', 's1-start',
     ],
   },
-};
+});
 
-export const TOWN_CAFE: SceneDef = {
+export const TOWN_CAFE: SceneDef = tall({
   ...base,
   id: 'town-cafe',
   day: '/art/town-cafe-day.webp',
@@ -246,7 +247,7 @@ export const TOWN_CAFE: SceneDef = {
       'w1-w2', 'w2-ferry', 'fountain-p3',
     ],
   },
-};
+});
 
 /** the four sides in order, turning right */
 export const TOWN_SIDES = [TOWN, TOWN_SEA, TOWN_HILL, TOWN_CAFE];

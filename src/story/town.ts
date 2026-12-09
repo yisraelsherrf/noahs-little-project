@@ -3,9 +3,9 @@
 // walking along the cobblestone paths to wherever you tap.
 // This is the front; the other three sides are in town-sides.ts.
 
-import type { Pt, SceneDef, Stage, WalkMap } from './stage';
+import { TALL, tall, type Pt, type SceneDef, type Stage, type WalkMap } from './stage';
 
-export const TOWN: SceneDef = {
+export const TOWN: SceneDef = tall({
   id: 'town',
   title: 'Our little town',
   icon: '🌅',
@@ -89,7 +89,7 @@ export const TOWN: SceneDef = {
       'l1-l2', 'l2-lighthouse', 'p2-p6', 'p3-p6', 'p6-a1', 'post-a1', 'a1-arcade', 'p3-d1', 'p4-d1', 'd1-d2', 'd2-ferry',
     ],
   },
-};
+});
 
 // ---------- walking along the paths ----------
 
@@ -226,7 +226,7 @@ export class Walkers {
 
   /** stroll to the path stop nearest a tapped spot (returns false if the tap was nowhere near a path) */
   walkNear(p: Pt) {
-    const key = nearestStop(this.map, p, 0.07);
+    const key = nearestStop(this.map, p, 0.07 * TALL.share);
     if (!key) return false;
     this.go(route(this.map, this.pos, key), null);
     return true;
@@ -235,7 +235,7 @@ export class Walkers {
   private go(path: Pt[], done: (() => void) | null) {
     this.path = path;
     // skip a first stop that is behind us
-    if (this.path.length > 1 && dist(this.pos, this.path[0]) < 0.03) this.path.shift();
+    if (this.path.length > 1 && dist(this.pos, this.path[0]) < 0.03 * TALL.share) this.path.shift();
     this.arrive = done;
     this.el.classList.toggle('walking', this.path.length > 0);
     if (!this.path.length && done) this.finish();
@@ -252,7 +252,8 @@ export class Walkers {
   /** how tall the two of you look at this spot (further up the picture = further away) */
   private heightAt(y: number) {
     const [top, bottom] = this.map.size;
-    return top + (bottom - top) * Math.min(1, Math.max(0, (y - 0.2) / 0.7));
+    const [d0, d1] = this.map.depth ?? [0.2, 0.9];
+    return top + (bottom - top) * Math.min(1, Math.max(0, (y - d0) / (d1 - d0)));
   }
 
   update(dt: number) {
