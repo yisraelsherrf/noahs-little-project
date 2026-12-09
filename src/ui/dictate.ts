@@ -3,6 +3,7 @@
 // it reads the same whichever phone recorded it.
 
 import { api, ApiError } from '../net/api';
+import { audioMode, currentAudioMode } from './sound';
 
 const MAX_SECS = 120;
 const RATE = 16000;
@@ -82,8 +83,12 @@ async function toWav(blob: Blob): Promise<Blob> {
   return new Blob([out], { type: 'audio/wav' });
 }
 
+let before: string | null = null;
+
 function hush() {
   stream?.getTracks().forEach((t) => t.stop());
+  // back to quiet sounds that mix with your music
+  audioMode(before === 'playback' ? 'playback' : 'ambient');
   stream = null;
   rec = null;
   if (ticker != null) window.clearInterval(ticker);
@@ -118,14 +123,20 @@ async function finish() {
 
 async function start() {
   note = '';
+  // iPhone won't open the microphone while the app's sound is in its quiet "mix with music" mode
+  before = currentAudioMode();
+  audioMode('play-and-record');
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (e) {
+    hush();
     const name = e instanceof Error ? e.name : '';
     say(
       name === 'NotAllowedError' || name === 'SecurityError'
         ? 'The microphone is blocked for this app. On your iPhone open Settings → Apps → Safari → Microphone and choose “Ask” or “Allow”, then close the app fully and open it again.'
-        : name === 'NotFoundError'
+        : name === 'InvalidStateError'
+          ? 'The microphone is busy right now (a call, the car, or another app may be using it). Try again in a moment.'
+          : name === 'NotFoundError'
           ? "Couldn't find a microphone on this device."
           : `The microphone didn't start${name ? ` (${name})` : ''}. Close the app fully, open it again and try once more.`,
     );

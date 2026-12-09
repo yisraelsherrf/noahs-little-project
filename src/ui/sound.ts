@@ -14,7 +14,7 @@ let out: GainNode | null = null;
  * pausing it) and stay quiet when the phone is on silent. The café radio asks
  * for "playback" while it plays, like any music app.
  */
-export function audioMode(type: 'ambient' | 'playback') {
+export function audioMode(type: 'ambient' | 'playback' | 'play-and-record') {
   const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
   if (!s) return;
   try {
@@ -24,6 +24,11 @@ export function audioMode(type: 'ambient' | 'playback') {
   }
 }
 audioMode('ambient');
+
+/** what the phone's sound is set to right now, so the microphone can put it back */
+export function currentAudioMode(): string | null {
+  return (navigator as Navigator & { audioSession?: { type: string } }).audioSession?.type ?? null;
+}
 
 /** sound can only start from a tap on iPhone, so wake it on the first one */
 function wake() {
