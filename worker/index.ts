@@ -130,7 +130,7 @@ async function tidy(req: Request, env: Env): Promise<Response> {
       got = a >= 0 && b > a ? JSON.parse(got.slice(a, b + 1)) : null;
     }
     const g = got as { title?: unknown; moments?: unknown; story?: unknown } | null;
-    const story = typeof g?.story === 'string' ? onlyWhatWasSaid(g.story.replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(), text) : '';
+    const story = typeof g?.story === 'string' ? onlyWhatWasSaid(g.story.replace(/\r/g, '').replace(/[ \t]*\n\s*/g, '\n\n').trim(), text) : '';
     if (!story) throw new Error('nothing came back');
     const moments = Array.isArray(g?.moments) ? g!.moments.filter((m): m is string => typeof m === 'string' && !!m.trim()).map((m) => m.replace(/^[-•*\s]+/, '').trim()).slice(0, 6) : [];
     const title = typeof g?.title === 'string' ? g.title.replace(/^["“]|["”.]$/g, '').trim().slice(0, 80) : '';
