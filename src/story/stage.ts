@@ -118,6 +118,8 @@ export function tall(def: SceneDef): SceneDef {
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeIn = (t: number) => t * t * t;
+/** the phone asks for less motion */
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const sineInOut = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -219,6 +221,12 @@ export class Stage {
     this.root.addEventListener('pointerdown', (e) => this.down(e));
     this.root.addEventListener('pointermove', (e) => this.move(e));
     this.root.addEventListener('pointerup', (e) => this.up(e));
+    // a keyboard or VoiceOver "press" on a name tag comes with no pointer: open it the same way
+    this.spotLayer.addEventListener('click', (e) => {
+      if (e.detail !== 0 || this.animating) return;
+      const tag = (e.target as HTMLElement).closest<HTMLElement>('[data-spot]');
+      if (tag) this.onSpot(tag.dataset.spot!);
+    });
     this.root.addEventListener('pointercancel', (e) => {
       this.pointers.delete(e.pointerId);
       this.vx = this.vy = 0;
@@ -788,6 +796,14 @@ export class Stage {
   /** Dive into a point of the picture and cover the screen. */
   async diveInto(p: Pt) {
     this.animating = true;
+    if (calm()) {
+      // less motion: no zoom, just a soft fade
+      this.veil.classList.remove('on');
+      await tween(220, (t) => (this.veil.style.opacity = t.toFixed(3)));
+      this.veil.style.opacity = '1';
+      this.animating = false;
+      return;
+    }
     const z0 = this.z, start = this.toScreen(p);
     const z1 = 2.6;
     this.veil.classList.remove('on');
@@ -813,14 +829,15 @@ export class Stage {
   async reveal(from: { at?: Pt; zoom?: number; to?: Pt } = {}) {
     if (!this.def) return;
     this.animating = true;
-    const z0 = from.zoom ?? 1.18;
+    const still = calm();
+    const z0 = still ? 1 : (from.zoom ?? 1.18);
     this.centerOn(from.to ?? this.def.focus);
     const gx = this.tx, gy = this.ty;
     // where the view really settles (at normal size the picture stays put), so the settle ends without a jump
     const to = this.toScene(this.vw / 2, this.vh / 2);
-    const at = from.at ?? to;
+    const at = still ? to : (from.at ?? to);
     await tween(
-      from.zoom && from.zoom > 1.5 ? 900 : 650,
+      still ? 260 : from.zoom && from.zoom > 1.5 ? 900 : 650,
       (t) => {
         this.z = z0 + (1 - z0) * t;
         const cx = at.x + (to.x - at.x) * t;

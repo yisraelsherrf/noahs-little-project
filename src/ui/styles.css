@@ -122,6 +122,8 @@ body { position: fixed; inset: 0; height: var(--app-h, auto); user-select: none;
   user-select: text; -webkit-user-select: text;
 }
 .sheet-wrap.show .sheet { transform: none; }
+/* the sheet takes focus only so screen readers start inside it: no ring around the whole card */
+.sheet:focus-visible { outline: none; }
 .sheet.dragging { transition: none; user-select: none; -webkit-user-select: none; }
 /* the little handle at the top that says "pull me down" */
 .sheet-grab { position: sticky; top: 0; height: 0; z-index: 3; margin: 0 auto; pointer-events: none; }

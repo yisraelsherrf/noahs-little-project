@@ -14,6 +14,13 @@ export class HttpError extends Error {
   }
 }
 
+/** a real calendar date written like 2026-12-09 (not 2026-02-31) */
+export function isRealDay(v: unknown): v is string {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
 export function slotOf(v: unknown): Slot {
   if (v === 'a' || v === 'b') return v;
   throw new HttpError(400, 'Unknown person');

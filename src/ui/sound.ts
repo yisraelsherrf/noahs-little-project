@@ -9,6 +9,22 @@ const KEY = 'olw.sound';
 let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
 
+/**
+ * On iPhone: these little sounds mix with whatever music you have on (instead of
+ * pausing it) and stay quiet when the phone is on silent. The café radio asks
+ * for "playback" while it plays, like any music app.
+ */
+export function audioMode(type: 'ambient' | 'playback') {
+  const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (!s) return;
+  try {
+    s.type = type;
+  } catch {
+    /* not on this phone */
+  }
+}
+audioMode('ambient');
+
 /** sound can only start from a tap on iPhone, so wake it on the first one */
 function wake() {
   if (!sound.on) return;
@@ -25,9 +41,12 @@ function wake() {
     soft.frequency.value = 5200;
     out.connect(soft).connect(ctx.destination);
   }
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  // after a phone call or a trip to the Home Screen it can be "suspended" or "interrupted"
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
-addEventListener('pointerdown', wake, { capture: true, passive: true });
+// iPhone only lets sound start when a finger lifts (or a click or key), so listen for all of them
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
+  addEventListener(ev, wake, { capture: true, passive: true });
 
 /** one soft note: a sine (or triangle) that swells in quickly and fades out */
 function note(freq: number, at: number, len: number, vol: number, type: OscillatorType = 'sine', bend = 1) {

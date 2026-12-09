@@ -7,6 +7,9 @@ import { sound } from './sound';
 export class Panels {
   private wrap: HTMLDivElement;
   private card: HTMLDivElement;
+  /** what had focus before the sheet came up, to hand it back after */
+  private opener: HTMLElement | null = null;
+  private emptyLater = 0;
   onClose: () => void = () => {};
 
   constructor(parent: HTMLElement) {
@@ -16,6 +19,7 @@ export class Panels {
     this.card.className = 'sheet';
     this.card.setAttribute('role', 'dialog');
     this.card.setAttribute('aria-modal', 'true');
+    this.card.tabIndex = -1;
     this.wrap.appendChild(this.card);
     parent.appendChild(this.wrap);
     this.wrap.addEventListener('pointerdown', (e) => {
@@ -37,15 +41,30 @@ export class Panels {
 
   /** Show a card with this content. */
   open(html: string) {
+    clearTimeout(this.emptyLater);
+    const was = this.isOpen;
     this.card.innerHTML = `<div class="sheet-grab" aria-hidden="true"></div><button class="sheet-close" aria-label="Close">✕</button>${html}`;
     this.card.querySelector('.sheet-close')!.addEventListener('click', () => this.close());
-    if (!this.isOpen) {
+    if (!was) {
       sound.play('open');
       this.card.style.transform = '';
       this.card.scrollTop = 0;
+      const a = document.activeElement as HTMLElement | null;
+      this.opener = a && a !== document.body && !this.card.contains(a) ? a : null;
     }
     this.wrap.style.removeProperty('--fade');
     this.wrap.classList.add('show');
+    this.label();
+    // screen readers and keyboards start inside the sheet
+    if (!was) this.card.focus({ preventScroll: true });
+  }
+
+  /** the sheet is named by its heading (call again when the heading changes) */
+  label() {
+    const h = this.card.querySelector('h2');
+    if (!h) return this.card.removeAttribute('aria-labelledby');
+    h.id ||= 'sheet-title';
+    this.card.setAttribute('aria-labelledby', h.id);
   }
 
   close() {
@@ -56,7 +75,15 @@ export class Panels {
     this.wrap.style.removeProperty('--fade');
     this.wrap.classList.remove('show');
     (document.activeElement as HTMLElement | null)?.blur?.();
+    const back = this.opener;
+    this.opener = null;
     this.onClose();
+    if (back?.isConnected) back.focus({ preventScroll: true });
+    // once it has slid away, empty it, so games and timers inside it stop
+    clearTimeout(this.emptyLater);
+    this.emptyLater = window.setTimeout(() => {
+      if (!this.isOpen) this.card.innerHTML = '';
+    }, 520);
   }
 
   /** pull the sheet down from the top to put it away */

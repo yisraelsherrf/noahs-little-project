@@ -3,11 +3,10 @@
 // upstairs, and the little dog who lives there.
 
 import { dayNumber } from '../src/shared/stories';
-import { type Body, HttpError, int, line, type People, type Slot, text } from './util';
+import { type Body, HttpError, int, isRealDay, line, type People, type Slot, text } from './util';
 
 const MAX_PHOTO = 900_000;
 const MAX_PHOTOS = 300;
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export class Home {
   constructor(
@@ -25,7 +24,7 @@ export class Home {
       case '/capsule': {
         const title = line(body.title, 60, 'a name for the bottle');
         const openOn = String(body.openOn ?? '');
-        if (!DAY_RE.test(openOn) || Number.isNaN(dayNumber(openOn))) throw new HttpError(400, 'Pick a day to open it');
+        if (!isRealDay(openOn)) throw new HttpError(400, 'Pick a day to open it');
         if (dayNumber(openOn) <= dayNumber(day)) throw new HttpError(400, 'Pick a day after today');
         if (dayNumber(openOn) > dayNumber(day) + 366 * 30) throw new HttpError(400, "That's very far away!");
         if (Number(this.sql.exec(`SELECT COUNT(*) n FROM capsules`).one().n) >= 40) throw new HttpError(400, 'The shelf is full of bottles!');
@@ -121,16 +120,27 @@ export class Home {
   async addPhoto(me: Slot, req: Request, url: URL, day: string) {
     const type = req.headers.get('content-type') ?? '';
     if (type !== 'image/jpeg' && type !== 'image/webp') throw new HttpError(400, 'That picture could not be read');
+    // too big to take: say so before reading it all
+    if (Number(req.headers.get('content-length') ?? 0) > MAX_PHOTO) throw new HttpError(413, 'That picture is too big');
     const data = await req.arrayBuffer();
     if (!data.byteLength) throw new HttpError(400, 'That picture could not be read');
     if (data.byteLength > MAX_PHOTO) throw new HttpError(413, 'That picture is too big');
     if (Number(this.sql.exec(`SELECT COUNT(*) n FROM photos`).one().n) >= MAX_PHOTOS) throw new HttpError(400, 'The wall is full! Take one down first.');
-    const cap = url.searchParams.get('caption')?.trim();
+    // the caption rides in a header, so it never shows up in a web address (or the logs that keep them)
+    const sent = req.headers.get('x-caption');
+    let cap = url.searchParams.get('caption')?.trim();
+    if (sent) {
+      try {
+        cap = decodeURIComponent(sent).trim();
+      } catch {
+        throw new HttpError(400, 'That caption could not be read');
+      }
+    }
     const when = url.searchParams.get('day') ?? '';
     const key = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
     this.sql.exec(
       `INSERT INTO photos (key, caption, day, added_by, created, type, data) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      key, cap ? line(cap, 80, 'the caption') : null, DAY_RE.test(when) && !Number.isNaN(dayNumber(when)) ? when : null, me, Date.now(), type, data,
+      key, cap ? line(cap, 80, 'the caption') : null, isRealDay(when) ? when : null, me, Date.now(), type, data,
     );
     return this.state(me, day);
   }

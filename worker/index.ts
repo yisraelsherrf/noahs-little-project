@@ -362,6 +362,8 @@ export class World extends DurableObject<Env> {
   }
 
   private async body(req: Request, max: number): Promise<Body> {
+    // say no to anything far too big before reading it (a character can take up to 4 bytes)
+    if (Number(req.headers.get('content-length') ?? 0) > max * 4) throw new HttpError(413, 'Too long');
     const raw = await req.text();
     if (raw.length > max) throw new HttpError(413, 'Too long');
     try {
@@ -418,7 +420,16 @@ export class World extends DurableObject<Env> {
   /** send a notification to one person's phones, in the background (the answer doesn't wait for it) */
   private notify(to: Slot, origin: string, make: (fromName: string) => Note) {
     const from = this.people()[other(to)] ?? 'Your person';
-    this.ctx.waitUntil(this.push.send(to, make(from), origin).catch((e) => console.warn('notify failed', e)));
+    const note = make(from);
+    // several of the same thing in a row (five recipes, three letters) ring the phone once
+    if (note.tag) {
+      const key = `push-last:${to}:${note.tag}`;
+      const last = Number(this.sql.exec(`SELECT value FROM meta WHERE key = ?`, key).toArray()[0]?.value ?? 0);
+      const now = Date.now();
+      if (now - last < 90_000) return;
+      this.sql.exec(`INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)`, key, String(now));
+    }
+    this.ctx.waitUntil(this.push.send(to, note, origin).catch((e) => console.warn('notify failed', e)));
   }
 
   /** the little things worth a notification for the other one */

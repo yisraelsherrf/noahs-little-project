@@ -2,7 +2,7 @@
 // day you choose; until then the other one only sees the envelope.
 
 import { dayNumber } from '../src/shared/stories';
-import { type Body, HttpError, int, other, type People, type Row, type Slot, text } from './util';
+import { type Body, HttpError, int, isRealDay, other, type People, type Row, type Slot, text } from './util';
 
 const MAX_LETTER = 5000;
 
@@ -10,7 +10,7 @@ const MAX_LETTER = 5000;
 export function dayParam(v: unknown) {
   const s = String(v ?? '');
   const today = Math.floor(Date.now() / 86_400_000);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Math.abs(dayNumber(s) - today) > 1) {
+  if (!isRealDay(s) || Math.abs(dayNumber(s) - today) > 1) {
     // fall back to the server's own date
     return new Date().toISOString().slice(0, 10);
   }
@@ -33,7 +33,7 @@ export class Letters {
       const t = text(body.text, MAX_LETTER, 'your letter');
       let openOn: string | null = null;
       if (typeof body.openOn === 'string' && body.openOn) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(body.openOn)) throw new HttpError(400, 'Pick a day to open it');
+        if (!isRealDay(body.openOn)) throw new HttpError(400, 'Pick a day to open it');
         const n = dayNumber(body.openOn);
         if (Number.isNaN(n) || n <= dayNumber(day)) throw new HttpError(400, 'Pick a day after today');
         if (n > dayNumber(day) + 366 * 10) throw new HttpError(400, "That's very far away!");
@@ -65,7 +65,13 @@ export class Letters {
   }
 
   private state(me: Slot, day: string) {
-    const rows = this.sql.exec(`SELECT * FROM letters ORDER BY id DESC LIMIT 200`).toArray();
+    // the newest 200, plus any older one still waiting to be opened (so the bell never points at nothing)
+    const rows = this.sql
+      .exec(
+        `SELECT * FROM letters WHERE id IN (SELECT id FROM letters ORDER BY id DESC LIMIT 200) OR (from_slot = ? AND opened_at IS NULL) ORDER BY id DESC`,
+        other(me),
+      )
+      .toArray();
     const inbox = rows
       .filter((r) => r.from_slot === other(me))
       .map((r) => {

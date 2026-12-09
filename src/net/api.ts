@@ -295,10 +295,17 @@ export const partnerOf = (s: Slot): Slot => (s === 'a' ? 'b' : 'a');
 
 export class ApiError extends Error {}
 
+/** fetch, but give up after a while instead of spinning forever on a bad connection */
+function send(url: string, init: RequestInit, ms = 20_000) {
+  const stop = new AbortController();
+  const t = setTimeout(() => stop.abort(), ms);
+  return fetch(url, { ...init, signal: stop.signal }).finally(() => clearTimeout(t));
+}
+
 async function call<T>(path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(
+    res = await send(
       `/api${path}`,
       body === undefined
         ? { cache: 'no-store' }
@@ -398,10 +405,14 @@ export const api = {
     post: (me: Slot, day: string, path: string, body: Record<string, unknown> = {}) => call<HomeState>(`/home/${path}`, { me, day, ...body }),
     /** pin a picture on the wall: the picture itself is sent, not text */
     async photo(me: Slot, today: string, blob: Blob, caption: string, day: string): Promise<HomeState> {
-      const q = new URLSearchParams({ me, today, caption, day });
+      const q = new URLSearchParams({ me, today, day });
       let res: Response;
       try {
-        res = await fetch(`/api/photo?${q}`, { method: 'POST', headers: { 'content-type': blob.type }, body: blob });
+        res = await send(
+          `/api/photo?${q}`,
+          { method: 'POST', headers: { 'content-type': blob.type, 'x-caption': encodeURIComponent(caption) }, body: blob },
+          60_000,
+        );
       } catch {
         throw new ApiError("Couldn't send the photo. Check the internet and try again.");
       }
@@ -417,7 +428,7 @@ export const api = {
     async snap(me: Slot, blob: Blob): Promise<string> {
       let res: Response;
       try {
-        res = await fetch(`/api/snap?me=${me}`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob });
+        res = await send(`/api/snap?me=${me}`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob }, 60_000);
       } catch {
         throw new ApiError("Couldn't send the photo. Check the internet and try again.");
       }

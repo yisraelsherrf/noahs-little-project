@@ -2,6 +2,8 @@
 // to license): mellow electric piano chords, a round bass, brushed drums,
 // a few dreamy notes on top, and a little record crackle.
 
+import { audioMode } from '../ui/sound';
+
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
 /** bass note and chord notes for each bar */
@@ -85,6 +87,7 @@ export class CafeMusic {
     g.cancelScheduledValues(now);
     g.setValueAtTime(g.value, now);
     if (on) {
+      audioMode('playback');
       ctx.resume();
       g.linearRampToValueAtTime(0.75, now + 1.8);
       if (!this.timer) {
@@ -102,6 +105,7 @@ export class CafeMusic {
         this.crackle?.stop();
         this.crackle = null;
         ctx.suspend();
+        audioMode('ambient');
       }, 1000);
     }
   }

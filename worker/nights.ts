@@ -4,7 +4,7 @@
 // or kept just for you.
 
 import { dayNumber } from '../src/shared/stories';
-import { type Body, HttpError, int, line, other, type People, type Row, type Slot, text } from './util';
+import { type Body, HttpError, int, isRealDay, line, other, type People, type Row, type Slot, text } from './util';
 
 const MOODS = ['sweet', 'magic', 'funny', 'strange', 'sad', 'scary'];
 const REACTS = ['aww', 'whoa', 'haha', 'breakfast'];
@@ -16,7 +16,7 @@ const MAX_NOTE = 300;
 /** the night a dream belongs to: a real date, not far in the past and not in the future */
 function nightOf(v: unknown) {
   const s = String(v ?? '');
-  const n = /^\d{4}-\d{2}-\d{2}$/.test(s) ? dayNumber(s) : NaN;
+  const n = isRealDay(s) ? dayNumber(s) : NaN;
   const today = Math.floor(Date.now() / 86_400_000);
   if (Number.isNaN(n) || n > today + 1 || n < today - 3660) throw new HttpError(400, 'Pick a night');
   return s;

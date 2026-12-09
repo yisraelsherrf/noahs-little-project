@@ -22,6 +22,16 @@ fillScreen();
 addEventListener('resize', fillScreen);
 addEventListener('orientationchange', () => setTimeout(fillScreen, 300));
 
+// After an update goes live, a page that was already open can ask for a piece of
+// the old version that's gone. Load the new version (once) instead of breaking.
+addEventListener('vite:preloadError', (e) => {
+  if (sessionStorage.getItem('olw.reloaded')) return;
+  e.preventDefault();
+  sessionStorage.setItem('olw.reloaded', '1');
+  location.reload();
+});
+setTimeout(() => sessionStorage.removeItem('olw.reloaded'), 15_000);
+
 const app = document.getElementById('app')!;
 const story = new StoryApp(app);
 // handy for automated checks while developing; not included in the real build

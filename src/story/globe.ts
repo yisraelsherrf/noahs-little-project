@@ -199,6 +199,8 @@ export class Globe {
     this.layout();
     this.loop();
     await Promise.all([this.loadMap(), this.refresh(true)]);
+    // closed again while the map was loading: don't keep checking in the background
+    if (!this.isOpen) return;
     this.dirty = true;
     clearInterval(this.timer);
     this.timer = window.setInterval(() => !document.hidden && !this.busy && this.refresh(), 10_000);
@@ -305,7 +307,7 @@ export class Globe {
     if (!slot) return;
     try {
       const s = await api.travel.get(slot);
-      if (this.busy) return;
+      if (!this.isOpen || this.busy) return;
       this.people = s.people;
       const fresh = first ? [] : s.pins.filter((p) => !this.pins.some((o) => o.id === p.id));
       this.pins = s.pins;

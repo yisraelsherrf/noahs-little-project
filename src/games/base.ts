@@ -21,6 +21,10 @@ export abstract class SharedCard<S extends { people: People }> {
   protected error = '';
   private shownKey = '';
   private timer = 0;
+  /** bumps on every open and every send, so a slower, older load can't paint over newer news */
+  private seq = 0;
+  /** news came in while a box was being typed in: draw it when they're done */
+  private held = false;
   /** how often to look for the other one's moves while open (0: never) */
   protected pollMs = 4000;
   protected abstract icon: string;
@@ -43,6 +47,14 @@ export abstract class SharedCard<S extends { people: People }> {
     this.as = section ? as : undefined;
     this.panels.open(`<div class="guess ${section ? 'solo' : ''}" data-card></div>`);
     this.root = this.panels.el.querySelector<HTMLElement>('[data-card]');
+    this.seq++;
+    this.held = false;
+    // done typing (focus left the box): show anything that came in meanwhile
+    this.root?.addEventListener('focusout', () =>
+      setTimeout(() => {
+        if (this.held && this.live && !this.typing()) this.render();
+      }),
+    );
     this.state = null;
     this.shownKey = '';
     this.error = '';
@@ -66,7 +78,17 @@ export abstract class SharedCard<S extends { people: People }> {
   }
 
   protected set(html: string) {
-    if (this.root) this.root.innerHTML = html;
+    if (!this.root) return;
+    this.root.innerHTML = html;
+    this.panels.label();
+  }
+
+  /** a box in this card is being typed in right now */
+  protected typing() {
+    const a = document.activeElement;
+    if (!this.root || !a || !this.root.contains(a)) return false;
+    if (a instanceof HTMLTextAreaElement) return true;
+    return a instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file'].includes(a.type);
   }
 
   protected head(sub = '') {
@@ -119,15 +141,21 @@ export abstract class SharedCard<S extends { people: People }> {
       }),
     );
     const input = this.root!.querySelector<HTMLInputElement>('[data-name]');
+    let joining = false;
     const join = async () => {
       const name = input!.value.trim();
       if (!name) return input!.focus();
+      // one tap, one name (a double tap mustn't take both seats)
+      if (joining) return;
+      joining = true;
       try {
         const res = await api.setName(name);
         setMe(res.slot);
         this.start();
       } catch (e) {
         this.flash(e instanceof ApiError ? e.message : 'Something went wrong');
+      } finally {
+        joining = false;
       }
     };
     this.root!.querySelector('[data-join]')?.addEventListener('click', join);
@@ -151,18 +179,25 @@ export abstract class SharedCard<S extends { people: People }> {
   protected async refresh() {
     const slot = me();
     if (!slot) return this.who();
+    if (this.busy) return;
+    const n = ++this.seq;
     try {
       const s = await this.load(slot);
-      if (!this.live || this.busy) return;
+      if (n !== this.seq || !this.live || this.busy) return;
       this.state = s;
       // the other phone may have changed this seat's name: ask again
       if (!s.people[slot]) {
         setMe(null);
         return this.who();
       }
+      // don't pull the box out from under someone mid-sentence (it would close the keyboard)
+      if (this.typing() && this.shownKey) {
+        this.held = true;
+        return;
+      }
       this.render();
     } catch (e) {
-      if (!this.state) this.offline(e, () => this.start());
+      if (n === this.seq && !this.state && this.live) this.offline(e, () => this.start());
     }
   }
 
@@ -178,12 +213,20 @@ export abstract class SharedCard<S extends { people: People }> {
   /** draw the card, keeping anything you were in the middle of typing and where you had scrolled to */
   protected render(force = false) {
     const s = this.state!;
+    this.held = false;
     const key = JSON.stringify([s, this.error, this.extraKey()]);
     if (!force && key === this.shownKey) return;
     const root = this.root!;
     const kept = new Map<string, string>();
     root.querySelectorAll<Inputs>('[data-keep]').forEach((el) => kept.set(el.dataset.keep!, el.value));
-    const focused = (document.activeElement as HTMLElement | null)?.dataset?.keep;
+    const active = document.activeElement as Inputs | null;
+    const focused = active?.dataset?.keep;
+    let caret: [number | null, number | null] = [null, null];
+    try {
+      caret = [active?.selectionStart ?? null, active?.selectionEnd ?? null];
+    } catch {
+      /* some inputs have no caret */
+    }
     const open = new Set([...root.querySelectorAll<HTMLDetailsElement>('details[data-id][open]')].map((d) => d.dataset.id));
     const scroll = this.panels.el.scrollTop;
     this.shownKey = key;
@@ -191,7 +234,14 @@ export abstract class SharedCard<S extends { people: People }> {
     root.querySelectorAll<Inputs>('[data-keep]').forEach((el) => {
       const k = el.dataset.keep!;
       if (kept.has(k) && kept.get(k) !== '') el.value = kept.get(k)!;
-      if (k === focused) el.focus({ preventScroll: true });
+      if (k === focused) {
+        el.focus({ preventScroll: true });
+        try {
+          if (caret[0] !== null) el.setSelectionRange(caret[0], caret[1] ?? caret[0]);
+        } catch {
+          /* some inputs have no caret */
+        }
+      }
     });
     root.querySelectorAll<HTMLDetailsElement>('details[data-id]').forEach((d) => open.has(d.dataset.id) && (d.open = true));
     this.panels.el.scrollTop = scroll;
@@ -241,12 +291,16 @@ export abstract class SharedCard<S extends { people: People }> {
   protected async act(fn: () => Promise<S>, then?: () => void) {
     if (this.busy) return;
     this.busy = true;
+    const n = ++this.seq;
     this.root!.querySelectorAll('button').forEach((b) => (b.disabled = true));
     try {
-      this.state = await fn();
+      const s = await fn();
+      if (n !== this.seq) return;
+      this.state = s;
       this.error = '';
       then?.();
     } catch (e) {
+      if (n !== this.seq) return;
       this.error = e instanceof ApiError ? e.message : 'Something went wrong';
       // whatever changed on the other phone, show it
       try {

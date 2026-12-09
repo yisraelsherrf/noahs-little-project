@@ -1,14 +1,14 @@
 // The seaplane dock: pins on the globe for the places you've been and the
 // places you want to go. The departures board and the passport read the same pins.
 
-import { type Body, HttpError, int, line, type People, type Slot } from './util';
+import { type Body, HttpError, int, isRealDay, line, type People, type Slot } from './util';
 
 const num = (v: unknown, min: number, max: number) => {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw new HttpError(400, 'Bad request');
   return v;
 };
 /** an optional day, as YYYY-MM-DD */
-const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+const day = (v: unknown) => (isRealDay(v) ? v : null);
 const kindOf = (v: unknown) => (v === 'been' ? 'been' : 'want');
 
 export class Travel {

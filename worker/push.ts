@@ -127,11 +127,16 @@ export class Push {
         const endpoint = typeof s?.endpoint === 'string' ? s.endpoint : '';
         const p256dh = typeof s?.keys?.p256dh === 'string' ? s.keys.p256dh : '';
         const auth = typeof s?.keys?.auth === 'string' ? s.keys.auth : '';
-        if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100)
+        if (!knownPushHost(endpoint) || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100)
           throw new HttpError(400, 'Bad subscription');
         this.sql.exec(
           `INSERT OR REPLACE INTO push_subs (endpoint, slot, p256dh, auth, created) VALUES (?, ?, ?, ?, ?)`,
           endpoint, me, p256dh, auth, Date.now(),
+        );
+        // a handful of phones and browsers each is plenty: let the oldest go
+        this.sql.exec(
+          `DELETE FROM push_subs WHERE slot = ? AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE slot = ? ORDER BY created DESC LIMIT 5)`,
+          me, me,
         );
         break;
       }
@@ -156,6 +161,16 @@ export class Push {
     const payload = enc.encode(JSON.stringify(note));
     const results = await Promise.all(
       subs.map(async (sub) => {
+        let body: Uint8Array;
+        try {
+          body = await encryptPayload(sub, payload);
+        } catch (e) {
+          // its keys can't be used: it would fail every time, so forget it
+          console.warn('push keys unusable', e);
+          this.sql.exec(`DELETE FROM push_subs WHERE endpoint = ?`, sub.endpoint);
+          return false;
+        }
+        if (!knownPushHost(sub.endpoint)) return false;
         try {
           const res = await fetch(sub.endpoint, {
             method: 'POST',
@@ -167,7 +182,7 @@ export class Push {
               Urgency: 'normal',
               ...(note.tag ? { Topic: note.tag.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'note' } : {}),
             },
-            body: await encryptPayload(sub, payload),
+            body,
           });
           // the phone turned notifications off or the app was removed: forget it
           if (res.status === 404 || res.status === 410) this.sql.exec(`DELETE FROM push_subs WHERE endpoint = ?`, sub.endpoint);
@@ -181,4 +196,22 @@ export class Push {
     );
     return results.filter(Boolean).length;
   }
+}
+
+/** only the phone makers' own push services (Apple, Google, Mozilla, Microsoft) get our notes */
+function knownPushHost(endpoint: string) {
+  let u: URL;
+  try {
+    u = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'https:') return false;
+  const h = u.hostname;
+  return (
+    h === 'push.apple.com' || h.endsWith('.push.apple.com') ||
+    h === 'fcm.googleapis.com' || h === 'android.googleapis.com' ||
+    h.endsWith('.push.services.mozilla.com') ||
+    h.endsWith('.notify.windows.com')
+  );
 }

@@ -158,6 +158,8 @@ export class Sky {
     this.layout();
     this.loop();
     await this.refresh(true);
+    // closed again while the stars were loading: don't keep checking in the background
+    if (!this.isOpen) return;
     clearInterval(this.timer);
     this.timer = window.setInterval(() => !document.hidden && !this.busy && this.refresh(), 10_000);
   }

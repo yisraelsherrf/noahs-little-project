@@ -135,7 +135,7 @@ export class TravelCard extends SharedCard<TravelState> {
       ${this.head('<p class="muted">A stamp for every place we’ve been together.</p>')}
       ${this.errorHtml()}
       <div class="pass">
-        <div class="pass-top"><b>Our passport</b><span>${s.people.a ?? ''}${s.people.a && s.people.b ? ' & ' : ''}${s.people.b ?? ''}</span></div>
+        <div class="pass-top"><b>Our passport</b><span>${esc(s.people.a ?? '')}${s.people.a && s.people.b ? ' &amp; ' : ''}${esc(s.people.b ?? '')}</span></div>
         <div class="pass-nums">
           <span><b>${been.length}</b>${been.length === 1 ? 'place' : 'places'}</span>
           <span><b>${countries.size}</b>${countries.size === 1 ? 'country' : 'countries'}</span>

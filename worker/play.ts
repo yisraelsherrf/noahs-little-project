@@ -412,6 +412,7 @@ export class Play {
   async addSnap(req: Request) {
     const type = req.headers.get('content-type') ?? '';
     if (type !== 'image/jpeg') throw new HttpError(400, 'That picture could not be read');
+    if (Number(req.headers.get('content-length') ?? 0) > 500_000) throw new HttpError(413, 'That picture is too big');
     const data = await req.arrayBuffer();
     if (!data.byteLength || data.byteLength > 500_000) throw new HttpError(413, 'That picture is too big');
     const key = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');

@@ -2,13 +2,13 @@
 // theirs, and leave a heart on it.
 
 import { dayNumber, promptForDay } from '../src/shared/stories';
-import { type Body, HttpError, other, type People, type Row, type Slot, text } from './util';
+import { type Body, HttpError, isRealDay, other, type People, type Row, type Slot, text } from './util';
 
 const MAX_STORY = 1500;
 
 function dayOf(v: unknown) {
   const s = String(v ?? '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new HttpError(400, 'Bad day');
+  if (!isRealDay(s)) throw new HttpError(400, 'Bad day');
   // today where you are can be a day ahead of or behind the server; nothing from the future though
   const today = Math.floor(Date.now() / 86_400_000);
   const n = dayNumber(s);
@@ -76,7 +76,8 @@ export class Stories {
   private state(me: Slot, today: string) {
     today = dayOf(today);
     const days = this.sql
-      .exec(`SELECT DISTINCT day FROM stories WHERE day != ? ORDER BY day DESC LIMIT 40`, today)
+      // a day ahead somewhere else isn't "past" yet here
+      .exec(`SELECT DISTINCT day FROM stories WHERE day < ? ORDER BY day DESC LIMIT 40`, today)
       .toArray()
       .map((r) => r.day as string);
     const rows = this.sql

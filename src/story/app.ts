@@ -700,6 +700,8 @@ export class StoryApp {
 
   /** the two of you reached a place on the map */
   private arrive(id: string) {
+    // something else came up on the way (a card, the sky, another place): stay put
+    if (this.scene !== 'town' || this.busy || this.panels.isOpen || this.sky.isOpen || this.globe.isOpen) return;
     const tag = TOWN_SIDES[this.side].spots.find((s) => s.id === id);
     const at = (tag && (tag.hit ?? tag.at)) ?? this.walkers.doorOf(id) ?? TOWN_SIDES[this.side].focus;
     if (id === 'cafe') {
