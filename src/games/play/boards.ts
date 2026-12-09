@@ -2,6 +2,7 @@
 // jigsaw, our island, and the escape room.
 
 import { battle } from './battle';
+import { tiles } from './tiles';
 import { LOCKS } from '../../shared/escape';
 import { esc } from '../base';
 import { type Any, type Ctx, type Game } from './core';
@@ -213,4 +214,4 @@ const escape: Game = {
   },
 };
 
-export const BOARD_GAMES: Game[] = [memory, battle, word, jigsaw, island, escape];
+export const BOARD_GAMES: Game[] = [tiles, memory, battle, word, jigsaw, island, escape];

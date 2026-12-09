@@ -9,6 +9,7 @@ import {
   AWARDS, BUSINESS_COUNT, DOODLES, EXCUSES, FIVES, HOME, HUNTS, RANKS, RATHER, RESTAURANT, STORY_OPENERS, THIS_THAT, WHO_SAID, WORDS,
 } from '../src/shared/decks';
 import { LOCKS } from '../src/shared/escape';
+import { arrange, cost, FIRST_MOVE, TILES } from '../src/shared/tiles';
 import { type Body, HttpError, int, line, other, type People, type Row, type Slot, text } from './util';
 
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -66,12 +67,12 @@ const DUO: Record<string, { cards: number; check: (v: unknown) => unknown }> = {
   hunt: { cards: HUNTS.length, check: snap },
 };
 const RELAY = ['truths', 'closeup', 'finish', 'pict', 'story'];
-const BOARD = ['memory', 'battle', 'word', 'jigsaw', 'island', 'golf', 'escape'];
+const BOARD = ['memory', 'battle', 'word', 'jigsaw', 'island', 'golf', 'escape', 'tiles'];
 const LABEL: Record<string, string> = {
   thisthat: 'This or that', rather: 'Would you rather', rps: 'Rock paper scissors', rank: 'Rank and reveal', awards: 'Our awards show', whosaid: 'Who said it?',
   excuse: 'Excuse generator', business: 'Ridiculous business', restaurant: 'Our restaurant', home: 'Dream home', doodle: 'Doodle duel', hunt: 'Photo scavenger hunt',
   truths: 'Two truths and a lie', closeup: 'Extreme close-up', finish: 'Finish my drawing', pict: 'Doodle telephone', story: 'One sentence at a time',
-  memory: 'Memory match', battle: 'Sea battle', word: 'Word duel', golf: 'Mini golf',
+  memory: 'Memory match', battle: 'Sea battle', word: 'Word duel', golf: 'Mini golf', tiles: 'Tile rummy',
 };
 
 const SHIPS = [4, 3, 3, 2, 2];
@@ -165,6 +166,10 @@ export class Play {
         return { first: turn, s: { a: [], b: [] } };
       case 'escape':
         return { first: turn, stage: 0, tries: 0, start: Date.now(), end: null };
+      case 'tiles': {
+        const pool = shuffled([...Array(TILES).keys()]);
+        return { first: turn, turn, racks: { a: pool.splice(0, 14), b: pool.splice(0, 14) }, pool, table: [], melded: { a: false, b: false }, moves: 0, passes: 0, last: [], winner: null };
+      }
     }
     throw new HttpError(400, 'Unknown game');
   }
@@ -395,6 +400,59 @@ export class Play {
         }
         break;
       }
+      // ----- tile rummy -----
+      case 'tiles/draw': {
+        if (st.turn !== me) throw new HttpError(409, "It's not your turn yet");
+        st.moves++;
+        st.last = [];
+        if (st.pool.length) {
+          st.racks[me].push(st.pool.pop());
+          st.passes = 0;
+        } else if (++st.passes >= 2) {
+          // nothing left to draw and neither of you can move: the lighter rack wins
+          const left = (s: Slot) => (st.racks[s] as number[]).reduce((n, t) => n + cost(t), 0);
+          st.winner = left('a') === left('b') ? 'draw' : left('a') < left('b') ? 'a' : 'b';
+          return this.done(g.id, st, fresh);
+        }
+        st.turn = them;
+        break;
+      }
+      case 'tiles/play': {
+        if (st.turn !== me) throw new HttpError(409, "It's not your turn yet");
+        const raw = Array.isArray(body.table) ? (body.table as unknown[]) : [];
+        const table = raw.map((gr) => (Array.isArray(gr) ? gr.map(int) : []));
+        const flat = table.flat();
+        if (flat.length > TILES || flat.some((t) => t < 0 || t >= TILES) || new Set(flat).size !== flat.length) throw new HttpError(400, 'Those tiles are in a tangle');
+        const before: number[] = (st.table as number[][]).flat();
+        const rack: number[] = st.racks[me];
+        const added = flat.filter((t) => !before.includes(t));
+        if (before.some((t) => !flat.includes(t)) || added.some((t) => !rack.includes(t))) throw new HttpError(409, 'The table changed. Have another look!');
+        if (!added.length) throw new HttpError(400, 'Put a tile down, or draw one');
+        const groups = table.map((gr) => arrange(gr));
+        if (groups.some((gr) => !gr)) throw new HttpError(400, "One of the groups isn't a run or a set yet");
+        if (!st.melded[me]) {
+          // the first move: your own tiles only, worth thirty or more
+          const same = (x: number[], y: number[]) => x.length === y.length && x.every((t) => y.includes(t));
+          let points = 0;
+          for (const gr of groups) {
+            if (gr!.tiles.every((t) => added.includes(t))) points += gr!.points;
+            else if (!(st.table as number[][]).some((old) => same(old, gr!.tiles))) throw new HttpError(400, 'For your first move, leave the tiles on the table as they are');
+          }
+          if (points < FIRST_MOVE) throw new HttpError(400, `Your first move needs ${FIRST_MOVE} points. That was ${points}`);
+          st.melded[me] = true;
+        }
+        st.table = groups.map((gr) => gr!.tiles);
+        st.racks[me] = rack.filter((t) => !added.includes(t));
+        st.last = added;
+        st.moves++;
+        st.passes = 0;
+        if (!st.racks[me].length) {
+          st.winner = me;
+          return this.done(g.id, st, fresh);
+        }
+        st.turn = them;
+        break;
+      }
       default:
         throw new HttpError(404, 'Not found');
     }
@@ -445,6 +503,7 @@ export class Play {
       case 'pict': return !st.drawing ? null : st.guess == null ? guesser : st.first;
       case 'story': return st.lines.length ? other(st.lines[st.lines.length - 1].by) : null;
       case 'memory': return st.found.some(Boolean) || st.flip.length ? st.turn : null;
+      case 'tiles': return st.moves ? st.turn : null;
       case 'battle': return st.fleet.a && st.fleet.b ? (st.shots.a.length + st.shots.b.length ? st.turn : null) : st.fleet.a ? 'b' : st.fleet.b ? 'a' : null;
       case 'word': case 'golf': {
         const fin = (s: Slot) => (kind === 'golf' ? st.s[s].length >= HOLES : st.g[s].length >= 6 || st.g[s].includes(FIVES[st.p]));
@@ -546,6 +605,14 @@ export class Play {
         }
         case 'golf':
           game = { ...head, mine: st.s[me], theirs: g.over || st.s[me].length >= HOLES ? st.s[them] : st.s[them].slice(0, st.s[me].length), theirCount: st.s[them].length };
+          break;
+        case 'tiles':
+          game = {
+            ...head, turn: st.turn, table: st.table, rack: st.racks[me], theirCount: st.racks[them].length, pool: st.pool.length, melded: st.melded[me],
+            moves: st.moves, last: st.last, winner: st.winner,
+            // hands are shown once it's over
+            theirs: g.over ? st.racks[them] : null,
+          };
           break;
         case 'escape':
           game = { ...head, stage: st.stage, tries: st.tries, start: st.start, end: st.end, first: st.first };
