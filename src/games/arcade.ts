@@ -17,7 +17,10 @@ export class ArcadeCard extends SharedCard<ArcadeState> {
   /** the last move we've already shown dropping in */
   private shownLast = new Map<GameKind, string>();
 
-  protected reset() {}
+  protected reset() {
+    const pick = GAMES.find((g) => g.kind === this.section);
+    if (pick) this.kind = pick.kind;
+  }
   protected extraKey() {
     return this.kind;
   }

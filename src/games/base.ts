@@ -31,8 +31,12 @@ export abstract class SharedCard<S extends { people: People }> {
     });
   }
 
+  /** which part of the card to show first (when opened from a spot inside a place) */
+  protected section: string | undefined;
+
   /** open the card (asking who you are first, the first time on this device) */
-  open() {
+  open(section?: string) {
+    this.section = section;
     this.panels.open('<div class="guess" data-card></div>');
     this.root = this.panels.el.querySelector<HTMLElement>('[data-card]');
     this.state = null;

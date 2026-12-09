@@ -1,5 +1,6 @@
-// Ties the storybook together: the town map, the café, moving between
-// places, day and evening, and the little cards that pop up.
+// Ties the storybook together: the town map, the café and the rooms inside
+// the other places, moving between them, day and evening, and the little
+// cards that pop up.
 
 import { ArcadeCard } from '../games/arcade';
 import type { SharedCard } from '../games/base';
@@ -16,13 +17,29 @@ import { SongsCard } from '../games/songs';
 import { StoryCard } from '../games/story';
 import { Panels } from '../ui/panels';
 import { CAFE_FRONT, CAFE_INSIDE } from './cafe';
+import { ROOMS, SAYINGS } from './rooms';
 import { preload, Stage, TALL, type SceneDef } from './stage';
 import { Walkers } from './town';
 import { TOWN_SIDES } from './town-sides';
 
-const SCENES: Record<string, SceneDef> = { town: TOWN_SIDES[0], 'cafe-front': CAFE_FRONT, 'cafe-inside': CAFE_INSIDE };
-const PARENT: Record<string, string> = { 'cafe-front': 'town', 'cafe-inside': 'cafe-front' };
-const BACK_LABEL: Record<string, string> = { 'cafe-front': 'Town', 'cafe-inside': 'Outside' };
+const SCENES: Record<string, SceneDef> = {
+  town: TOWN_SIDES[0],
+  'cafe-front': CAFE_FRONT,
+  'cafe-inside': CAFE_INSIDE,
+  ...Object.fromEntries(Object.values(ROOMS).map((r) => [r.id, r])),
+};
+const PARENT: Record<string, string> = {
+  'cafe-front': 'town',
+  'cafe-inside': 'cafe-front',
+  ...Object.fromEntries(Object.values(ROOMS).map((r) => [r.id, 'town'])),
+};
+const BACK_LABEL: Record<string, string> = {
+  'cafe-front': 'Town',
+  'cafe-inside': 'Outside',
+  ...Object.fromEntries(Object.values(ROOMS).map((r) => [r.id, 'Town'])),
+};
+
+const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
 const COMING_SOON: Record<string, string> = {
   ferry: 'The ferry will take you on a little welcome tour soon ⛴️',
@@ -80,6 +97,8 @@ export class StoryApp {
   side = 0;
   private busy = false;
   private nightOverride: number | null = null;
+  /** the place on the map we went into, so going back steps out of its door */
+  private cameFrom = 'cafe';
 
   constructor(root: HTMLElement) {
     this.stage = new Stage(root);
@@ -243,8 +262,8 @@ export class StoryApp {
     await this.stage.diveInto(SCENES[leaving].focus);
     await this.show(parent);
     if (parent === 'town') {
-      // step back out of the café door and zoom out over the town
-      const door = this.walkers.doorOf('cafe')!;
+      // step back out of the door we came in by and zoom out over the town
+      const door = this.walkers.doorOf(this.cameFrom) ?? this.walkers.doorOf('cafe')!;
       this.walkers.attach(TOWN_SIDES[this.side].walk!, { x: door.x + 0.01, y: door.y + 0.02 * TALL.share });
       await this.stage.reveal({ at: door, zoom: 2.4, to: { x: door.x + 0.04, y: door.y + 0.06 * TALL.share } });
     } else {
@@ -262,27 +281,39 @@ export class StoryApp {
     if (this.busy || this.panels.isOpen) return;
     if (this.scene === 'town') {
       this.dismissHint();
+      // fetch the room's picture while the two of you walk over
+      const room = id === 'cafe' ? CAFE_FRONT : ROOMS[id];
+      if (room) preload(room.day);
       this.walkers.walkTo(id, () => this.arrive(id));
       return;
     }
     if (this.scene === 'cafe-front' && id === 'enter') {
-      this.go('cafe-inside', { at: { x: 0.532, y: 0.66 } });
+      const door = CAFE_FRONT.spots[0];
+      this.go('cafe-inside', { at: door.hit ?? door.at });
       return;
     }
     if (this.scene === 'cafe-inside') {
       this.cards[id]?.open();
+      return;
     }
+    // inside a place: "post:write" opens the post office on its writing page
+    const [card, section] = id.split(':');
+    if (card === 'say') this.toast(pick(SAYINGS[section] ?? ['✨']));
+    else this.places[card]?.open(section);
   }
 
   /** the two of you reached a place on the map */
   private arrive(id: string) {
+    const tag = TOWN_SIDES[this.side].spots.find((s) => s.id === id);
+    const at = (tag && (tag.hit ?? tag.at)) ?? this.walkers.doorOf(id) ?? TOWN_SIDES[this.side].focus;
     if (id === 'cafe') {
-      const tag = TOWN_SIDES[this.side].spots.find((s) => s.id === 'cafe')!;
-      this.go('cafe-front', { at: tag.hit ?? tag.at });
-    } else if (this.places[id]) {
-      this.places[id].open();
+      this.cameFrom = id;
+      this.go('cafe-front', { at });
+    } else if (ROOMS[id]) {
+      this.cameFrom = id;
+      this.go(ROOMS[id].id, { at });
     } else if (id === 'fountain') {
-      this.toast(WISHES[Math.floor(Math.random() * WISHES.length)]);
+      this.toast(pick(WISHES));
     } else if (COMING_SOON[id]) {
       this.toast(COMING_SOON[id]);
     }

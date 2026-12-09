@@ -34,7 +34,7 @@ export class PostCard extends SharedCard<LettersState> {
   private sentNote = false;
 
   protected reset() {
-    this.tab = 'mailbox';
+    this.tab = (['mailbox', 'write', 'sent'] as const).find((t) => t === this.section) ?? 'mailbox';
     this.reading = null;
     this.sealing = false;
     this.sentNote = false;

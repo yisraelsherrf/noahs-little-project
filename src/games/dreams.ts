@@ -21,7 +21,7 @@ export class DreamsCard extends SharedCard<State> {
   private removing: number | null = null;
 
   protected reset() {
-    this.kind = 'place';
+    this.kind = KINDS.find((k) => k.kind === this.section)?.kind ?? 'place';
     this.beam = null;
     this.removing = null;
   }

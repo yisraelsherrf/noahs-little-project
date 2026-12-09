@@ -39,7 +39,7 @@ export class HouseCard extends SharedCard<HouseState> {
   }
 
   protected reset() {
-    this.view = 'home';
+    this.view = (['jar', 'tray'] as const).find((v) => v === this.section) ?? 'home';
     this.slip = null;
     this.saidDone = false;
     this.removing = null;
@@ -87,7 +87,7 @@ export class HouseCard extends SharedCard<HouseState> {
     if (this.view === 'jar') return this.jarHtml(s);
     if (this.view === 'tray') return this.trayHtml(s);
     return `
-      ${this.head('<p class="muted">The inside is still being painted. These are already here:</p>')}
+      ${this.head('<p class="muted">What shall we open?</p>')}
       ${this.errorHtml()}
       <div class="choice">
         <button class="btn" data-go="jar">🫙 The date jar</button>
