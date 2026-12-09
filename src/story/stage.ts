@@ -330,6 +330,19 @@ export class Stage {
     if (!same) this.drawDreams();
   }
 
+  /** a shooting star streaks across the evening sky */
+  shootingStar() {
+    const sky = this.def?.night ? DREAM_SKY[this.def.id] : undefined;
+    if (!sky || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const s = el('i', 'shooting-star', this.fxNight);
+    // start somewhere along the top of the visible sky and fall down to one side
+    const left = Math.random() < 0.5;
+    s.style.left = `${(sky.x + sky.w * (left ? 0.15 + Math.random() * 0.3 : 0.55 + Math.random() * 0.3)) * 100}%`;
+    s.style.top = `${(sky.y + sky.h * Math.random() * 0.5) * 100}%`;
+    s.style.setProperty('--dir', left ? '1' : '-1');
+    s.addEventListener('animationend', () => s.remove());
+  }
+
   private drawDreams() {
     this.fxNight.querySelector('.dream-sky')?.remove();
     const sky = this.def?.night ? DREAM_SKY[this.def.id] : undefined;

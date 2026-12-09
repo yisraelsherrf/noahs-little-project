@@ -300,6 +300,12 @@ export class StoryApp {
     this.loadPeople();
     this.refreshTown();
     setInterval(() => this.applyTime(false), 60_000);
+    // now and then a shooting star over the town in the evening
+    const shoot = () => {
+      if (this.scene === 'town' && this.night() > 0.5 && !document.hidden && !this.busy) this.stage.shootingStar();
+      setTimeout(shoot, 26_000 + Math.random() * 34_000);
+    };
+    setTimeout(shoot, 9000);
     // keep the signs around town fresh while the app is open
     setInterval(() => !document.hidden && this.refreshTown(), 90_000);
     document.addEventListener('visibilitychange', () => !document.hidden && this.refreshTown());
@@ -492,6 +498,9 @@ export class StoryApp {
       marks[at.spot] ??= SIGN[w];
     }
     this.stage.setMarks(marks);
+    // and a little number on the app's icon on the Home Screen
+    const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    (waiting.length ? nav.setAppBadge?.(waiting.length) : nav.clearAppBadge?.())?.catch(() => {});
   }
 
   /** check what's new around town: the signs on the places and the dream stars */
@@ -627,8 +636,8 @@ export class StoryApp {
   private spot(id: string, quiet = false) {
     if (this.busy || this.panels.isOpen || this.sky.isOpen || this.globe.isOpen) return;
     if (id.startsWith('dream:')) return this.dreamStar(Number(id.slice(6)));
-    if (!quiet && id !== 'enter') sound.play('tap');
     if (this.scene === 'town') {
+      if (!quiet) sound.play('tap');
       this.dismissHint();
       // fetch the room's picture while the two of you walk over
       const room = id === 'cafe' ? CAFE_FRONT : FRONTS[id];
@@ -647,7 +656,10 @@ export class StoryApp {
     }
     // inside a place: "post:write" opens the post office on its writing page
     const [card, section] = id.split(':');
-    if (card === 'say') this.toast(pick(SAYINGS[section] ?? ['✨']));
+    if (card === 'say') {
+      sound.play('tap');
+      this.toast(pick(SAYINGS[section] ?? ['✨']));
+    }
     else if (id === 'lighthouse:lamp') this.sendLight();
     else if (id === 'lighthouse:sky' && me()) {
       // put your eye to the telescope

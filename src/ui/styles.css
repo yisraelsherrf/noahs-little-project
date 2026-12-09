@@ -137,9 +137,12 @@ body { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; 
 .sheet h2 { margin: 4px 0 4px; font-size: 24px; font-weight: 600; }
 .sheet-icon { font-size: 40px; }
 .sheet-close {
-  position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border-radius: 50%; border: 0;
-  background: #f1e9de; color: var(--soft); font-size: 16px; cursor: pointer;
+  position: absolute; top: 12px; right: 12px; z-index: 4; width: 34px; height: 34px; border-radius: 50%; border: 0;
+  background: #f1e9de; color: var(--soft); font-size: 15px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease-out, background-color 0.12s ease-out;
 }
+.sheet-close::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
+.sheet-close:active { transform: scale(0.92); background: #e9dfd2; }
 .muted { color: var(--soft); margin: 4px 0 14px; }
 .tiny { font-size: 12.5px; }
 .btn {
