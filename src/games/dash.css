@@ -75,3 +75,24 @@
 .dash .sw.on { background: var(--coral); }
 
 .ds-year { margin-top: 8px; }
+
+/* everything else folds away into one quiet list */
+.dash > .ds-list, .dash > .ds-calm { margin-top: 4px; }
+.ds-t small { display: block; margin-top: 1px; font-size: 12.5px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-folds { margin-top: 14px; background: #fff; border-radius: 18px; box-shadow: 0 1px 0 rgba(58, 51, 80, 0.06), 0 6px 18px rgba(58, 51, 80, 0.06); overflow: hidden; }
+.ds-folds details + details { box-shadow: inset 0 1px 0 rgba(58, 51, 80, 0.07); }
+.ds-folds summary { list-style: none; min-height: 52px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; touch-action: manipulation; font-weight: 550; }
+.ds-folds summary::-webkit-details-marker { display: none; }
+.ds-folds summary:active { background: rgba(58, 51, 80, 0.05); }
+.ds-folds summary:focus-visible { outline: 2px solid var(--coral); outline-offset: -2px; }
+.ds-hint { flex: none; color: var(--soft); font-size: 13.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.ds-chev { flex: none; color: var(--soft); font-size: 20px; transition: transform 0.2s ease-out; }
+details[open] > summary .ds-chev { transform: rotate(90deg); }
+.ds-in { padding: 2px 10px 12px; }
+.ds-in .ds-list.in, .ds-in .ds-board, .ds-in .menu-pop { background: #faf7f2; box-shadow: none; }
+.ds-in .ds-us div { background: #faf7f2; box-shadow: none; }
+.ds-in .ds-us + .ds-list { margin-top: 8px; }
+.ds-in .ds-moods button { background: #faf7f2; }
+.ds-in .ds-moods button.on { background: #fff1e6; }
+.ds-in .ds-fine { margin: 8px 2px 0; }
+@media (prefers-reduced-motion: reduce) { .ds-chev { transition: none; } }

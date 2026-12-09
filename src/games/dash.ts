@@ -64,7 +64,7 @@ export class DashCard extends SharedCard<Overview> {
     return api.overview.get(slot, localDay());
   }
   protected extraKey() {
-    return [this.pupOut(), localStorage.getItem('olw.dream.skip')];
+    return [this.pupOut()];
   }
 
   protected html(s: Overview) {
@@ -75,14 +75,7 @@ export class DashCard extends SharedCard<Overview> {
     const seen = s.them.seenAt ? `${them} was here ${ago(s.them.seenAt)}` : `Waiting for ${them} to drop by`;
 
     // a gentle reminder to write last night's dream down, with the one before it
-    const nudge =
-      !s.dream.today && localStorage.getItem('olw.dream.skip') !== localDay()
-        ? `<div class="ds-dream">
-             <p class="ds-dream-q">🌙 Did you dream last night?</p>
-             ${s.dream.last ? `<p class="ds-dream-last">Last one you wrote: <i>${esc(s.dream.last.title || s.dream.last.text)}</i></p>` : ''}
-             <div class="ds-dream-row"><button class="ds-mini primary" data-act="dream">Write it down</button><button class="ds-mini" data-skip>Not today</button></div>
-           </div>`
-        : '';
+    const nudge = !s.dream.today && localStorage.getItem('olw.dream.skip') !== localDay();
 
     const WAIT: Record<string, [string, string]> = {
       guess: ['🎲', `${them} answered in Guess my answer`],
@@ -96,29 +89,34 @@ export class DashCard extends SharedCard<Overview> {
       advent: ['🎄', "Today's December door"],
     };
     const waiting = s.waiting.filter((w) => WAIT[w]);
-    const wait = waiting.length
-      ? `<section><h3>Waiting for you</h3><div class="ds-list">${waiting
-          .map((w) => `<button class="ds-row" data-wait="${w}"><span class="ds-i">${WAIT[w][0]}</span><span class="ds-t">${WAIT[w][1]}</span><span class="ds-go" aria-hidden="true">›</span></button>`)
-          .join('')}</div></section>`
-      : `<p class="ds-calm">✨ Nothing waiting. You're all caught up.</p>`;
+    const row = (attr: string, icon: string, text: string, sub = '') =>
+      `<button class="ds-row" ${attr}><span class="ds-i">${icon}</span><span class="ds-t">${text}${sub ? `<small>${sub}</small>` : ''}</span><span class="ds-go" aria-hidden="true">›</span></button>`;
+    const rows = [
+      ...waiting.map((w) => row(`data-wait="${w}"`, WAIT[w][0], WAIT[w][1])),
+      nudge ? row('data-act="dream"', '🌙', 'Did you dream last night?', s.dream.last ? `Last one: ${esc(s.dream.last.title || s.dream.last.text)}` : 'Write it down before it fades') : '',
+    ].filter(Boolean);
+    const wait = rows.length ? `<div class="ds-list">${rows.join('')}</div>` : `<p class="ds-calm">✨ Nothing waiting. You're all caught up.</p>`;
+
+    /** one line that opens: its name, a quiet hint of what's inside, and the inside */
+    const fold = (id: string, icon: string, name: string, hint: string, body: string) =>
+      `<details data-id="${id}"><summary><span class="ds-i">${icon}</span><span class="ds-t">${name}</span><span class="ds-hint">${hint}</span><span class="ds-chev" aria-hidden="true">›</span></summary><div class="ds-in">${body}</div></details>`;
 
     const dog = esc(s.pup ?? 'the dog');
-    const quick = `<section><div class="ds-quick">
-        <button data-act="light"><span>💛</span>Send a light</button>
-        <button data-act="dream"><span>🌙</span>Log a dream</button>
-        <button data-act="letter"><span>✒️</span>Write a letter</button>
-        <button data-act="wish"><span>⭐</span>Make a wish</button>
-        <button data-act="pup" class="wide"><span>${this.pupOut() ? '🏠' : '🐶'}</span>${this.pupOut() ? `Send ${dog} home` : `Call ${dog}`}</button>
-      </div></section>`;
+    const out = this.pupOut();
+    const quick = `<div class="ds-list in">
+        ${row('data-act="light"', '💛', 'Send a light')}
+        ${row('data-act="dream"', '🌙', 'Log a dream')}
+        ${row('data-act="letter"', '✒️', 'Write a letter')}
+        ${row('data-act="wish"', '⭐', 'Make a wish')}
+        ${row('data-act="pup"', out ? '🏠' : '🐶', out ? `Send ${dog} home` : `Call ${dog}`)}
+      </div>`;
 
-    const away = s.away.length
-      ? `<section><h3>While you were away</h3><div class="ds-list">${s.away
-          .map(
-            (a, i) =>
-              `<button class="ds-row" ${a.go && AWAY_AT[a.go] ? `data-away="${i}"` : 'disabled'}><span class="ds-i">${a.icon}</span><span class="ds-t">${a.plain ? '' : `${them} `}${esc(a.text)}</span><span class="ds-when">${ago(a.at)}</span></button>`,
-          )
-          .join('')}</div></section>`
-      : '';
+    const away = `<div class="ds-list in">${s.away
+      .map(
+        (a, i) =>
+          `<button class="ds-row" ${a.go && AWAY_AT[a.go] ? `data-away="${i}"` : 'disabled'}><span class="ds-i">${a.icon}</span><span class="ds-t">${a.plain ? '' : `${them} `}${esc(a.text)}</span><span class="ds-when">${ago(a.at)}</span></button>`,
+      )
+      .join('')}</div>`;
 
     const tm = s.mood.them;
     const bits = [
@@ -127,25 +125,32 @@ export class DashCard extends SharedCard<Overview> {
       s.them.trip ? `<li><span>🧳</span>Wants to go to <b>${esc(s.them.trip)}</b></li>` : '',
       s.them.dream ? `<li><span>🌙</span>Last dreamt${s.them.dream.title ? ` <b>${esc(s.them.dream.title)}</b>` : ' something'}</li>` : '',
     ].filter(Boolean);
-    const board = `<section><h3>${them}'s board</h3>${bits.length ? `<ul class="ds-board">${bits.join('')}</ul>` : `<p class="ds-calm">Quiet for now. ${them}'s wishes, trips and dreams show up here.</p>`}</section>`;
+    const board = bits.length ? `<ul class="ds-board">${bits.join('')}</ul>` : `<p class="ds-fine">Quiet for now. ${them}'s wishes, trips and dreams show up here.</p>`;
 
     const mine = s.mood.me?.m;
-    const mood = `<section><h3>How are you feeling?</h3><div class="ds-moods">${(Object.keys(MOODS) as Mood[])
+    const mood = `<div class="ds-moods">${(Object.keys(MOODS) as Mood[])
       .map((m) => `<button data-mood="${m}" class="${m === mine ? 'on' : ''}" aria-pressed="${m === mine}"><span>${MOODS[m][0]}</span>${MOODS[m][1]}</button>`)
-      .join('')}</div><p class="ds-fine">${them} sees it on their board, and in the windows of the beach house.</p></section>`;
+      .join('')}</div><p class="ds-fine">${them} sees it on their board, and in the windows of the beach house.</p>`;
 
     const u = s.us;
-    const us = `<section><h3>The two of you</h3><div class="ds-us">
+    const us = `<div class="ds-us">
         <div><b>${u.scores.me}–${u.scores.them}</b><span>games won</span></div>
         <div><b>${u.wishes.done}/${u.wishes.all}</b><span>wishes come true</span></div>
         <div><b>${u.places}</b><span>places been</span></div>
         <div><b>${u.letters}</b><span>letters</span></div>
-      </div><div class="ds-list ds-year"><button class="ds-row" data-act="year"><span class="ds-i">📖</span><span class="ds-t">Our year so far</span><span class="ds-go" aria-hidden="true">›</span></button></div></section>`;
+      </div><div class="ds-list in">${row('data-act="year"', '📖', 'Our year so far')}</div>`;
 
     return `<div class="dash">
       <div class="ds-head"><h2>${hello}, ${my}</h2><p>${seen}</p></div>
-      ${nudge}${wait}${quick}${away}${board}${mood}${us}
-      <section><h3>Settings</h3><div data-settings></div></section>
+      ${wait}
+      <div class="ds-folds">
+        ${fold('quick', '⚡', 'Quick actions', '', quick)}
+        ${s.away.length ? fold('away', '👀', 'While you were away', String(s.away.length), away) : ''}
+        ${fold('board', tm ? MOODS[tm.m][0] : '💭', `${them}'s board`, tm ? MOODS[tm.m][1] : '', board)}
+        ${fold('mood', mine ? MOODS[mine][0] : '🙂', 'How are you feeling?', mine ? MOODS[mine][1] : '', mood)}
+        ${fold('us', '🤍', 'The two of you', `${u.scores.me}–${u.scores.them}`, us)}
+        ${fold('settings', '⚙️', 'Settings', '', '<div data-settings></div>')}
+      </div>
     </div>${this.errorHtml()}`;
   }
 
@@ -160,10 +165,6 @@ export class DashCard extends SharedCard<Overview> {
     this.on('[data-away]', (el) => {
       const a = s.away[Number(el.dataset.away)];
       if (a?.go) this.onGo(AWAY_AT[a.go]);
-    });
-    this.on('[data-skip]', () => {
-      localStorage.setItem('olw.dream.skip', localDay());
-      this.render();
     });
     this.on('[data-mood]', (el) => {
       const m = el.dataset.mood as Mood;
