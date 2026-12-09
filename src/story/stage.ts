@@ -856,13 +856,13 @@ export class Stage {
     const want = this.tx;
     this.clamp();
     const lost = want - this.tx;
-    if (lost && this.turnable && !this.pinch && !this.animating) this.setOver(this.over + lost * 0.5);
+    if (lost && this.turnable && !this.pinch && !this.animating) this.setOver(this.over + lost * 0.38);
     this.apply();
   }
 
   /** how far past the edge you slide before the town turns */
   private get turnDistance() {
-    return Math.min(110, this.vw * 0.22);
+    return Math.min(180, this.vw * 0.42);
   }
 
   private setOver(v: number) {
@@ -909,8 +909,8 @@ export class Stage {
     if (d.moved) {
       // a swipe turns the page: a quick flick, or a slide that's a good way along
       if (this.turnable && this.over && !this.animating) {
-        const flick = performance.now() - d.t < 120 && Math.abs(this.vx) > 450 && Math.sign(this.vx) === Math.sign(this.over);
-        if (flick || Math.abs(this.over) > this.turnDistance * 0.35) {
+        const flick = performance.now() - d.t < 100 && Math.abs(this.vx) > 1100 && Math.abs(this.over) > this.turnDistance * 0.3 && Math.sign(this.vx) === Math.sign(this.over);
+        if (flick || Math.abs(this.over) > this.turnDistance * 0.6) {
           this.vx = this.vy = 0;
           return this.onEdgeTurn(this.over > 0 ? -1 : 1);
         }
