@@ -68,7 +68,9 @@ Rules:
 - Every sentence ends with proper punctuation.
 - Keep every detail they did say, even small or strange ones.
 - Write in the same language they spoke.
-- If it's very short, keep it short.`;
+- If it's very short, keep it short.
+
+Example of the story style. Said: "so um I was looking for my keys I think and then uh the the train came". Story: "I was looking for my keys, I think. Then the train came."`;
 
 /** the words of a text that carry meaning, lower-cased, without the little ones */
 const meaningful = (t: string) => (t.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).map((w) => w.replace(/'s$/, '')).filter((w) => w.length > 3);
@@ -79,7 +81,7 @@ const meaningful = (t: string) => (t.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? 
  */
 function onlyWhatWasSaid(story: string, said: string) {
   const known = new Set(meaningful(said));
-  return story
+  const kept = story
     .split(/\n{2,}/)
     .map((para) =>
       (para.match(/[^.!?…]+[.!?…]*["”']?\s*/g) ?? [para])
@@ -93,6 +95,7 @@ function onlyWhatWasSaid(story: string, said: string) {
     )
     .filter(Boolean)
     .join('\n\n');
+  return /[\p{L}\p{N}]$/u.test(kept) ? `${kept}.` : kept;
 }
 
 /** a spoken dream, tidied: key moments first, then their own words made easy to read */
