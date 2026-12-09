@@ -139,7 +139,8 @@ export class Push {
         if (typeof body.endpoint === 'string') this.sql.exec(`DELETE FROM push_subs WHERE endpoint = ? AND slot = ?`, body.endpoint, me);
         break;
       case '/test':
-        await this.send(me, { title: 'Our Little World', body: 'Notifications are on 💛', tag: 'test' }, origin);
+        // the iPhone adds "from <app name>" under the title by itself, so the title says what happened
+        await this.send(me, { title: '💛 Notifications are on', body: "You'll get a little ping whenever something is waiting for you.", tag: 'test' }, origin);
         break;
       default:
         throw new HttpError(404, 'Not found');

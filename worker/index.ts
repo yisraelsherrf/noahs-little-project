@@ -159,6 +159,8 @@ const MIGRATIONS = [
    CREATE INDEX IF NOT EXISTS plays_kind ON plays (kind, id);
    CREATE TABLE IF NOT EXISTS snaps (key TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, created INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS prizes (id INTEGER PRIMARY KEY AUTOINCREMENT, slot TEXT NOT NULL, prize INTEGER NOT NULL, at INTEGER NOT NULL);`,
+  // a different question for today's story
+  `CREATE TABLE IF NOT EXISTS story_swaps (day TEXT PRIMARY KEY, n INTEGER NOT NULL);`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -283,7 +285,7 @@ export class World extends DurableObject<Env> {
       if (area === 'push') return json(await this.push.post(sub, me, body, origin));
       if (area === 'lights') {
         const res = this.lights.post(sub, me, body);
-        if (res.fresh) this.notify(other(me), origin, (n) => ({ title: '💛', body: `${n} is thinking of you`, url: '/?at=lighthouse-inside', tag: 'light' }));
+        if (res.fresh) this.notify(other(me), origin, (n) => ({ title: `💛 ${n} is thinking of you`, body: 'A light from the lighthouse, just for you', url: '/?at=lighthouse-inside', tag: 'light' }));
         return json(res);
       }
       const done = (res: unknown) => {

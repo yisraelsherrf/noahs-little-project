@@ -189,6 +189,8 @@ const DUOS: Duo[] = [
   },
 ];
 
+const SWAP: Record<string, string> = { doodle: 'Something else to draw', hunt: 'Something else to find' };
+
 function html(d: Duo, c: Ctx) {
   const g = c.g;
   const both = g.theirs != null;
@@ -207,7 +209,8 @@ function html(d: Duo, c: Ctx) {
       <div class="du-wait"><span>🔒</span><b>Locked in!</b><small>Waiting for ${c.their}… they'll get a nudge.</small></div>
       <div class="du-reveal one ${wide ? 'wide' : ''}"><div class="du-side mine"><small>You</small>${d.show(g.mine, c, 'me')}</div></div>`;
   } else {
-    body = `${d.ask(c)}<p class="tiny muted du-status">${g.theirsIn ? `✓ ${c.their} has answered. Your turn!` : `${c.their} hasn't answered yet.`}</p>`;
+    const swap = !g.theirsIn && d.kind !== 'rps' ? `<button class="g-link du-swap" data-swap>${SWAP[d.kind] ?? (d.cat === 'create' ? 'Different card' : 'Different question')}</button>` : '';
+    body = `${d.ask(c)}<p class="tiny muted du-status">${g.theirsIn ? `✓ ${c.their} has answered. Your turn!` : `${c.their} hasn't answered yet.`}</p>${swap}`;
   }
   const past = (g.past as Any[])
     .map((r) => {
@@ -228,6 +231,10 @@ export const DUO_GAMES: Game[] = DUOS.map((d) => ({
   html: (c) => html(d, c),
   wire: (c) => {
     if (c.g.mine == null) d.wire?.(c);
+    c.on('[data-swap]', () => {
+      for (const k of Object.keys(c.ui)) delete c.ui[k];
+      c.send('skip');
+    });
     c.on('[data-next]', () => c.next());
   },
 }));

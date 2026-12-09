@@ -92,7 +92,8 @@ const ORDER = (() => {
   return idx;
 })();
 
-export function promptForDay(day: string) {
-  const n = dayNumber(day);
+/** the day's question; each swap moves to another one far from nearby days */
+export function promptForDay(day: string, swaps = 0) {
+  const n = dayNumber(day) + swaps * 23;
   return STORY_PROMPTS[ORDER[((n % ORDER.length) + ORDER.length) % ORDER.length]];
 }

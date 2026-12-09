@@ -202,6 +202,14 @@ export class Play {
     if (g.over && kind !== 'island') throw new HttpError(409, 'That round is over');
     const them = other(me);
     if (DUO[kind]) {
+      if (path === '/skip') {
+        // a different card, only while neither of you has answered this one
+        if (kind === 'rps') throw new HttpError(404, 'Not found');
+        if (st.a != null || st.b != null) throw new HttpError(409, 'One of you already answered this one');
+        st.p = this.card(kind, DUO[kind].cards);
+        this.save(g.id, st);
+        return fresh();
+      }
       if (path !== '/answer') throw new HttpError(404, 'Not found');
       if (st[me] != null) throw new HttpError(409, 'You already answered this one');
       st[me] = DUO[kind].check(body.value);
@@ -267,6 +275,10 @@ export class Play {
         break;
       }
       // ----- one sentence at a time -----
+      case 'story/skip':
+        if (st.first !== me || st.lines.length) throw new HttpError(409, 'The story has already started');
+        st.p = this.card(kind, STORY_OPENERS.length);
+        break;
       case 'story/line': {
         const turn = st.lines.length ? other(st.lines[st.lines.length - 1].by) : st.first;
         if (turn !== me) throw new HttpError(409, "It's not your turn yet");

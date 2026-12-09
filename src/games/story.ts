@@ -57,7 +57,8 @@ export class StoryCard extends SharedCard<StoryState> {
   private dayHtml(d: StoryDay, isToday: boolean) {
     const { them } = this.names();
     const q = isToday
-      ? `<div class="g-card"><span class="g-card-label">Today's question</span><p>${esc(d.prompt)}</p></div>`
+      ? `<div class="g-card"><span class="g-card-label">Today's question</span><p>${esc(d.prompt)}</p>
+          ${d.canSwap ? `<button class="g-link g-swap" data-swap="${d.day}">Different question</button>` : ''}</div>`
       : `<p class="g-pq">${esc(d.prompt)}</p>`;
     if (!d.me || this.writing.has(d.day)) {
       return `
@@ -103,6 +104,7 @@ export class StoryCard extends SharedCard<StoryState> {
       this.render(true);
       root.querySelector<HTMLTextAreaElement>(`[data-keep="st-${el.dataset.fix}"]`)?.focus();
     });
+    this.on('[data-swap]', (el) => this.act(() => api.story.swap(slot, el.dataset.swap!)));
     this.on('[data-heart]', (el) => this.act(() => api.story.heart(slot, el.dataset.heart!, today, el.dataset.on === '1')));
   }
 }

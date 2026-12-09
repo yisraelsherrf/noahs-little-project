@@ -220,11 +220,12 @@ const story: Game = {
     return `
       <div class="st-dots">${Array.from({ length: g.total }, (_, i) => `<i class="${i < g.count ? 'on' : ''}"></i>`).join('')}</div>
       <div class="st-page">${last ? `<p class="st-fold">… ${g.count - 1 > 0 ? `${g.count - 1} ${g.count - 1 === 1 ? 'sentence' : 'sentences'} folded away …` : ''}</p><p>${esc(last.text)}</p>` : `<p><i>${esc(STORY_OPENERS[g.p])}</i></p>`}</div>
-      ${mine ? `<div class="row"><textarea data-keep="line" rows="2" maxlength="220" placeholder="And then…"></textarea></div><button class="btn primary" data-line>Add my sentence</button>` : wait(c, 'They are writing the next sentence.')}
+      ${mine ? `<div class="row"><textarea data-keep="line" rows="2" maxlength="220" placeholder="And then…"></textarea></div><button class="btn primary" data-line>Add my sentence</button>${last ? '' : '<button class="g-link" data-skip>Different opening line</button>'}` : wait(c, 'They are writing the next sentence.')}
       <p class="tiny muted">Sentence ${Math.min(g.count + 1, g.total)} of ${g.total}. The whole story shows at the end.</p>${past}`;
   },
   wire(c) {
     c.on('[data-line]', () => (val(c, 'line').value.trim() ? c.send('line', { text: val(c, 'line').value }) : val(c, 'line').focus()));
+    c.on('[data-skip]', () => c.send('skip'));
     c.on('[data-next]', () => c.next());
   },
 };

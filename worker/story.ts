@@ -38,6 +38,16 @@ export class Stories {
       );
       return this.state(me, String(body.today ?? day));
     }
+    if (path === '/swap') {
+      // a different question, only while neither of you has written for the day
+      const any = this.sql.exec(`SELECT 1 FROM stories WHERE day = ?`, day).toArray()[0];
+      if (any) throw new HttpError(409, 'One of you already wrote for this question');
+      this.sql.exec(
+        `INSERT INTO story_swaps (day, n) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1`,
+        day,
+      );
+      return this.state(me, String(body.today ?? day));
+    }
     if (path === '/heart') {
       const r = this.sql.exec(`SELECT 1 FROM stories WHERE day = ? AND slot = ?`, day, me).toArray()[0];
       if (!r) throw new HttpError(409, 'Write yours first');
@@ -47,14 +57,15 @@ export class Stories {
     throw new HttpError(404, 'Not found');
   }
 
-  private view(day: string, rows: Row[], me: Slot) {
+  private view(day: string, rows: Row[], me: Slot, swaps: Map<string, number>) {
     const get = (s: Slot) => rows.find((r) => r.day === day && r.slot === s);
     const mine = get(me);
     const theirs = get(other(me));
     const side = (r: Row) => ({ text: r.text as string, at: Number(r.at), heart: r.heart === 1 });
     return {
       day,
-      prompt: promptForDay(day),
+      prompt: promptForDay(day, swaps.get(day) ?? 0),
+      canSwap: !mine && !theirs,
       me: mine ? side(mine) : null,
       // theirs opens once you've written yours
       you: mine && theirs ? side(theirs) : null,
@@ -71,10 +82,17 @@ export class Stories {
     const rows = this.sql
       .exec(`SELECT * FROM stories WHERE day IN (${[today, ...days].map(() => '?').join(',')})`, today, ...days)
       .toArray();
+    const all = [today, ...days];
+    const swaps = new Map(
+      this.sql
+        .exec(`SELECT day, n FROM story_swaps WHERE day IN (${all.map(() => '?').join(',')})`, ...all)
+        .toArray()
+        .map((r) => [r.day as string, Number(r.n)] as const),
+    );
     return {
       people: this.people(),
-      today: this.view(today, rows, me),
-      past: days.map((d) => this.view(d, rows, me)),
+      today: this.view(today, rows, me, swaps),
+      past: days.map((d) => this.view(d, rows, me, swaps)),
     };
   }
 }

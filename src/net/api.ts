@@ -73,6 +73,8 @@ export interface StoryDay {
   me: StorySide | null;
   you: StorySide | null;
   youDone: boolean;
+  /** neither of you has written yet, so the question can still change */
+  canSwap?: boolean;
 }
 export interface StoryState {
   people: People;
@@ -313,6 +315,7 @@ export const api = {
       call<StoryState>('/story/write', { me, day, today, text }),
     heart: (me: Slot, day: string, today: string, on: boolean) =>
       call<StoryState>('/story/heart', { me, day, today, on }),
+    swap: (me: Slot, day: string) => call<StoryState>('/story/swap', { me, day, today: day }),
   },
   house: {
     get: (me: Slot) => call<HouseState>(`/house?me=${me}`),
