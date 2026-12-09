@@ -131,9 +131,9 @@ export const CINEMA: SceneDef = tall({
   day: '/art/room-cinema.webp',
   focus: { x: 0.5, y: 0.5 },
   spots: [
-    { id: 'cinema', label: 'Movie list', icon: '🎬', at: { x: 0.49, y: 0.3 }, hit: { x: 0.49, y: 0.36, r: 0.13 } },
-    { id: 'say:popcorn', label: 'Popcorn', icon: '🍿', at: { x: 0.15, y: 0.5 }, hit: { x: 0.15, y: 0.6, r: 0.1 } },
-    { id: 'say:projector', label: 'Projector', icon: '📽️', at: { x: 0.82, y: 0.5 }, hit: { x: 0.82, y: 0.56, r: 0.07 } },
+    { id: 'cinema:list', label: 'Movie list', icon: '🎬', at: { x: 0.49, y: 0.3 }, hit: { x: 0.49, y: 0.36, r: 0.13 } },
+    { id: 'cinema:popcorn', label: "Tonight's movie", icon: '🍿', at: { x: 0.15, y: 0.5 }, hit: { x: 0.15, y: 0.6, r: 0.1 } },
+    { id: 'cinema:projector', label: 'Suggestions', icon: '📽️', at: { x: 0.82, y: 0.5 }, hit: { x: 0.82, y: 0.56, r: 0.07 } },
   ],
   effects: [
     {
@@ -257,8 +257,6 @@ export const ROOMS: Record<string, SceneDef> = { house: HOUSE, post: POST, cinem
 
 /** what the little "say:" spots say (one is picked at random) */
 export const SAYINGS: Record<string, string[]> = {
-  popcorn: ['Pop pop pop! Fresh popcorn for two 🍿', 'Extra butter, of course 🍿', 'One big bucket to share 🍿'],
-  projector: ['Whirr… the projector is warming up 📽️', 'The reels are ready. Pick a movie! 🎬'],
   claw: ['So close! The bear slipped away 🧸', 'Got one! A little bear for you 🧸', 'The claw wiggles… and misses. Again? 🧸'],
   candy: ['A lollipop for you, and one for me 🍭', 'Sweets for the sweet 🍬', 'Gummy bears or jelly beans? Both 🍬'],
 };

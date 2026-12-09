@@ -2,6 +2,7 @@
 // movie" spinner, and hearts for the ones you've seen.
 
 import { api, type Movie, type MoviesState, type Slot } from '../net/api';
+import { FILM_MOODS, FILMS } from '../shared/films';
 import { cap, esc, SharedCard } from './base';
 
 const hearts = (n: number | null) => (n ? '❤️'.repeat(n) + '<span class="hearts-off">' + '♡'.repeat(5 - n) + '</span>' : '');
@@ -14,21 +15,71 @@ export class CinemaCard extends SharedCard<MoviesState> {
   private spinning: string | null = null;
   private removing: number | null = null;
   private adding = false;
+  private view: 'list' | 'ideas' = 'list';
+  private mood: string | null = null;
+  private reel: number[] = [];
+  private autoSpin = false;
 
   protected reset() {
+    this.view = this.section === 'projector' ? 'ideas' : 'list';
+    this.mood = null;
+    this.reel = [];
+    this.autoSpin = this.section === 'popcorn';
     this.tonight = null;
     this.spinning = null;
     this.removing = null;
     this.adding = false;
   }
   protected extraKey() {
-    return [this.tonight, this.spinning, this.removing, this.adding];
+    return [this.tonight, this.spinning, this.removing, this.adding, this.view, this.mood, this.reel];
   }
   protected load(slot: Slot) {
     return api.movies.get(slot);
   }
 
+  private known(title: string) {
+    const t = title.toLowerCase();
+    return [...this.state!.list, ...this.state!.watched].some((m) => m.title.toLowerCase() === t);
+  }
+  /** thread a new reel: a few movies of this mood that aren't on our list yet */
+  private thread(mood: string) {
+    const all = FILMS.map((f, i) => ({ f, i })).filter(({ f }) => f.moods.includes(mood) && !this.known(f.title) && !this.reel.includes(FILMS.indexOf(f)));
+    const pool = all.length >= 4 ? all : FILMS.map((f, i) => ({ f, i })).filter(({ f }) => f.moods.includes(mood) && !this.known(f.title));
+    const out: number[] = [];
+    while (out.length < 4 && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].i);
+    this.reel = out;
+  }
+
+  private ideasHtml() {
+    const reel = this.reel
+      .map((i) => FILMS[i])
+      .map(
+        (f, k) => `
+        <li class="reel-item" style="--d:${k * 70}ms"><div><b>${esc(f.title)}</b><small>${f.year} · ${f.moods
+          .map((m) => FILM_MOODS.find((x) => x.key === m)?.label.replace(/^\S+ /, ''))
+          .filter(Boolean)
+          .slice(0, 3)
+          .join(' · ')}</small></div>
+          ${this.known(f.title) ? '<span class="g-yes">On our list ✓</span>' : `<button class="g-pill" data-take="${esc(f.title)}">＋ Add</button>`}</li>`,
+      )
+      .join('');
+    return `
+      ${this.head('<p class="muted">What are we in the mood for?</p>')}
+      ${this.errorHtml()}
+      <div class="tabs"><button class="tab" data-view="list">Our list</button><button class="tab on" data-view="ideas">Suggestions</button></div>
+      <div class="reel-moods">${FILM_MOODS.map((m) => `<button class="g-pill ${this.mood === m.key ? 'on' : ''}" data-mood="${m.key}">${m.label}</button>`).join('')}</div>
+      ${
+        this.mood
+          ? reel
+            ? `<ul class="reel">${reel}</ul><button class="btn" data-mood="${this.mood}">Show me others 🎞️</button>`
+            : '<p class="muted">You already have every one of these on your list!</p>'
+          : '<p class="muted reel-hint">Pick a mood and the projector will find a few.</p>'
+      }
+      ${this.footer()}`;
+  }
+
   protected html(s: MoviesState) {
+    if (this.view === 'ideas') return this.ideasHtml();
     const { mine, them } = this.names();
     const pick = this.tonight != null ? s.list.find((m) => m.id === this.tonight) : null;
     const spinner = this.spinning
@@ -65,6 +116,7 @@ export class CinemaCard extends SharedCard<MoviesState> {
     return `
       ${this.head('<p class="muted">Movie nights for two.</p>')}
       ${this.errorHtml()}
+      <div class="tabs"><button class="tab on" data-view="list">Our list</button><button class="tab" data-view="ideas">Suggestions</button></div>
       ${spinner}
       ${toRate ? `<p class="lv-label">How was it?</p><ul class="sg-list mv-watched">${toRate}</ul>` : ''}
       ${s.list.length > 1 && !this.spinning ? `<button class="btn primary" data-spin>🎲 ${pick ? 'Pick another' : "Pick tonight's movie"}</button>` : ''}
@@ -97,6 +149,25 @@ export class CinemaCard extends SharedCard<MoviesState> {
 
   protected wire(root: HTMLElement, slot: Slot) {
     this.wireCommon();
+    this.on('[data-view]', (el) => {
+      this.view = el.dataset.view as 'list' | 'ideas';
+      this.render(true);
+      this.panels.el.scrollTop = 0;
+    });
+    this.on('[data-mood]', (el) => {
+      this.mood = el.dataset.mood!;
+      this.thread(this.mood);
+      this.render(true);
+    });
+    this.on('[data-take]', (el) => this.act(() => api.movies.add(slot, el.dataset.take!, '')));
+    // came in by the popcorn: the lights go down and a movie gets picked
+    if (this.autoSpin && this.view === 'list') {
+      this.autoSpin = false;
+      const list = this.state!.list;
+      if (list.length > 1) setTimeout(() => root.querySelector<HTMLElement>('[data-spin]')?.click(), 350);
+      else if (list.length === 1) this.tonight = list[0].id, this.render(true);
+      else this.flash('Add a few movies first, then the popcorn picks one 🍿');
+    }
     this.on('[data-adding]', () => {
       this.adding = true;
       this.render(true);
