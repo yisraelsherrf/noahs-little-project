@@ -21,7 +21,6 @@ import { StoryCard } from '../games/story';
 import { TravelCard } from '../games/travel';
 import { WhoCard } from '../games/who';
 import { api, me, partnerOf, setMe, type Dream, type People } from '../net/api';
-import { localDay } from '../shared/stories';
 import { forget, pushStatus, registerWorker, standalone, type PushStatus } from '../net/push';
 import { escapeHtml, Panels } from '../ui/panels';
 import { sound } from '../ui/sound';
@@ -119,6 +118,8 @@ export class StoryApp {
   private whoCard: WhoCard;
   private people: People = {};
   private dreams: Dream[] = [];
+  /** what was waiting last time we looked, so only new things get a nudge */
+  private seen: string[] | null = null;
   private push: PushStatus = 'on';
   /** the night sky through the lighthouse telescope */
   private sky: Sky;
@@ -262,6 +263,7 @@ export class StoryApp {
     this.globe = new Globe(root);
 
     this.backBtn.addEventListener('click', () => this.back());
+    this.stage.onEdgeBack = () => !this.panels.isOpen && this.back();
     this.stage.onSpot = (id) => this.spot(id);
     this.stage.onTapGround = (p) => {
       if (this.scene !== 'town' || this.busy) return;
@@ -329,9 +331,10 @@ export class StoryApp {
     const shone = await this.lights(1200);
     const news = await cafeNews();
     const sky = WEATHER_LINE[todaysWeather()];
-    if (news) setTimeout(() => this.toast(news.msg, { go: news.go && (() => this.jump(news.go!)), chime: true }), shone ? 5600 : 1200);
+    if (news?.msg) setTimeout(() => this.toast(news.msg, { go: news.go && (() => this.jump(news.go!)), chime: true }), shone ? 5600 : 1200);
     else if (sky && !shone) setTimeout(() => this.toast(sky), 1400);
     this.showNews(news?.waiting ?? []);
+    this.seen = news?.waiting ?? [];
   }
 
   /** if the other one sent you a light, the lighthouse shines for you */
@@ -511,8 +514,16 @@ export class StoryApp {
       this.stage.setDreamStars([]);
       return;
     }
-    const [news, dreams] = await Promise.allSettled([api.news(slot, localDay()), api.dreams.get(slot)]);
-    if (news.status === 'fulfilled') this.showNews(news.value.waiting);
+    const [news, dreams] = await Promise.allSettled([cafeNews(true), api.dreams.get(slot)]);
+    if (news.status === 'fulfilled') {
+      const n = news.value;
+      const waiting = n?.waiting ?? [];
+      this.showNews(waiting);
+      // something new turned up while the app was open: a little nudge, once
+      const fresh = this.seen && waiting.some((w) => !this.seen!.includes(w));
+      if (fresh && n && !this.panels.isOpen && !this.busy) this.toast(n.msg, { go: n.go && (() => this.jump(n.go!)), chime: true });
+      if (this.seen) this.seen = waiting;
+    }
     if (dreams.status === 'fulfilled') {
       this.dreams = dreams.value.dreams;
       this.stage.setDreamStars(this.dreams.map((d) => ({ id: d.id, x: d.x, y: d.y, done: !!d.done })));
@@ -561,6 +572,8 @@ export class StoryApp {
     this.fillMenu();
     const home = HOUSE_ROOMS.some((r) => r.id === id);
     this.stage.turnable = id === 'town' || home;
+    // on the Home Screen there's no Safari back swipe, so the app has its own
+    this.stage.edgeBack = !!parent && !home && standalone();
     this.roomTabs.classList.toggle('show', home);
     this.roomTabs.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.room === id));
   }

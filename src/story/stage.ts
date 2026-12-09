@@ -179,7 +179,7 @@ export class Stage {
   private pointers = new Map<number, Pt>();
   private pinch: { d: number; z: number; mx: number; my: number } | null = null;
   static readonly MAX_ZOOM = 2.6;
-  private drag: { id: number; x: number; y: number; sx: number; sy: number; moved: boolean; t: number } | null = null;
+  private drag: { id: number; x: number; y: number; sx: number; sy: number; moved: boolean; t: number; edge?: boolean } | null = null;
   /** time of the last drag, so the camera does not fight your finger */
   lastUserPan = -1e9;
   /** whether sliding past the edge turns to the next side (only the town has sides) */
@@ -191,6 +191,9 @@ export class Stage {
   onSpot: (id: string) => void = () => {};
   onTapGround: (p: Pt) => void = () => {};
   onFrame: (dt: number) => void = () => {};
+  /** a swipe in from the left edge goes back, like on an iPhone (set where there is a way back) */
+  edgeBack = false;
+  onEdgeBack: () => void = () => {};
   /** slid far enough past the edge: turn 1 = right, -1 = left */
   onEdgeTurn: (dir: 1 | -1) => void = () => {};
 
@@ -855,7 +858,7 @@ export class Stage {
       return;
     }
     if (this.pointers.size > 2) return;
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, t: performance.now() };
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, t: performance.now(), edge: this.edgeBack && e.clientX < 24 };
     this.vx = this.vy = 0;
   }
 
@@ -876,6 +879,8 @@ export class Stage {
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 7) d.moved = true;
     if (!d.moved) return;
+    // swiping in from the edge to go back: the picture stays put
+    if (d.edge) return;
     const now = performance.now();
     const dt = Math.max(1, now - d.t);
     this.vx = 0.8 * (dx / dt) * 1000 + 0.2 * this.vx;
@@ -963,6 +968,11 @@ export class Stage {
     const d = this.drag;
     this.drag = null;
     if (!d || d.id !== e.pointerId) return;
+    if (d.edge && d.moved) {
+      const dx = e.clientX - d.sx;
+      if (dx > 70 && Math.abs(e.clientY - d.sy) < dx * 0.8) this.onEdgeBack();
+      return;
+    }
     if (d.moved) {
       // a swipe turns the page: a quick flick, or a slide that's a good way along
       if (this.turnable && this.over && !this.animating) {

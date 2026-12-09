@@ -23,14 +23,15 @@ export const NEWS_AT: Record<string, { scene: string; spot: string; place: strin
   arcade: { scene: 'arcade-inside', spot: 'arcade:play', place: 'arcade' },
 };
 
-export async function cafeNews(): Promise<News | null> {
+/** what's waiting for you; with strict, a failed check throws instead of saying "nothing" */
+export async function cafeNews(strict = false): Promise<News | null> {
   const slot = me();
   if (!slot) return null;
   try {
     const { people, waiting } = await api.news(slot, localDay());
     const them = people[partnerOf(slot)] ?? 'Your person';
     const known = waiting.filter((w) => NEWS_AT[w]);
-    if (!known.length) return null;
+    if (!known.length) return { msg: '', waiting: [] };
     const one = known.length === 1 ? known[0] : null;
     const msg =
       known.length > 1
@@ -49,7 +50,8 @@ export async function cafeNews(): Promise<News | null> {
                     ? `📮 A letter from ${them} is waiting at the post office`
                     : `🕹️ It's your turn at the arcade!`;
     return { msg, go: NEWS_AT[known[0]], waiting: known };
-  } catch {
+  } catch (e) {
+    if (strict) throw e;
     return null;
   }
 }
