@@ -5,6 +5,7 @@
 
 import './cards.css';
 import { api, ApiError, me, partnerOf, setMe, type People, type Slot } from '../net/api';
+import { forget } from '../net/push';
 import { escapeHtml as esc, type Panels } from '../ui/panels';
 
 export const DOTS = '<div class="g-dots"><i></i><i></i><i></i></div>';
@@ -225,6 +226,8 @@ export abstract class SharedCard<S extends { people: People }> {
   /** the bits every card has: "not you?" */
   protected wireCommon() {
     this.on('[data-switch]', () => {
+      const was = me();
+      if (was) forget(was);
       setMe(null);
       this.who();
     });

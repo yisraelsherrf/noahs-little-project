@@ -12,12 +12,14 @@ import { Arcade } from './arcade';
 import { Dreams } from './dreams';
 import { House } from './house';
 import { dayParam, Letters } from './letters';
+import { Lights } from './lights';
 import { Lives } from './lives';
 import { Movies } from './movies';
+import { type Note, Push } from './push';
 import { RoundGame } from './rounds';
 import { Songs } from './songs';
 import { Stories } from './story';
-import { type Body, HttpError, line, type People, type Slot, slotOf } from './util';
+import { type Body, HttpError, line, other, type People, type Slot, slotOf } from './util';
 
 interface Env {
   ASSETS: Fetcher;
@@ -122,6 +124,11 @@ const MIGRATIONS = [
      id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, board TEXT NOT NULL, turn TEXT NOT NULL, first TEXT NOT NULL,
      winner TEXT, line TEXT, last INTEGER, created INTEGER NOT NULL, updated INTEGER NOT NULL
    );`,
+  `CREATE TABLE IF NOT EXISTS push_subs (
+     endpoint TEXT PRIMARY KEY, slot TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created INTEGER NOT NULL
+   );
+   CREATE TABLE IF NOT EXISTS lights (id INTEGER PRIMARY KEY AUTOINCREMENT, from_slot TEXT NOT NULL, created INTEGER NOT NULL, seen_at INTEGER);`,  // where each dream's star sits in the sky (0..1 across and down)
+  `ALTER TABLE dreams ADD COLUMN sx REAL; ALTER TABLE dreams ADD COLUMN sy REAL;`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -136,6 +143,8 @@ export class World extends DurableObject<Env> {
   private movies: Movies;
   private dreams: Dreams;
   private arcade: Arcade;
+  private push: Push;
+  private lights: Lights;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -173,6 +182,8 @@ export class World extends DurableObject<Env> {
     this.movies = new Movies(this.sql, people);
     this.dreams = new Dreams(this.sql, people);
     this.arcade = new Arcade(this.sql, people);
+    this.push = new Push(this.sql, people);
+    this.lights = new Lights(this.sql, people);
   }
 
   private migrate() {
@@ -205,6 +216,8 @@ export class World extends DurableObject<Env> {
         if (area === 'movies') return json(this.movies.get());
         if (area === 'dreams') return json(this.dreams.get());
         if (area === 'arcade') return json(this.arcade.get(me));
+        if (area === 'push') return json(await this.push.get(me));
+        if (area === 'lights') return json(this.lights.get(me));
         if (area === 'news') return json(this.news(me, url));
         throw new HttpError(404, 'Not found');
       }
@@ -214,16 +227,28 @@ export class World extends DurableObject<Env> {
         return json(this.setName(body.slot == null ? null : slotOf(body.slot), line(body.name, MAX_NAME, 'a name')));
       }
       const me = slotOf(body.me);
-      if (area === 'guess') return json(this.guess.post(sub, me, body));
-      if (area === 'reveal') return json(this.reveal.post(sub, me, body));
-      if (area === 'lives') return json(this.lives.post(sub, me, body));
-      if (area === 'story') return json(this.stories.post(sub, me, body));
-      if (area === 'songs') return json(this.songs.post(sub, me, body));
-      if (area === 'house') return json(this.house.post(sub, me, body));
-      if (area === 'letters') return json(this.letters.post(sub, me, body));
-      if (area === 'movies') return json(this.movies.post(sub, me, body));
-      if (area === 'dreams') return json(this.dreams.post(sub, me, body));
-      if (area === 'arcade') return json(this.arcade.post(sub, me, body));
+      const origin = url.origin;
+      if (area === 'push') return json(await this.push.post(sub, me, body, origin));
+      if (area === 'lights') {
+        const res = this.lights.post(sub, me, body);
+        if (res.fresh) this.notify(other(me), origin, (n) => ({ title: '💛', body: `${n} is thinking of you`, url: '/?at=lighthouse-inside', tag: 'light' }));
+        return json(res);
+      }
+      const done = (res: unknown) => {
+        // only once it worked: tell the other one
+        this.nudge(area, sub, me, body, origin);
+        return json(res);
+      };
+      if (area === 'guess') return done(this.guess.post(sub, me, body));
+      if (area === 'reveal') return done(this.reveal.post(sub, me, body));
+      if (area === 'lives') return done(this.lives.post(sub, me, body));
+      if (area === 'story') return done(this.stories.post(sub, me, body));
+      if (area === 'songs') return done(this.songs.post(sub, me, body));
+      if (area === 'house') return done(this.house.post(sub, me, body));
+      if (area === 'letters') return done(this.letters.post(sub, me, body));
+      if (area === 'movies') return done(this.movies.post(sub, me, body));
+      if (area === 'dreams') return done(this.dreams.post(sub, me, body));
+      if (area === 'arcade') return done(this.arcade.post(sub, me, body));
       throw new HttpError(404, 'Not found');
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
@@ -261,6 +286,32 @@ export class World extends DurableObject<Env> {
     }
     this.sql.exec(`INSERT OR REPLACE INTO people (slot, name, updated) VALUES (?, ?, ?)`, slot, name, Date.now());
     return { slot, people: this.people() };
+  }
+
+  // ---------- notifications ----------
+
+  /** send a notification to one person's phones, in the background (the answer doesn't wait for it) */
+  private notify(to: Slot, origin: string, make: (fromName: string) => Note) {
+    const from = this.people()[other(to)] ?? 'Your person';
+    this.ctx.waitUntil(this.push.send(to, make(from), origin).catch((e) => console.warn('notify failed', e)));
+  }
+
+  /** the little things worth a notification for the other one */
+  private nudge(area: string, path: string, me: Slot, body: Body, origin: string) {
+    const to = other(me);
+    if (area === 'house' && path === '/note')
+      this.notify(to, origin, (n) => ({ title: '💌 A love note', body: `${n} left something on the love tray`, url: '/?at=house-inside', tag: 'tray' }));
+    if (area === 'letters' && path === '/send')
+      this.notify(to, origin, (n) => ({
+        title: '📮 A letter for you',
+        body: body.openOn ? `${n} sent you a letter to open on a special day` : `${n} sent you a letter`,
+        url: '/?at=post-inside',
+        tag: 'letter',
+      }));
+    if (area === 'dreams' && path === '/add')
+      this.notify(to, origin, (n) => ({ title: '✨ A new star', body: `${n} sent a dream up into the sky`, url: '/?at=lighthouse-inside', tag: 'dream' }));
+    if (area === 'arcade' && path === '/move')
+      this.notify(to, origin, (n) => ({ title: '🕹️ Your turn', body: `${n} made a move at the arcade`, url: '/?at=arcade-inside', tag: 'arcade' }));
   }
 
   // ---------- what's waiting for you ----------

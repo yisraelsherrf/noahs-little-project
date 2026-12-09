@@ -11,13 +11,17 @@ import { HouseCard } from '../games/house';
 import { LivesCard } from '../games/lives';
 import { music } from '../games/music';
 import { cafeNews } from '../games/news';
+import { NotifyCard } from '../games/notify';
 import { PostCard } from '../games/post';
 import { RevealGame } from '../games/reveal';
 import { SongsCard } from '../games/songs';
 import { StoryCard } from '../games/story';
+import { api, me, partnerOf } from '../net/api';
+import { pushStatus, registerWorker } from '../net/push';
 import { Panels } from '../ui/panels';
 import { CAFE_FRONT, CAFE_INSIDE } from './cafe';
 import { ROOMS, SAYINGS } from './rooms';
+import { Sky } from './sky';
 import { preload, Stage, TALL, type SceneDef } from './stage';
 import { Walkers } from './town';
 import { TOWN_SIDES } from './town-sides';
@@ -84,6 +88,10 @@ export class StoryApp {
   /** the places around town, by their id on the map */
   private places: Record<string, SharedCard<{ people: object }>>;
   private musicBtn: HTMLButtonElement;
+  private bellBtn: HTMLButtonElement;
+  private notify: NotifyCard;
+  /** the night sky through the lighthouse telescope */
+  private sky: Sky;
   private ui: HTMLDivElement;
   private backBtn: HTMLButtonElement;
   private title: HTMLDivElement;
@@ -120,6 +128,7 @@ export class StoryApp {
     // keep sliding past the edge of the picture to walk around to the next side
     this.stage.onEdgeTurn = (dir) => this.turn(dir);
     addEventListener('keydown', (e) => {
+      if (this.sky.isOpen) return;
       if (e.key === 'ArrowLeft') this.turn(-1);
       if (e.key === 'ArrowRight') this.turn(1);
     });
@@ -153,6 +162,17 @@ export class StoryApp {
     this.musicBtn.addEventListener('click', () => music.stop());
     this.ui.appendChild(this.musicBtn);
     music.onChange(() => this.musicBtn.classList.toggle('show', music.playing));
+    // a bell, only while this phone's notifications aren't on yet
+    this.notify = new NotifyCard(this.panels);
+    this.notify.onChange = () => this.checkBell();
+    this.bellBtn = document.createElement('button');
+    this.bellBtn.className = 'round-btn bell';
+    this.bellBtn.setAttribute('aria-label', 'Turn on notifications');
+    this.bellBtn.textContent = '🔔';
+    this.bellBtn.addEventListener('click', () => !this.busy && this.notify.open());
+    this.ui.appendChild(this.bellBtn);
+    this.panels.onClose = () => this.checkBell();
+    this.sky = new Sky(root);
 
     this.backBtn.addEventListener('click', () => this.back());
     this.timeBtn.addEventListener('click', () => {
@@ -183,8 +203,14 @@ export class StoryApp {
     setTimeout(() => this.loading.remove(), 900);
     await this.stage.reveal({ zoom: 1.12 });
     if (first === 'town' && !localStorage.getItem('olw.hinted.slide')) this.hint.classList.add('show');
-    // if the other one left something for you at the café, say so
-    cafeNews().then((msg) => msg && setTimeout(() => this.toast(msg), 1200));
+    this.greet();
+    // notifications: the helper that shows them, and what to do when one is tapped or arrives
+    registerWorker();
+    navigator.serviceWorker?.addEventListener('message', (e) => {
+      if (e.data?.type === 'open' && typeof e.data.url === 'string') location.href = e.data.url;
+      if (e.data?.type === 'push' && e.data.tag === 'light') this.lights();
+    });
+    this.checkBell();
     setInterval(() => this.applyTime(false), 60_000);
     // fetch the café pictures quietly in the background so going in is instant
     setTimeout(() => [CAFE_FRONT.day, CAFE_INSIDE.day].forEach(preload), 1500);
@@ -197,6 +223,65 @@ export class StoryApp {
 
   private night() {
     return this.nightOverride ?? nightAt(hourNow());
+  }
+
+  // ---------- little hellos ----------
+
+  /** when the app opens: a light from the other one first, then anything left around town */
+  private async greet() {
+    const shone = await this.lights(1200);
+    const msg = await cafeNews();
+    if (msg) setTimeout(() => this.toast(msg), shone ? 5600 : 1200);
+  }
+
+  /** if the other one sent you a light, the lighthouse shines for you */
+  private async lights(delay = 0) {
+    const slot = me();
+    if (!slot) return false;
+    try {
+      const l = await api.lights.get(slot);
+      if (!l.unseen) return false;
+      const them = l.people[partnerOf(slot)] ?? 'Your person';
+      setTimeout(() => {
+        this.toast(`💛 ${them} is thinking of you${l.unseen > 2 ? ` (${l.unseen} lights!)` : ''}`);
+        this.shine();
+      }, delay);
+      api.lights.seen(slot).catch(() => {});
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** light up the lighthouse: the one in town, or the big lamp if you're inside it */
+  private shine() {
+    if (this.scene === 'town') {
+      const tag = TOWN_SIDES[this.side].spots.find((s) => s.id === 'lighthouse');
+      if (tag) this.stage.flash(tag.hit ?? tag.at, 0.34, { times: 3, beam: true });
+    } else if (this.scene === ROOMS.lighthouse.id) {
+      const lamp = ROOMS.lighthouse.spots.find((s) => s.id === 'lighthouse:lamp')!;
+      this.stage.flash(lamp.hit ?? lamp.at, 0.5, { beam: true });
+    }
+  }
+
+  /** tapping the big lamp sends the other one a light */
+  private async sendLight() {
+    const slot = me();
+    if (!slot) return this.notify.open();
+    const lamp = ROOMS.lighthouse.spots.find((s) => s.id === 'lighthouse:lamp')!;
+    this.stage.flash(lamp.hit ?? lamp.at, 0.5, { beam: true });
+    try {
+      const [l, p] = await Promise.all([api.lights.send(slot), api.push.get(slot)]);
+      const them = l.people[partnerOf(slot)] ?? 'your person';
+      this.toast(p.theirs ? `💛 A light is on its way to ${them}` : `💛 Light sent. ${them} will see it when they open the app`);
+    } catch {
+      this.toast("The lamp flickered. Couldn't send it just now.");
+    }
+  }
+
+  private async checkBell() {
+    const status = me() ? await pushStatus() : 'on';
+    this.bellBtn.classList.toggle('show', status === 'ask' || status === 'needs-home-screen' || status === 'denied');
   }
 
   private applyTime(animate: boolean) {
@@ -278,7 +363,7 @@ export class StoryApp {
   }
 
   private spot(id: string) {
-    if (this.busy || this.panels.isOpen) return;
+    if (this.busy || this.panels.isOpen || this.sky.isOpen) return;
     if (this.scene === 'town') {
       this.dismissHint();
       // fetch the room's picture while the two of you walk over
@@ -299,7 +384,12 @@ export class StoryApp {
     // inside a place: "post:write" opens the post office on its writing page
     const [card, section] = id.split(':');
     if (card === 'say') this.toast(pick(SAYINGS[section] ?? ['✨']));
-    else this.places[card]?.open(section);
+    else if (id === 'lighthouse:lamp') this.sendLight();
+    else if (id === 'lighthouse:sky' && me()) {
+      // put your eye to the telescope
+      const tag = this.stage.def!.spots.find((s) => s.id === id)!;
+      this.sky.open(this.stage.toScreen(tag.hit ?? tag.at));
+    } else this.places[card]?.open(section);
   }
 
   /** the two of you reached a place on the map */

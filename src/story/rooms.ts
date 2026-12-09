@@ -108,10 +108,9 @@ export const LIGHTHOUSE: SceneDef = tall({
   day: '/art/room-lighthouse.webp',
   focus: { x: 0.5, y: 0.55 },
   spots: [
-    { id: 'lighthouse:place', label: 'Places to go', icon: '🔭', at: { x: 0.77, y: 0.4 }, hit: { x: 0.76, y: 0.5, r: 0.1 } },
-    { id: 'lighthouse:do', label: 'Things to do', icon: '📓', at: { x: 0.19, y: 0.575 }, hit: { x: 0.2, y: 0.63, r: 0.09 } },
-    { id: 'lighthouse:someday', label: 'Someday', icon: '🌙', at: { x: 0.83, y: 0.75 }, hit: { x: 0.82, y: 0.84, r: 0.12 } },
-    { id: 'say:lamp', label: 'The big lamp', icon: '💡', at: { x: 0.5, y: 0.28 }, hit: { x: 0.5, y: 0.42, r: 0.1 } },
+    { id: 'lighthouse:sky', label: 'Our sky', icon: '🔭', at: { x: 0.77, y: 0.4 }, hit: { x: 0.76, y: 0.5, r: 0.1 } },
+    { id: 'lighthouse:list', label: 'Dream journal', icon: '📓', at: { x: 0.19, y: 0.6 }, hit: { x: 0.2, y: 0.63, r: 0.08 } },
+    { id: 'lighthouse:lamp', label: 'Send a light', icon: '💛', at: { x: 0.5, y: 0.28 }, hit: { x: 0.5, y: 0.42, r: 0.1 } },
   ],
   effects: [
     {
@@ -176,7 +175,6 @@ export const SAYINGS: Record<string, string[]> = {
   sea: ['Listen… you can hear the waves from here 🌊', 'The sea is extra sparkly today ✨', 'Perfect weather for a walk on the beach 🐚'],
   popcorn: ['Pop pop pop! Fresh popcorn for two 🍿', 'Extra butter, of course 🍿', 'One big bucket to share 🍿'],
   projector: ['Whirr… the projector is warming up 📽️', 'The reels are ready. Pick a movie! 🎬'],
-  lamp: ['The big lamp turns slowly, lighting the way home 💡', 'Every ship can find this little town tonight ✨'],
   claw: ['So close! The bear slipped away 🧸', 'Got one! A little bear for you 🧸', 'The claw wiggles… and misses. Again? 🧸'],
   candy: ['A lollipop for you, and one for me 🍭', 'Sweets for the sweet 🍬', 'Gummy bears or jelly beans? Both 🍬'],
 };

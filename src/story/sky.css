@@ -1,0 +1,154 @@
+/* The night sky through the lighthouse telescope. */
+.sky {
+  --ox: 50%; --oy: 50%; --kb: 0px;
+  --ease-out: cubic-bezier(0.165, 0.84, 0.44, 1);
+  position: absolute; inset: 0; overflow: hidden; color: #fff; z-index: 5;
+  background: linear-gradient(180deg, #0c0a26 0%, #17134a 34%, #33206a 60%, #6d3577 80%, #c26578 96%, #e58d7c 100%);
+  /* opens like putting your eye to the eyepiece */
+  clip-path: circle(0px at var(--ox) var(--oy)); visibility: hidden;
+  transition: clip-path 0.42s cubic-bezier(0.55, 0, 0.85, 0.36), visibility 0s 0.42s;
+}
+.sky.open { clip-path: circle(150vmax at var(--ox) var(--oy)); visibility: visible; transition: clip-path 0.8s var(--ease-out); }
+/* a soft band of far-away stars, and the dark rim of the lens */
+.sky::before {
+  content: ''; position: absolute; inset: -20% -40%; pointer-events: none; transform: rotate(-28deg);
+  background: radial-gradient(ellipse 55% 16% at 50% 42%, rgba(196, 178, 255, 0.17), rgba(196, 178, 255, 0) 70%);
+}
+.sky::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 120% 90% at 50% 45%, rgba(6, 4, 22, 0) 55%, rgba(6, 4, 22, 0.6) 100%);
+}
+.sky-bg, .sky-lines, .sky-stars { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sky-bg, .sky-lines { pointer-events: none; }
+.sky-stars { z-index: 1; }
+.sky-top, .sky-dock, .sky-card, .sky-note, .sky-count, .sky-empty { z-index: 2; }
+
+.sky-lines polyline {
+  fill: none; stroke: rgba(255, 215, 106, 0.42); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; animation: sky-draw 1.6s var(--ease-out) both;
+}
+@keyframes sky-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* ---------- a dream's star ---------- */
+.star {
+  --c: 159, 212, 255; --s: 8px;
+  position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: none;
+  display: grid; place-items: center; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.3s cubic-bezier(0.2, 0, 0, 1), transform 0.3s cubic-bezier(0.2, 0, 0, 1), filter 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+.star.unborn { opacity: 0; transform: scale(0.25); filter: blur(4px); pointer-events: none; }
+.star i {
+  position: relative; width: var(--s); height: var(--s); border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #fff 32%, rgb(var(--c)) 68%);
+  box-shadow: 0 0 7px 2px rgba(var(--c), 0.85), 0 0 22px 7px rgba(var(--c), 0.32);
+  animation: sky-twinkle 3.6s ease-in-out infinite; animation-delay: var(--d, 0s);
+}
+@keyframes sky-twinkle { 0%, 100% { opacity: 0.72; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } }
+/* the ones that came true: gold, bigger, with rays */
+.star.k-done i { width: calc(var(--s) * 1.35); height: calc(var(--s) * 1.35); }
+.star.k-done i::before, .star.k-done i::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 30px; height: 1.5px; margin: -0.75px 0 0 -15px; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(var(--c), 0), rgba(255, 244, 200, 0.95) 50%, rgba(var(--c), 0));
+}
+.star.k-done i::after { transform: rotate(90deg); }
+/* the one you're reading */
+.star::after {
+  content: ''; position: absolute; inset: 6px; border-radius: 50%; border: 1.5px solid rgba(var(--c), 0.9);
+  opacity: 0; transform: scale(0.6); transition: opacity 0.2s ease, transform 0.2s var(--ease-out);
+}
+.star.on::after { opacity: 1; transform: scale(1); }
+.star:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.star:active i { transform: scale(0.9); }
+
+/* ---------- reading a dream ---------- */
+.sky-card {
+  position: absolute; padding: 16px 16px 12px; border-radius: 22px; text-align: left;
+  background: rgba(255, 250, 242, 0.97); color: var(--ink);
+  box-shadow: 0 14px 36px rgba(6, 4, 22, 0.45), 0 2px 8px rgba(6, 4, 22, 0.25);
+  opacity: 0; transform: scale(0.95); pointer-events: none;
+  transition: opacity 0.16s ease-out, transform 0.16s ease-out;
+}
+.sky-card.show { opacity: 1; transform: scale(1); pointer-events: auto; transition-duration: 0.2s; }
+.sky-card p { margin: 0; }
+.sky-card-text { font-size: 18px; font-weight: 500; line-height: 1.3; text-wrap: pretty; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.sky-card-sub { margin-top: 4px !important; font-size: 13.5px; color: var(--soft); }
+.sky-card-acts { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.sky-btn {
+  font: inherit; font-weight: 600; font-size: 15px; height: 44px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer;
+  color: #4a3200; background: linear-gradient(180deg, #ffe08a, #ffc24d); box-shadow: 0 3px 0 #d99a2b;
+  transition: transform 0.12s ease-out;
+}
+.sky-quiet {
+  font: inherit; font-size: 14.5px; font-weight: 500; height: 44px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: none; color: var(--soft); cursor: pointer; transition: transform 0.12s ease-out;
+}
+.sky-btn:active, .sky-quiet:active, .sky-send:active, .sky-kind:active { transform: scale(0.96); }
+
+/* ---------- top, notes, counter ---------- */
+.sky-top {
+  position: absolute; top: calc(env(safe-area-inset-top) + 14px); left: calc(env(safe-area-inset-left) + 14px);
+  display: flex; gap: 8px; align-items: center;
+}
+.sky-top .place { position: static; }
+.sky-note {
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 70px); max-width: min(88%, 380px);
+  padding: 10px 16px; border-radius: 16px; text-align: center; font-size: 15.5px; font-weight: 500;
+  background: rgba(255, 250, 242, 0.96); color: var(--ink); box-shadow: 0 8px 24px rgba(6, 4, 22, 0.4);
+  opacity: 0; transform: translate(-50%, -8px); pointer-events: none;
+  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+}
+.sky-note.show { opacity: 1; transform: translate(-50%, 0); }
+.sky-empty {
+  position: absolute; left: 50%; top: 40%; width: 80%; transform: translate(-50%, -50%); text-align: center;
+  font-size: 19px; font-weight: 500; line-height: 1.4; color: rgba(255, 255, 255, 0.8); text-wrap: balance;
+  opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+}
+.sky-empty.show { opacity: 1; }
+
+/* ---------- writing a new one ---------- */
+.sky-dock {
+  position: absolute; left: 12px; right: 12px; bottom: calc(max(env(safe-area-inset-bottom), 12px) + var(--kb));
+  max-width: 460px; margin: 0 auto; padding: 10px; border-radius: 26px; display: grid; gap: 8px;
+  background: rgba(20, 15, 52, 0.84); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 12px 32px rgba(6, 4, 22, 0.45);
+  transition: bottom 0.2s ease-out;
+}
+.sky-count {
+  position: absolute; left: 0; right: 0; bottom: calc(max(env(safe-area-inset-bottom), 12px) + var(--kb) + 122px);
+  text-align: center; font-size: 13.5px; font-weight: 500; color: rgba(255, 255, 255, 0.62); pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.sky-kinds { display: flex; gap: 6px; }
+.sky-kind {
+  --c: 159, 212, 255;
+  position: relative; flex: 1; font: inherit; font-size: 14px; font-weight: 500; height: 38px; padding: 0 6px; border-radius: 999px;
+  white-space: nowrap; color: rgba(255, 255, 255, 0.78); background: rgba(255, 255, 255, 0.07);
+  border: 0; box-shadow: inset 0 0 0 1.5px transparent; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease-out;
+}
+/* a taller place to tap than the pill looks */
+.sky-kind::after { content: ''; position: absolute; inset: -4px 0; }
+.sky-kind i { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--c)); box-shadow: 0 0 6px 1px rgba(var(--c), 0.8); flex: none; }
+.sky-kind.k-do { --c: 255, 179, 199; }
+.sky-kind.k-someday { --c: 205, 184, 255; }
+.sky-kind.on { color: #fff; background: rgba(var(--c), 0.2); box-shadow: inset 0 0 0 1.5px rgba(var(--c), 0.85); }
+.sky-row { display: flex; gap: 8px; align-items: center; }
+.sky-input {
+  flex: 1; min-width: 0; font: inherit; font-size: 16px; height: 48px; padding: 0 16px; border-radius: 16px; border: 0; outline: none;
+  color: #fff; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.12);
+  user-select: text; -webkit-user-select: text; transition: box-shadow 0.15s ease;
+}
+.sky-input::placeholder { color: rgba(255, 255, 255, 0.55); }
+.sky-input:focus { box-shadow: inset 0 0 0 1.5px rgba(255, 215, 106, 0.85); }
+.sky-send {
+  flex: none; width: 48px; height: 48px; border-radius: 16px; border: 0; cursor: pointer; display: grid; place-items: center;
+  color: #3a2466; background: linear-gradient(180deg, #ffe08a, #ffc24d); box-shadow: 0 3px 0 #d99a2b;
+  transition: transform 0.12s ease-out;
+}
+.sky-kind:focus-visible, .sky-send:focus-visible, .sky-btn:focus-visible, .sky-quiet:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sky, .sky.open { transition: none; }
+  .star, .star::after, .sky-card, .sky-note, .sky-dock { transition: none; }
+  .star i, .sky-lines polyline { animation: none; }
+}

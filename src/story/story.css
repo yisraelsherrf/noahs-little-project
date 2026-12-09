@@ -53,6 +53,27 @@
   75% { opacity: 0.82; }
 }
 @keyframes pulse { 0%, 100% { opacity: 0; } 30%, 50% { opacity: 0.9; } }
+/* a burst of light: the lamp being lit, the lighthouse shining for you */
+.fx-glow.shine { animation: shine 1.9s cubic-bezier(0.165, 0.84, 0.44, 1) both; mix-blend-mode: screen; }
+@keyframes shine {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+}
+.fx-beam {
+  --c: 255, 228, 160;
+  position: absolute; aspect-ratio: 1; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+  background: conic-gradient(from -14deg, rgba(var(--c), 0) 0deg, rgba(var(--c), 0.55) 14deg, rgba(var(--c), 0) 28deg, rgba(var(--c), 0) 180deg, rgba(var(--c), 0.4) 194deg, rgba(var(--c), 0) 208deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.5) 40%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.5) 40%, transparent 70%);
+  animation: beam 2.4s cubic-bezier(0.455, 0.03, 0.515, 0.955) both;
+}
+@keyframes beam {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-40deg); }
+  15%, 80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(320deg); }
+}
+@media (prefers-reduced-motion: reduce) { .fx-beam { display: none; } }
 
 .fx-bulb {
   position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
@@ -125,6 +146,14 @@
   padding: 0; width: 42px; justify-content: center; font-size: 19px;
 }
 .round-btn.music span { animation: sway 1.6s ease-in-out infinite; }
+.round-btn.bell {
+  position: absolute; top: calc(env(safe-area-inset-top) + 208px); right: calc(env(safe-area-inset-right) + 14px);
+  padding: 0; width: 42px; justify-content: center; font-size: 19px;
+}
+.round-btn.bell::after {
+  content: ''; position: absolute; top: 7px; right: 8px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--coral); box-shadow: 0 0 0 2px rgba(255, 250, 242, 0.95);
+}
 @keyframes sway { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg) translateY(-1px); } }
 .zoom-btns {
   position: absolute; right: calc(env(safe-area-inset-right) + 14px); top: calc(env(safe-area-inset-top) + 66px);

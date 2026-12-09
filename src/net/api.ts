@@ -131,6 +131,9 @@ export interface Dream {
   created: number;
   done: number | null;
   doneNote: string | null;
+  /** where its star sits in the sky, 0..1 across and down */
+  x: number;
+  y: number;
 }
 export type GameKind = 'ttt' | 'c4';
 export interface Game {
@@ -149,6 +152,26 @@ export interface ArcadeState {
   people: People;
   games: Record<GameKind, Game>;
   wins: Record<GameKind, { a: number; b: number; draw: number }>;
+}
+
+// ---------- notifications and the lighthouse lamp ----------
+
+export interface PushState {
+  people: People;
+  /** the app's public key, for the phone to subscribe with */
+  key: string;
+  /** how many phones each of you has with notifications on */
+  mine: number;
+  theirs: number;
+}
+export interface LightsState {
+  people: People;
+  /** lights from the other one you haven't seen yet */
+  unseen: number;
+  last: number | null;
+  sentByMe: number;
+  sentByYou: number;
+  fresh: boolean;
 }
 
 // ---------- who is on this phone ----------
@@ -246,7 +269,8 @@ export const api = {
   },
   dreams: {
     get: (me: Slot) => call<{ people: People; dreams: Dream[] }>(`/dreams?me=${me}`),
-    add: (me: Slot, text: string, kind: DreamKind) => call<{ people: People; dreams: Dream[] }>('/dreams/add', { me, text, kind }),
+    add: (me: Slot, text: string, kind: DreamKind, at?: { x: number; y: number }) =>
+      call<{ people: People; dreams: Dream[] }>('/dreams/add', { me, text, kind, ...at }),
     done: (me: Slot, id: number, on: boolean, note?: string) =>
       call<{ people: People; dreams: Dream[] }>('/dreams/done', { me, id, on, note }),
     remove: (me: Slot, id: number) => call<{ people: People; dreams: Dream[] }>('/dreams/remove', { me, id }),
@@ -256,6 +280,17 @@ export const api = {
     move: (me: Slot, kind: GameKind, game: number, cell: number) =>
       call<ArcadeState>('/arcade/move', { me, kind, game, cell }),
     again: (me: Slot, kind: GameKind, after: number) => call<ArcadeState>('/arcade/new', { me, kind, after }),
+  },
+  push: {
+    get: (me: Slot) => call<PushState>(`/push?me=${me}`),
+    subscribe: (me: Slot, sub: PushSubscriptionJSON) => call<PushState>('/push/subscribe', { me, sub }),
+    unsubscribe: (me: Slot, endpoint: string) => call<PushState>('/push/unsubscribe', { me, endpoint }),
+    test: (me: Slot) => call<PushState>('/push/test', { me }),
+  },
+  lights: {
+    get: (me: Slot) => call<LightsState>(`/lights?me=${me}`),
+    send: (me: Slot) => call<LightsState>('/lights/send', { me }),
+    seen: (me: Slot) => call<LightsState>('/lights/seen', { me }),
   },
   songs: {
     list: (me: Slot) => call<{ people: People; songs: Song[] }>(`/songs?me=${me}`),

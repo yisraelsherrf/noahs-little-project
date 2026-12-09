@@ -259,6 +259,19 @@ export class Stage {
     if (size !== undefined) e.style.width = `${size * 100}%`;
   }
 
+  /** a burst of light at a point in the scene (the lamp being lit, the lighthouse shining for you) */
+  flash(at: Pt, size: number, opts: { color?: string; times?: number; beam?: boolean } = {}) {
+    const add = (cls: string, w: number) => {
+      const g = el('div', cls, this.fxAlways);
+      this.place(g, at, w);
+      g.style.setProperty('--c', opts.color ?? '255, 228, 160');
+      g.style.animationIterationCount = String(opts.times ?? 1);
+      g.addEventListener('animationend', () => g.remove());
+    };
+    add('fx-glow shine', size);
+    if (opts.beam) add('fx-beam', size * 4);
+  }
+
   private addEffect(fx: Effect) {
     const night = 'night' in fx && fx.night;
     const layer = night ? this.fxNight : this.fxAlways;

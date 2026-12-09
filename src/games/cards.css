@@ -320,3 +320,8 @@
 .ar-key.c4.p-a { background: var(--coral-deep); }
 .ar-key.c4.p-b { background: #f2b630; }
 .ar-legend { margin: 0 !important; }
+
+/* notifications card */
+.nt-lead { margin: 0; font-weight: 500; text-align: left; }
+.nt-steps { margin: 0; padding: 0 0 0 22px; text-align: left; display: grid; gap: 8px; line-height: 1.35; }
+.nt-steps li::marker { font-weight: 600; color: var(--coral-deep); }
