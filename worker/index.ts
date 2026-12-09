@@ -64,7 +64,8 @@ Give back JSON with exactly these keys:
 - "story": the whole dream in THEIR OWN WORDS, cleaned up. Keep "I" and the way they talk. Fix punctuation and small grammar slips. Take out filler words (um, uh, like, you know), repeats and false starts. Break it into short paragraphs of 2 or 3 sentences, separated by a blank line.
 
 Rules:
-- Never add anything that isn't in what they said. No new details, no feelings they didn't mention, no explaining what it means.
+- Every sentence in "story" must be a cleaned-up version of something they actually said. Never add a sentence, a summary line, a detail, a feeling or a meaning of your own. If in doubt, leave it out.
+- Every sentence ends with proper punctuation.
 - Keep every detail they did say, even small or strange ones.
 - Write in the same language they spoke.
 - If it's very short, keep it short.`;
@@ -85,7 +86,7 @@ async function tidy(req: Request, env: Env): Promise<Response> {
         { role: 'user', content: text },
       ],
       max_tokens: 2000,
-      temperature: 0.2,
+      temperature: 0,
       response_format: {
         type: 'json_schema',
         json_schema: {
