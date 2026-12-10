@@ -17,7 +17,9 @@ const AWAY = { type: 'spring', bounce: 0, duration: 0.32 } as const;
 export function springIn(el: HTMLElement, from: { x?: number; y?: number; scale?: number }, then?: () => void) {
   if (calm()) return then?.();
   const t = `translate3d(${from.x ?? 0}px, ${from.y ?? 0}px, 0) scale(${from.scale ?? 1})`;
+  // hold it at the start right away: the spring begins a frame later, and it mustn't flash in place first
   el.style.transition = 'none';
+  el.style.transform = t;
   animate(el, { transform: [t, 'translate3d(0px, 0px, 0) scale(1)'] }, SPRING).then(() => {
     el.style.transition = '';
     el.style.transform = '';
@@ -29,8 +31,11 @@ export function springIn(el: HTMLElement, from: { x?: number; y?: number; scale?
 export function springOut(el: HTMLElement, to: { x?: number; y?: number; scale?: number }, then?: () => void) {
   if (calm()) return then?.();
   const t = `translate3d(${to.x ?? 0}px, ${to.y ?? 0}px, 0) scale(${to.scale ?? 1})`;
+  const start = 'translate3d(0px, 0px, 0) scale(1)';
+  // keep it where it was until the spring takes over, so it doesn't vanish for a frame first
   el.style.transition = 'none';
-  animate(el, { transform: [getComputedStyle(el).transform === 'none' ? 'translate3d(0px, 0px, 0) scale(1)' : getComputedStyle(el).transform, t] }, AWAY).then(() => {
+  el.style.transform = start;
+  animate(el, { transform: [start, t] }, AWAY).then(() => {
     el.style.transition = '';
     el.style.transform = '';
     then?.();
