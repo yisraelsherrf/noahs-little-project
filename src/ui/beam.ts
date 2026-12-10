@@ -16,10 +16,10 @@ export function beamSweep(from: { x: number; y: number }, times = 2) {
   const ms = 1500;
   const swing = cone.animate(
     [
-      { transform: 'rotate(-75deg)', opacity: 0 },
-      { transform: 'rotate(-45deg)', opacity: 1, offset: 0.15 },
-      { transform: 'rotate(45deg)', opacity: 1, offset: 0.85 },
-      { transform: 'rotate(75deg)', opacity: 0 },
+      { transform: 'rotate(100deg)', opacity: 0 },
+      { transform: 'rotate(125deg)', opacity: 1, offset: 0.15 },
+      { transform: 'rotate(235deg)', opacity: 1, offset: 0.85 },
+      { transform: 'rotate(260deg)', opacity: 0 },
     ],
     { duration: ms, iterations: times, direction: 'alternate', easing: 'ease-in-out' },
   );
