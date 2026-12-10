@@ -3,7 +3,7 @@
 // or tap ✕ to close.
 
 import { sound } from './sound';
-import { springIn, springOut } from './motion';
+import { holdOff, springIn, springOut } from './motion';
 
 export class Panels {
   private wrap: HTMLDivElement;
@@ -29,6 +29,9 @@ export class Panels {
     });
     addEventListener('keydown', (e) => e.key === 'Escape' && this.isOpen && this.close());
     this.swipeToClose();
+    // a card tall enough to reach the top bar: the chat button steps aside while it's open
+    new ResizeObserver(this.tall).observe(this.card);
+    addEventListener('resize', this.tall);
   }
 
   /** the card element, for screens that update themselves while open */
@@ -56,11 +59,40 @@ export class Panels {
     this.wrap.style.removeProperty('--fade');
     this.wrap.classList.add('show');
     document.documentElement.classList.add('sheet-up');
-    // a fresh card springs up from below
-    if (!was) springIn(this.card, { y: this.card.offsetHeight || innerHeight });
+    this.tall();
+    // a fresh card springs up from below, once: if it opens on a loading screen,
+    // it waits (out of sight, briefly) for its real content, so it doesn't rise
+    // short and then grow taller a moment later
+    if (!was) this.rise();
     this.label();
     // screen readers and keyboards start inside the sheet
     if (!was) this.card.focus({ preventScroll: true });
+  }
+
+  private tall = () =>
+    document.documentElement.classList.toggle('sheet-tall', this.isOpen && this.card.offsetHeight > innerHeight - 120);
+
+  private rising = 0;
+  private rise() {
+    const n = ++this.rising;
+    holdOff(this.card, { y: innerHeight });
+    const loading = () => !!this.card.querySelector('.g-dots');
+    let mo: MutationObserver | null = null;
+    let wait = 0;
+    const go = () => {
+      mo?.disconnect();
+      clearTimeout(wait);
+      if (n !== this.rising || !this.isOpen) return;
+      this.rising++;
+      springIn(this.card, { y: this.card.offsetHeight || innerHeight });
+    };
+    // the card's content is drawn just after this (in the same moment), so look a tick later
+    queueMicrotask(() => {
+      if (!loading()) return go();
+      mo = new MutationObserver(() => !loading() && go());
+      mo.observe(this.card, { childList: true, subtree: true });
+      wait = window.setTimeout(go, 650);
+    });
   }
 
   /** the sheet is named by its heading (call again when the heading changes) */
@@ -74,14 +106,16 @@ export class Panels {
   close() {
     if (!this.isOpen) return;
     sound.play('close');
+    const pulled = this.card.classList.contains('dragging');
     this.card.classList.remove('dragging');
-    const pulled = this.card.style.transform;
+    if (pulled) this.card.style.transition = '';
     this.card.style.transform = '';
     this.wrap.style.removeProperty('--fade');
     this.wrap.classList.remove('show');
+    this.rising++;
     // it glides away (a card already being pulled down just carries on with the slide)
     if (!pulled) springOut(this.card, { y: (this.card.offsetHeight || innerHeight) + 20 });
-    document.documentElement.classList.remove('sheet-up');
+    document.documentElement.classList.remove('sheet-up', 'sheet-tall');
     (document.activeElement as HTMLElement | null)?.blur?.();
     const back = this.opener;
     this.opener = null;

@@ -96,3 +96,11 @@ i.kt-star { font-size: 18px; padding: 0 1px; }
 @media (prefers-reduced-motion: reduce) {
   .bt-wiggle, .bt-pop, .kt-pot, .kt-idea, .wl-big, .pup-face.boop img { animation: none; }
 }
+
+/* the cooking wheel */
+.kt-wheel { position: relative; width: min(78vw, 280px); aspect-ratio: 1; margin: 6px auto 14px; }
+.kt-wheel svg { transform-origin: 50% 50%; width: 100%; height: 100%; display: block; border-radius: 50%; box-shadow: 0 10px 26px rgba(160, 100, 40, 0.25), 0 0 0 5px #fff, 0 0 0 7px #f0d4ae; }
+.kt-wheel path { stroke: #fff; stroke-width: 1.5; }
+.kt-wheel text { font-size: 7.8px; font-weight: 600; fill: #5a3d22; text-anchor: middle; dominant-baseline: middle; }
+.kt-pointer { position: absolute; z-index: 2; left: 50%; top: -12px; width: 0; height: 0; margin-left: -12px; border: 12px solid transparent; border-top: 22px solid #e2566a; border-bottom: 0; filter: drop-shadow(0 2px 3px rgba(80, 30, 30, 0.3)); }
+.kt-hub { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 22px; pointer-events: none; }

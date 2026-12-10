@@ -3,6 +3,8 @@
 
 import { api, type HouseState, type Slot } from '../net/api';
 import { IDEAS } from '../shared/ideas';
+import { animate } from 'motion';
+import { calm } from '../ui/motion';
 import { cap, esc, SharedCard } from './base';
 
 type View = 'home' | 'jar' | 'tray';
@@ -28,6 +30,9 @@ export class HouseCard extends SharedCard<HouseState> {
   private view: View = 'home';
   private slip: string | null = null;
   private saidDone = false;
+  /** a slip just came out of the jar: it springs up when drawn */
+  private slipNew = false;
+  private pulling = false;
   private removing: string | null = null;
   /** notes that were new when you opened the tray, so they stay marked while you read */
   private fresh = new Set<number>();
@@ -122,7 +127,7 @@ export class HouseCard extends SharedCard<HouseState> {
       <h2>The date jar</h2>
       <p class="muted">Give it a shake and pull out a slip.</p>
       ${this.errorHtml()}
-      ${this.slip ? `<div class="slip pop">${esc(this.slip)}</div>` : ''}
+      ${this.slip ? `<div class="slip ${this.slipNew ? 'fresh' : ''}" data-slip>${esc(this.slip)}</div>` : ''}
       <button class="btn primary" data-pull>${this.slip ? 'Pull another' : 'Pull a slip'}</button>
       ${this.slip ? (this.saidDone ? '<p class="g-yes">💛 Saved to the dates we\'ve done</p>' : '<button class="g-link" data-did>✓ We did this one!</button>') : ''}
       <details class="g-past" data-id="own"><summary>Our own ideas (${s.ideas.length})</summary>
@@ -165,16 +170,36 @@ export class HouseCard extends SharedCard<HouseState> {
     // a note arrived while you're looking at the tray: it's read
     if (this.view === 'tray') this.markSeen();
     this.on('[data-go]', (el) => this.go(el.dataset.go as View));
+    const fresh = root.querySelector<HTMLElement>('[data-slip].fresh');
+    if (fresh) {
+      this.slipNew = false;
+      if (calm()) fresh.classList.remove('fresh');
+      else
+        animate(
+          fresh,
+          { transform: ['translateY(-70px) scale(0.3) rotate(-12deg)', 'translateY(0px) scale(1) rotate(-1.5deg)'], opacity: [0, 1] },
+          { type: 'spring', bounce: 0.45, duration: 0.7 },
+        );
+    }
     this.on('[data-pull]', () => {
       const all = [...IDEAS, ...this.state!.ideas.map((i) => i.text)];
       let pick = all[Math.floor(Math.random() * all.length)];
       if (all.length > 1) while (pick === this.slip) pick = all[Math.floor(Math.random() * all.length)];
-      root.querySelector('[data-jar]')?.classList.add('shake');
-      setTimeout(() => {
+      if (this.pulling) return;
+      const jar = root.querySelector<HTMLElement>('[data-jar]');
+      const land = () => {
+        this.pulling = false;
         this.slip = pick;
+        this.slipNew = true;
         this.saidDone = false;
         if (this.live) this.render(true);
-      }, 450);
+      };
+      if (calm() || !jar) return land();
+      this.pulling = true;
+      // shake the jar (a little hop and a wobble), paper bits fly out, then the slip
+      animate(jar, { rotate: [0, -16, 14, -12, 10, -6, 3, 0], y: [0, -8, 0, -8, 0, -4, 0, 0] }, { duration: 0.8, ease: 'easeInOut' });
+      setTimeout(() => confetti(jar), 520);
+      setTimeout(land, 780);
     });
     this.on('[data-did]', () => this.act(() => api.house.done(slot, this.slip!), () => (this.saidDone = true)));
     this.on('[data-ask]', (el) => {
@@ -199,5 +224,26 @@ export class HouseCard extends SharedCard<HouseState> {
       if (!text) return ta.focus();
       this.act(() => api.house.note(slot, text), () => this.clearKept('note'));
     });
+  }
+}
+
+/** little paper slips that puff out of the top of the jar */
+function confetti(jar: HTMLElement) {
+  const r = jar.getBoundingClientRect();
+  const colours = ['#ffd27a', '#ff9eb0', '#a8d8ff', '#c8f0b0', '#e2c8ff'];
+  for (let i = 0; i < 7; i++) {
+    const bit = document.createElement('i');
+    bit.className = 'jar-bit';
+    bit.style.left = `${r.left + r.width / 2 - 5}px`;
+    bit.style.top = `${r.top + r.height * 0.2}px`;
+    bit.style.background = colours[i % colours.length];
+    document.body.appendChild(bit);
+    const dx = (Math.random() - 0.5) * 150;
+    const up = 50 + Math.random() * 60;
+    animate(
+      bit,
+      { x: [0, dx * 0.6, dx], y: [0, -up, -up + 70], rotate: [0, (Math.random() - 0.5) * 540], opacity: [1, 1, 0] },
+      { duration: 0.9, ease: 'easeOut' },
+    ).then(() => bit.remove());
   }
 }

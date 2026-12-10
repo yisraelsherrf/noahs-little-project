@@ -13,33 +13,60 @@ export const SPRING = { type: 'spring', bounce: 0.14, duration: 0.5 } as const;
 const SNAPPY = { type: 'spring', bounce: 0.35, duration: 0.35 } as const;
 const AWAY = { type: 'spring', bounce: 0, duration: 0.32 } as const;
 
+/** the spring running on each element, so a newer one can take over cleanly */
+const running = new WeakMap<HTMLElement, { stop(): void }>();
+
+/**
+ * Run one spring on an element's transform. The element's own CSS transition is
+ * switched off for the whole run and only switched back on a frame after the
+ * end: otherwise Safari (iPhone) replays the slide a second time as a CSS
+ * transition from the starting spot, which looks like the card popping up twice.
+ */
+function spring(el: HTMLElement, from: string, to: string, opts: typeof SPRING | typeof AWAY, then?: () => void) {
+  running.get(el)?.stop();
+  // hold it at the start right away: the spring begins a frame later, and it mustn't flash in place first
+  el.style.transition = 'none';
+  el.style.transform = from;
+  const a = animate(el, { transform: [from, to] }, opts);
+  let live = true;
+  running.set(el, { stop: () => ((live = false), a.stop()) });
+  a.then(() => {
+    if (!live) return;
+    running.delete(el);
+    // hand back to the stylesheet (which already puts it where the spring ended) with no transition running
+    el.style.transform = '';
+    void el.offsetHeight;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (running.has(el)) return;
+        el.style.transition = '';
+      }),
+    );
+    then?.();
+  });
+}
+
+const tf = (o: { x?: number; y?: number; scale?: number }) => `translate3d(${o.x ?? 0}px, ${o.y ?? 0}px, 0) scale(${o.scale ?? 1})`;
+const REST = 'translate3d(0px, 0px, 0) scale(1)';
+
 /** slide an element in from an offset (in px) to where its stylesheet puts it */
 export function springIn(el: HTMLElement, from: { x?: number; y?: number; scale?: number }, then?: () => void) {
   if (calm()) return then?.();
-  const t = `translate3d(${from.x ?? 0}px, ${from.y ?? 0}px, 0) scale(${from.scale ?? 1})`;
-  // hold it at the start right away: the spring begins a frame later, and it mustn't flash in place first
-  el.style.transition = 'none';
-  el.style.transform = t;
-  animate(el, { transform: [t, 'translate3d(0px, 0px, 0) scale(1)'] }, SPRING).then(() => {
-    el.style.transition = '';
-    el.style.transform = '';
-    then?.();
-  });
+  spring(el, tf(from), REST, SPRING, then);
 }
 
 /** slide an element out to an offset; it stays there until its stylesheet takes over */
 export function springOut(el: HTMLElement, to: { x?: number; y?: number; scale?: number }, then?: () => void) {
   if (calm()) return then?.();
-  const t = `translate3d(${to.x ?? 0}px, ${to.y ?? 0}px, 0) scale(${to.scale ?? 1})`;
-  const start = 'translate3d(0px, 0px, 0) scale(1)';
-  // keep it where it was until the spring takes over, so it doesn't vanish for a frame first
+  spring(el, REST, tf(to), AWAY, then);
+}
+
+/** keep an element out of sight (off by this offset) until springIn brings it up */
+export function holdOff(el: HTMLElement, at: { x?: number; y?: number }) {
+  running.get(el)?.stop();
+  running.delete(el);
   el.style.transition = 'none';
-  el.style.transform = start;
-  animate(el, { transform: [start, t] }, AWAY).then(() => {
-    el.style.transition = '';
-    el.style.transform = '';
-    then?.();
-  });
+  el.style.transform = tf(at);
 }
 
 /** the tags on a picture pop up one after another */

@@ -909,7 +909,7 @@ export class StoryApp {
     } else if (id === 'travel:globe' && me()) this.openGlobe();
     else {
       const tag = this.stage.def?.spots.find((s) => s.id === id);
-      this.places[card]?.open(card === 'travel' && section === 'plane' ? 'spin' : section, tag?.label ? { icon: tag.icon ?? '✨', title: tag.label } : undefined);
+      this.places[card]?.open(section, tag?.label ? { icon: tag.icon ?? '✨', title: tag.label } : undefined);
     }
   }
 

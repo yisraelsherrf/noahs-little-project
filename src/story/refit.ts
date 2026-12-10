@@ -37,7 +37,7 @@ const FIT: Record<string, Fit> = {
     ],
   },
   'cinema-inside': {
-    spots: { 'cinema:list': [0.5, 0.345], 'cinema:popcorn': [0.16, 0.485], 'cinema:projector': [0.9, 0.5] },
+    spots: { 'cinema:list': [0.5, 0.345], 'cinema:projector': [0.9, 0.5] },
     effects: [
       { kind: 'bulbs', size: 0.024, points: [{ x: 0.707, y: 0.178 }, { x: 0.496, y: 0.189 }, { x: 0.407, y: 0.195 }, { x: 0.972, y: 0.21 }, { x: 0.173, y: 0.216 }, { x: 0.865, y: 0.251 }, { x: 0.321, y: 0.254 }, { x: 0.614, y: 0.26 }, { x: 0.623, y: 0.259 }, { x: 0.56, y: 0.26 }, { x: 0.425, y: 0.275 }, { x: 0.447, y: 0.281 }, { x: 0.718, y: 0.281 }] },
       { kind: 'glow', at: { x: 0.04, y: 0.345 }, size: 0.08, flicker: true },
@@ -90,7 +90,7 @@ const FIT: Record<string, Fit> = {
     ],
   },
   'travel-inside': {
-    spots: { 'travel:globe': [0.07, 0.555], 'travel:plane': [0.33, 0.42], 'travel:board': [0.88, 0.395], 'travel:passport': [0.75, 0.69] },
+    spots: { 'travel:globe': [0.07, 0.555], 'travel:board': [0.88, 0.395], 'travel:passport': [0.75, 0.69] },
     effects: [
       { kind: 'bulbs', size: 0.024, points: [{ x: 0.133, y: 0.184 }, { x: 0.397, y: 0.2 }, { x: 0.193, y: 0.203 }, { x: 0.099, y: 0.206 }, { x: 0.296, y: 0.212 }, { x: 0.485, y: 0.223 }, { x: 0.66, y: 0.225 }, { x: 0.571, y: 0.232 }, { x: 0.746, y: 0.239 }, { x: 0.818, y: 0.254 }, { x: 0.288, y: 0.268 }, { x: 0.202, y: 0.274 }, { x: 0.106, y: 0.277 }, { x: 0.371, y: 0.284 }, { x: 0.455, y: 0.289 }, { x: 0.34, y: 0.326 }] },
       { kind: 'glow', at: { x: 0.567, y: 0.452 }, size: 0.08, flicker: true },

@@ -4,6 +4,7 @@
 import { api, type Capsule, type HomeState, type Slot } from '../net/api';
 import { RECIPE_IDEAS, RECIPE_MOODS } from '../shared/recipes';
 import { localDay } from '../shared/stories';
+import { animate } from 'motion';
 import { cap, esc, SharedCard } from './base';
 import './home.css';
 
@@ -170,6 +171,7 @@ export class BottleCard extends HomeCard {
 // ---------- the kitchen: recipes to try together ----------
 
 type KTab = 'try' | 'made';
+type Dish = { name: string; icon: string; id: number | null };
 
 export class KitchenCard extends HomeCard {
   protected icon = '🍳';
@@ -179,8 +181,13 @@ export class KitchenCard extends HomeCard {
   private ideas: number[] = [];
   private tonight: { name: string; icon: string; id: number | null } | null = null;
   private removing: number | null = null;
+  /** the wheel on screen while it spins: what's on it, and where it will stop */
+  private wheel: { items: Dish[]; stop: number; at: number; spin: boolean } | null = null;
+  private spinSoon = false;
 
   protected reset() {
+    this.wheel = null;
+    this.spinSoon = false;
     this.tab = this.section === 'made' ? 'made' : 'try';
     this.mood = null;
     this.ideas = [];
@@ -188,29 +195,74 @@ export class KitchenCard extends HomeCard {
     this.removing = null;
   }
   protected extraKey() {
-    return [this.tab, this.mood, this.ideas, this.tonight, this.removing];
+    return [this.tab, this.mood, this.ideas, this.tonight, this.removing, this.wheel];
   }
   protected async load(slot: Slot) {
     const s = await super.load(slot);
-    // came in by the pot on the stove: something is already cooking
+    // came in by the pot on the stove: the wheel spins straight away
     if (this.section === 'pot' && !this.tonight) {
       this.section = undefined;
-      this.cook(s);
+      this.spinSoon = true;
     }
     return s;
   }
 
-  private cook(s: HomeState) {
-    const open = s.recipes.filter((r) => !r.made);
-    if (open.length) {
-      let r = pick(open);
-      if (open.length > 1) while (r.id === this.tonight?.id) r = pick(open);
-      this.tonight = { name: r.name, icon: '🍲', id: r.id };
-    } else {
-      let i = pick(RECIPE_IDEAS);
-      while (i.name === this.tonight?.name) i = pick(RECIPE_IDEAS);
-      this.tonight = { ...i, id: null };
+  /** while the wheel turns, news from the other phone waits (a redraw would jolt it) */
+  protected async refresh() {
+    if (this.wheel?.spin) return;
+    return super.refresh();
+  }
+
+  /** what goes on the wheel: our own list first, topped up with ideas so it's never too bare */
+  private dishes(s: HomeState): Dish[] {
+    const open = s.recipes.filter((r) => !r.made).map((r) => ({ name: r.name, icon: '🍲', id: r.id as number | null }));
+    const out: Dish[] = [];
+    while (out.length < 8 && open.length) out.push(open.splice(Math.floor(Math.random() * open.length), 1)[0]);
+    const ideas = RECIPE_IDEAS.filter((i) => !this.has(i.name));
+    while (out.length < 6 && ideas.length) {
+      const i = ideas.splice(Math.floor(Math.random() * ideas.length), 1)[0];
+      out.push({ ...i, id: null });
     }
+    return out;
+  }
+
+  /** spin the wheel and land on tonight's dinner */
+  private cook(s: HomeState) {
+    const items = this.dishes(s);
+    if (!items.length) return;
+    let stop = Math.floor(Math.random() * items.length);
+    if (items.length > 1) while (items[stop].name === this.tonight?.name) stop = Math.floor(Math.random() * items.length);
+    if (calm()) {
+      this.tonight = items[stop];
+      return this.render(true);
+    }
+    // the wheel stays up once it has stopped, so the card doesn't jump; a new spin keeps going from where it stopped
+    this.wheel = { items, stop, at: this.wheel ? this.wheel.at % 360 : 0, spin: true };
+    this.tonight = null;
+    this.render(true);
+  }
+
+  private wheelHtml(w: { items: Dish[]; at: number }) {
+    const n = w.items.length;
+    const a = 360 / n;
+    const pt = (deg: number, r: number) => {
+      const t = ((deg - 90) * Math.PI) / 180;
+      return `${(Math.cos(t) * r).toFixed(2)} ${(Math.sin(t) * r).toFixed(2)}`;
+    };
+    const fills = ['#ffb36b', '#ffe08a', '#ff9eb0', '#bfe3a8', '#a8d8ff', '#e2c8ff', '#ffc9a3', '#c8f0e0'];
+    const slices = w.items
+      .map((d, i) => {
+        const name = d.name.length > 16 ? d.name.slice(0, 15) + '…' : d.name;
+        return `<path d="M0 0 L${pt(i * a, 96)} A96 96 0 0 1 ${pt((i + 1) * a, 96)} Z" fill="${fills[i % fills.length]}" />
+          <text transform="rotate(${((i + 0.5) * a - 90).toFixed(2)}) translate(58 0)">${esc(name)}</text>`;
+      })
+      .join('');
+    return `
+      <div class="kt-wheel" aria-label="Spinning the wheel">
+        <i class="kt-pointer"></i>
+        <svg viewBox="-100 -100 200 200" data-wheel style="transform:rotate(${w.at.toFixed(1)}deg)"><circle r="99" fill="#fff" />${slices}<circle r="18" fill="#fff8ec" stroke="#e9c79a" stroke-width="3" /></svg>
+        <span class="kt-hub">🥄</span>
+      </div>`;
   }
 
   private deal(mood: string) {
@@ -261,11 +313,16 @@ export class KitchenCard extends HomeCard {
     return `
       ${this.head(`<p class="muted">${this.tab === 'made' ? 'Everything we\'ve cooked, and how we rated it.' : this.tonight ? 'The pot has decided. Tonight we\'re cooking…' : 'Our list of things to cook together.'}</p>`)}
       ${this.errorHtml()}
+      ${this.wheel ? this.wheelHtml(this.wheel) : ''}
       ${
-        this.tonight
+        this.wheel?.spin
+          ? ''
+          : this.tonight
           ? `<div class="kt-pot"><small>Tonight we're making…</small><b>${this.tonight.icon} ${esc(this.tonight.name)}</b>
               <div>${this.tonight.id == null && !this.has(this.tonight.name) ? `<button class="g-pill" data-take="${esc(this.tonight.name)}">＋ Add to cookbook</button>` : ''}
-              <button class="g-link" data-cook>stir again</button></div></div>`
+              <button class="g-link" data-cook>spin again</button></div></div>`
+          : this.wheel
+          ? ''
           : '<button class="btn primary" data-cook>What should we cook? 🥄</button>'
       }
       <div class="tabs nav"><button class="tab ${this.tab === 'try' ? 'on' : ''}" data-tab="try">To try (${open.length})</button>
@@ -295,10 +352,27 @@ export class KitchenCard extends HomeCard {
       this.removing = null;
       this.render(true);
     });
-    this.on('[data-cook]', () => {
-      this.cook(this.state!);
-      this.render(true);
-    });
+    this.on('[data-cook]', () => this.cook(this.state!));
+    if (this.spinSoon) {
+      this.spinSoon = false;
+      setTimeout(() => this.live && !this.wheel && this.cook(this.state!), 350);
+    }
+    // the wheel is up: give it a good spin, slowing to a stop under the pointer
+    const svg = root.querySelector<SVGElement>('[data-wheel]');
+    if (svg && this.wheel?.spin) {
+      const w = this.wheel;
+      const a = 360 / w.items.length;
+      const land = 360 * 5 - (w.stop + 0.5) * a + (Math.random() - 0.5) * a * 0.5;
+      animate(svg, { transform: [`rotate(${w.at}deg)`, `rotate(${land}deg)`] }, { duration: 3.4, ease: [0.12, 0.8, 0.2, 1] }).then(() =>
+        setTimeout(() => {
+          if (this.wheel !== w) return;
+          w.at = land;
+          w.spin = false;
+          this.tonight = w.items[w.stop];
+          if (this.live) this.render(true);
+        }, 350),
+      );
+    }
     this.on('[data-mood]', (el) => {
       this.mood = el.dataset.mood!;
       this.deal(this.mood);

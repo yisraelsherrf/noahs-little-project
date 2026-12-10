@@ -133,7 +133,6 @@ export const CINEMA: SceneDef = tall({
   focus: { x: 0.5, y: 0.5 },
   spots: [
     { id: 'cinema:list', label: 'Movie list', icon: '🎬', at: { x: 0.49, y: 0.3 }, hit: { x: 0.49, y: 0.36, r: 0.13 } },
-    { id: 'cinema:popcorn', label: "Tonight's movie", icon: '🍿', at: { x: 0.15, y: 0.5 }, hit: { x: 0.15, y: 0.6, r: 0.1 } },
     { id: 'cinema:projector', label: 'Suggestions', icon: '📽️', at: { x: 0.82, y: 0.5 }, hit: { x: 0.82, y: 0.56, r: 0.07 } },
   ],
   effects: [
@@ -238,7 +237,6 @@ export const TRAVEL: SceneDef = tall({
     { id: 'travel:globe', label: 'Our globe', icon: '🌍', at: { x: 0.12, y: 0.5 }, hit: { x: 0.12, y: 0.6, r: 0.11 } },
     { id: 'travel:board', label: 'Departures', icon: '🛫', at: { x: 0.76, y: 0.3 }, hit: { x: 0.76, y: 0.38, r: 0.11 } },
     { id: 'travel:passport', label: 'Our passport', icon: '📔', at: { x: 0.7, y: 0.67 }, hit: { x: 0.7, y: 0.74, r: 0.12 } },
-    { id: 'travel:plane', label: 'Where next?', icon: '🛩️', at: { x: 0.32, y: 0.27 }, hit: { x: 0.32, y: 0.35, r: 0.12 } },
   ],
   effects: [
     {

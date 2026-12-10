@@ -890,7 +890,7 @@ export class Stage {
    * Pass through the current scene without stopping: it fades in already gliding
    * toward a point (a front door), and fades out again as it gets there.
    */
-  async glideThrough(p: Pt, ms = 950) {
+  async glideThrough(p: Pt, ms = 1200) {
     if (!this.def) return;
     this.animating = true;
     if (calm()) {
