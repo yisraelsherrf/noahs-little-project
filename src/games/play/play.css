@@ -616,3 +616,27 @@ button.tl-card:active { transform: scale(0.97); }
   color: #5a3a10; background: linear-gradient(135deg, #fff1c9, #ffd9e0); box-shadow: 0 0 0 2px #f2c94c, 0 6px 18px rgba(242, 153, 74, 0.25);
 }
 @media (prefers-reduced-motion: reduce) { .pl-tile.ended .pl-ico { animation: none; } }
+
+/* the arcade menu: what's pending, what you played lately, and every game folded by kind */
+.pl-box { margin: 4px 0 14px; padding: 2px 10px 10px; border-radius: 18px; background: rgba(255, 255, 255, 0.55); box-shadow: inset 0 0 0 2px rgba(232, 95, 106, 0.25); }
+.pl-box .lv-label { margin-top: 10px; }
+.pl-empty { margin: 4px 2px 2px; text-align: left; }
+.pl-tile.theirs { opacity: 0.85; }
+.pl-grid { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pl-chip {
+  font: inherit; color: inherit; width: 100%; min-height: 84px; padding: 10px 6px; border: 0; border-radius: 16px; background: #fff;
+  display: grid; justify-items: center; align-content: center; gap: 4px; cursor: pointer; touch-action: manipulation;
+  box-shadow: 0 1px 0 rgba(58, 51, 80, 0.06), 0 4px 12px rgba(58, 51, 80, 0.06); transition: transform 0.12s ease-out;
+}
+.pl-chip:active { transform: scale(0.96); }
+.pl-chip span { font-size: 26px; line-height: 1; }
+.pl-chip b { font-size: 12.5px; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+.pl-secs { display: grid; gap: 8px; margin-bottom: 8px; }
+.pl-sec { border-radius: 18px; background: rgba(255, 255, 255, 0.55); }
+.pl-sec summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 14px; cursor: pointer; font-weight: 600; touch-action: manipulation; }
+.pl-sec summary::-webkit-details-marker { display: none; }
+.pl-sec summary span { flex: 1; text-align: left; }
+.pl-sec summary small { color: var(--soft); font-weight: 500; }
+.pl-sec summary i { font-style: normal; font-size: 20px; color: var(--soft); transition: transform 0.2s ease-out; }
+.pl-sec[open] summary i { transform: rotate(90deg); }
+.pl-sec .pl-grid { padding: 0 10px 10px; margin: 0; }

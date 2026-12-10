@@ -9,6 +9,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { QUESTIONS } from '../src/shared/questions';
 import { REVEAL_QUESTIONS } from '../src/shared/reveal';
 import { Arcade } from './arcade';
+import { Chat } from './chat';
 import { Dreams } from './dreams';
 import { Home } from './home';
 import { House } from './house';
@@ -319,6 +320,8 @@ const MIGRATIONS = [
    DELETE FROM story_swaps;
    DELETE FROM tray_notes;
    DELETE FROM meta WHERE key NOT IN ('version', 'vapid', 'pup.name');`,
+  // a little chat for the two of you
+  `CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY AUTOINCREMENT, slot TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL);`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -342,6 +345,7 @@ export class World extends DurableObject<Env> {
   private overview: Overview;
   private advent: Advent;
   private year: Year;
+  private chat: Chat;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -388,6 +392,7 @@ export class World extends DurableObject<Env> {
     this.overview = new Overview(this.sql, people);
     this.advent = new Advent(this.sql, people);
     this.year = new Year(this.sql, people);
+    this.chat = new Chat(this.sql, people);
   }
 
   private migrate() {
@@ -429,6 +434,8 @@ export class World extends DurableObject<Env> {
         if (area === 'travel') return json(this.travel.get());
         if (area === 'play') return json(this.play.get(me, url.searchParams.get('kind')));
         if (area === 'news') return json(this.news(me, url));
+        if (area === 'here') return json(this.chat.status(me));
+        if (area === 'chat') return json(this.chat.get(me, Math.max(0, Math.floor(Number(url.searchParams.get('after')) || 0))));
         if (area === 'overview') return json(this.dash(me, url));
         if (area === 'year') return json(this.year.get(Number(dayParam(url.searchParams.get('day')).slice(0, 4))));
         if (area === 'advent') return json(this.advent.get(me, dayParam(url.searchParams.get('day'))));
@@ -460,6 +467,15 @@ export class World extends DurableObject<Env> {
         return json(res);
       }
       if (area === 'advent') return json(this.advent.post(sub, me, body, dayParam(body.day)));
+      if (area === 'chat') {
+        const res = this.chat.post(sub, me, body);
+        // only ring their phone when they're not in the app to see it
+        if (!this.chat.here(other(me))) {
+          const t = String(body.text ?? '').trim();
+          this.notify(other(me), origin, (n) => ({ title: `💬 ${n}`, body: t.length > 120 ? `${t.slice(0, 117)}…` : t, url: '/?chat=1', tag: 'chat' }));
+        }
+        return json(res);
+      }
       if (area === 'overview') {
         this.overview.post(sub, me, body);
         const u = new URL(url);
@@ -638,7 +654,7 @@ export class World extends DurableObject<Env> {
   /** the dashboard: what's waiting, what happened while you were away, and how your person is doing */
   private dash(me: Slot, url: URL) {
     const day = dayParam(url.searchParams.get('day'));
-    return { ...this.overview.get(me, day, url.searchParams.get('mark') !== '0'), waiting: this.news(me, url).waiting, pup: this.home.pupName() };
+    return { ...this.overview.get(me, day, url.searchParams.get('mark') !== '0'), waiting: this.news(me, url).waiting, pup: this.home.pupName(), here: this.chat.here(other(me)) };
   }
 
   /** little things waiting for you at the café, for the nudge when you open the app */

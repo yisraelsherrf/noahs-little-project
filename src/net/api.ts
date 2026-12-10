@@ -243,6 +243,10 @@ export interface PlayState {
   people: People;
   /** the games waiting for your move */
   turns: string[];
+  /** the games waiting for the other one's move */
+  waiting: string[];
+  /** the games played lately, newest first */
+  recent: string[];
   /** games whose last round ended and you haven't looked yet, with who won */
   ended: { kind: string; id: number; winner: Slot | 'draw' }[];
   kind: string | null;
@@ -354,9 +358,14 @@ export type YearState = {
 };
 export type Mood = 'sunny' | 'cozy' | 'busy' | 'tired' | 'blue' | 'missing';
 export type Looks = Partial<Record<Slot, Look | null>>;
+export type ChatMsg = { id: number; by: Slot; text: string; at: number };
+export type HereState = { people: People; here: boolean; seen: number | null; unread: number; last: { id: number; text: string } | null };
+export type ChatState = HereState & { messages: ChatMsg[]; theirRead: number };
 export type Overview = {
   people: People;
   looks: Looks;
+  /** is the other one in the app right now? */
+  here?: boolean;
   pup: string | null;
   waiting: string[];
   since: number | null;
@@ -368,6 +377,11 @@ export type Overview = {
 };
 
 export const api = {
+  here: (me: Slot) => call<HereState>(`/here?me=${me}`),
+  chat: {
+    get: (me: Slot, after = 0) => call<ChatState>(`/chat?me=${me}&after=${after}`),
+    send: (me: Slot, text: string, after: number) => call<ChatState>('/chat/send', { me, text, after }),
+  },
   world: () => call<{ people: People; pup?: string | null; looks?: Looks }>('/world'),
   /** without a slot: take a free seat */
   setName: (name: string, slot?: Slot) => call<{ slot: Slot; people: People }>('/people', { name, slot }),

@@ -523,6 +523,13 @@ export class Play {
   turns(me: Slot) {
     return Object.keys(LABEL).filter((k) => this.waits(k) === me);
   }
+  /** the games played lately, newest first (a round only opened, not played, doesn't count) */
+  recent(n = 6) {
+    return this.sql
+      .exec(`SELECT kind, MAX(updated) AS at FROM plays WHERE over = 1 OR updated > created + 1500 GROUP BY kind ORDER BY at DESC LIMIT ?`, n)
+      .toArray()
+      .map((r) => String(r.kind));
+  }
 
   // ---------- rounds that ended ----------
 
@@ -615,7 +622,7 @@ export class Play {
       const r = this.row(kind);
       if (r?.over) this.seen(me, kind, Number(r.id));
     }
-    const base = { people: this.people(), turns: this.turns(me), ended: this.ended(me) };
+    const base = { people: this.people(), turns: this.turns(me), waiting: this.turns(other(me)), recent: this.recent(), ended: this.ended(me) };
     if (!kind) return { ...base, kind: null, game: null };
     if (kind === 'claw' || kind === 'shelf') {
       const prizes = this.sql.exec(`SELECT slot, prize, at FROM prizes ORDER BY id`).toArray().map((r) => ({ by: r.slot as Slot, prize: Number(r.prize), at: Number(r.at) }));

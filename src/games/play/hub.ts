@@ -75,30 +75,57 @@ export class PlayCard extends SharedCard<PlayState> {
   }
 
   private menu(s: PlayState) {
-    const turn = new Set(s.turns);
-    const tile = (g: { kind: string; name: string; icon: string; blurb: string }, classic = false) => `
-      <li><button class="pl-tile ${turn.has(g.kind) ? 'turn' : ''}" data-${classic ? 'classic' : 'game'}="${g.kind}">
-        <span class="pl-ico">${g.icon}</span><span class="pl-text"><b>${g.name}</b><small>${g.blurb}</small></span>
-        ${turn.has(g.kind) ? '<span class="badge">your turn</span>' : '<span class="pl-go">›</span>'}</button></li>`;
     const { mine, them } = this.names();
+    const their = cap(them);
+    const turn = new Set(s.turns);
+    const theirs = new Set((s.waiting ?? []).filter((k) => !turn.has(k)));
     const ended = new Map((s.ended ?? []).map((e) => [e.kind, e]));
-    const result = (g: Game) => {
+    const all = [...GAMES.filter((g) => g.kind !== 'shelf'), ...CLASSICS.map((g) => ({ ...g, cat: 'play' as const, classic: true }))];
+    type Item = (typeof all)[number] & { classic?: boolean };
+    const open = (g: Item) => `data-${g.classic ? 'classic' : 'game'}="${g.kind}"`;
+    /** one game as a full-width row, with a word on the right about where it's at */
+    const row = (g: Item, note: string, cls = '') => `
+      <li><button class="pl-tile ${cls}" ${open(g)}>
+        <span class="pl-ico">${g.icon}</span><span class="pl-text"><b>${g.name}</b><small>${note}</small></span>
+        ${cls === 'turn' ? '<span class="badge">your turn</span>' : '<span class="pl-go">›</span>'}</button></li>`;
+    /** one game as a small square, for the lists below */
+    const chip = (g: Item) => `<li><button class="pl-chip" ${open(g)}><span>${g.icon}</span><b>${g.name}</b></button></li>`;
+
+    const result = (g: Item) => {
       const w = ended.get(g.kind)!.winner;
-      const text = w === 'draw' ? "It's a draw! 🤝" : w === mine ? 'You won! 🎉' : `${cap(them)} won 🏆`;
-      return `<li><button class="pl-tile ended ${w === mine ? 'won' : ''}" data-game="${g.kind}">
+      const text = w === 'draw' ? "It's a draw! 🤝" : w === mine ? 'You won! 🎉' : `${their} won 🏆`;
+      return `<li><button class="pl-tile ended ${w === mine ? 'won' : ''}" ${open(g)}>
         <span class="pl-ico">${g.icon}</span><span class="pl-text"><b>${text}</b><small>${g.name} is over. Tap to see how it ended.</small></span>
         <span class="badge">new</span></button></li>`;
     };
-    const finished = GAMES.filter((g) => ended.has(g.kind) && !turn.has(g.kind));
-    const waiting = GAMES.filter((g) => turn.has(g.kind));
-    const list = GAMES.filter((g) => g.cat === this.cat && g.kind !== 'shelf' && !turn.has(g.kind) && !ended.has(g.kind));
+    const finished = all.filter((g) => ended.has(g.kind) && !turn.has(g.kind));
+    const pending = [
+      ...all.filter((g) => turn.has(g.kind)).map((g) => row(g, 'Your move!', 'turn')),
+      ...all.filter((g) => theirs.has(g.kind) && !ended.has(g.kind)).map((g) => row(g, `Waiting for ${their}…`, 'theirs')),
+    ];
+    const busy = new Set([...turn, ...theirs, ...ended.keys()]);
+    const recent = (s.recent ?? []).map((k) => all.find((g) => g.kind === k)).filter((g): g is Item => !!g && !busy.has(g.kind)).slice(0, 6);
+    const section = (key: Game['cat'], label: string) => {
+      const list = all.filter((g) => g.cat === key);
+      return `<details class="pl-sec" data-id="cat-${key}" ${this.cat === key && this.section === key ? 'open' : ''}>
+        <summary><span>${label}</span><small>${list.length}</small><i aria-hidden="true">›</i></summary>
+        <ul class="pl-grid">${list.map(chip).join('')}</ul></details>`;
+    };
     return `
       ${this.head('<p class="muted">Little games for two. Play together or whenever you each have a minute.</p>')}
       ${this.errorHtml()}
       ${finished.length ? `<p class="lv-label">🏁 Game over</p><ul class="pl-list">${finished.map(result).join('')}</ul>` : ''}
-      ${waiting.length ? `<p class="lv-label">Waiting for you</p><ul class="pl-list">${waiting.map((g) => tile(g)).join('')}</ul>` : ''}
-      <div class="tabs nav">${CATS.map((c) => `<button class="tab ${this.cat === c.key ? 'on' : ''}" data-cat="${c.key}">${c.label}${GAMES.some((g) => g.cat === c.key && turn.has(g.kind)) && this.cat !== c.key ? ' <span class="badge">!</span>' : ''}</button>`).join('')}</div>
-      <ul class="pl-list">${list.map((g) => tile(g)).join('')}${this.cat === 'play' ? CLASSICS.map((g) => tile(g, true)).join('') : ''}</ul>
+      <div class="pl-box">
+        <p class="lv-label">⏳ Pending</p>
+        ${pending.length ? `<ul class="pl-list">${pending.join('')}</ul>` : '<p class="tiny muted pl-empty">Nothing on the go right now. Start something below!</p>'}
+      </div>
+      ${recent.length ? `<p class="lv-label">🕘 Recently played</p><ul class="pl-grid">${recent.map(chip).join('')}</ul>` : ''}
+      <p class="lv-label">🎮 All games</p>
+      <div class="pl-secs">
+        ${section('quick', '🎉 Quick questions')}
+        ${section('create', '✏️ Draw, write & snap')}
+        ${section('play', '🕹️ Board & arcade games')}
+      </div>
       ${this.footer()}`;
   }
 
@@ -139,10 +166,6 @@ export class PlayCard extends SharedCard<PlayState> {
     this.on('[data-menu]', () => this.go(null));
     this.on('[data-game]', (el) => this.go(el.dataset.game!));
     this.on('[data-classic]', (el) => this.onClassic(el.dataset.classic!));
-    this.on('[data-cat]', (el) => {
-      this.cat = el.dataset.cat as Game['cat'];
-      this.render(true);
-    });
     const s = this.state!;
     const game = this.kind ? BY_KIND.get(this.kind) : null;
     if (game && s.kind === game.kind && s.game) game.wire?.(this.ctx(s));

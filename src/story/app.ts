@@ -28,6 +28,7 @@ import { TravelCard } from '../games/travel';
 import { WhoCard } from '../games/who';
 import { api, me, partnerOf, setMe, type Dream, type People, type Slot } from '../net/api';
 import { forget, pushStatus, registerWorker, standalone, type PushStatus } from '../net/push';
+import { ChatBox } from '../ui/chat';
 import { escapeHtml, Panels } from '../ui/panels';
 import { sound } from '../ui/sound';
 import { CAFE_FRONT, CAFE_INSIDE } from './cafe';
@@ -346,6 +347,8 @@ export class StoryApp {
     const open = q.get('open');
     const tag = open && me() ? this.stage.def?.spots.find((s) => s.id.startsWith(`${open}:`)) : undefined;
     if (tag) this.spot(tag.id, true);
+    // the chat tab, always one tap away
+    new ChatBox();
     // notifications: the helper that shows them, and what to do when one is tapped or arrives
     registerWorker();
     navigator.serviceWorker?.addEventListener('message', (e) => {

@@ -113,7 +113,7 @@ export class DashCard extends SharedCard<Overview> {
     this.onState(s);
     const hour = new Date().getHours();
     const hello = hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 18 ? 'Hi' : 'Good evening';
-    const seen = s.them.seenAt ? `${them} was here ${ago(s.them.seenAt)}` : `Waiting for ${them} to drop by`;
+    const seen = s.here ? `🟢 ${them} is here right now` : s.them.seenAt ? `${them} was here ${ago(s.them.seenAt)}` : `Waiting for ${them} to drop by`;
 
     // a gentle reminder to write last night's dream down, with the one before it
     const nudge = !s.dream.today && localStorage.getItem('olw.dream.skip') !== localDay();
