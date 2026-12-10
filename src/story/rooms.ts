@@ -199,10 +199,14 @@ export const ARCADE: SceneDef = tall({
   day: '/art/room-arcade.webp',
   focus: { x: 0.5, y: 0.55 },
   spots: [
-    { id: 'arcade:play', label: 'Board games', icon: '🎲', at: { x: 0.395, y: 0.465 }, hit: { x: 0.42, y: 0.6, r: 0.12 } },
-    { id: 'arcade:quick', label: 'Party games', icon: '🎉', at: { x: 0.66, y: 0.44 }, hit: { x: 0.64, y: 0.6, r: 0.12 } },
-    { id: 'arcade:claw', label: 'Claw machine', icon: '🧸', at: { x: 0.11, y: 0.38 }, hit: { x: 0.11, y: 0.5, r: 0.1 } },
-    { id: 'arcade:create', label: 'Draw & snap', icon: '✏️', at: { x: 0.82, y: 0.57 }, hit: { x: 0.84, y: 0.67, r: 0.1 } },
+    // one clear way in to every game, on the floor where nothing is painted
+    { id: 'arcade:menu', label: 'All games', icon: '🕹️', at: { x: 0.5, y: 0.76 }, hit: { x: 0.5, y: 0.76, r: 0.1 } },
+    // the machines themselves have no tags: tap one to play what's on it
+    { id: 'arcade:ttt', at: { x: 0.35, y: 0.6 }, hit: { x: 0.35, y: 0.6, r: 0.12 } },
+    { id: 'arcade:c4', at: { x: 0.58, y: 0.6 }, hit: { x: 0.58, y: 0.6, r: 0.13 } },
+    { id: 'arcade:claw', at: { x: 0.08, y: 0.5 }, hit: { x: 0.08, y: 0.52, r: 0.09 } },
+    { id: 'arcade:quick', at: { x: 0.22, y: 0.59 }, hit: { x: 0.22, y: 0.59, r: 0.08 } },
+    { id: 'arcade:create', at: { x: 0.86, y: 0.72 }, hit: { x: 0.86, y: 0.72, r: 0.14 } },
   ],
   effects: [
     {

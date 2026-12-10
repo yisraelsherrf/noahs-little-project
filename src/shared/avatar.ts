@@ -220,4 +220,9 @@ export function soloSvg(l: Look) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 0 172 512" role="img" aria-label="Your character">${figure(l)}</svg>`;
 }
 
+/** just the face, for a little round picture */
+export function faceSvg(l: Look) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 14 140 140">${figure(l)}</svg>`;
+}
+
 export const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

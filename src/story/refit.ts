@@ -73,7 +73,11 @@ const FIT: Record<string, Fit> = {
     ],
   },
   'arcade-inside': {
-    spots: { 'arcade:claw': [0.1, 0.44], 'arcade:play': [0.4, 0.455], 'arcade:quick': [0.63, 0.45], 'arcade:create': [0.8, 0.535] },
+    // the machines themselves (no tags): the pink one, the blue one, the claw, the jukebox and the sweet counter
+    spots: {
+      'arcade:menu': [0.5, 0.75], 'arcade:ttt': [0.35, 0.53], 'arcade:c4': [0.59, 0.53], 'arcade:claw': [0.08, 0.47],
+      'arcade:quick': [0.22, 0.51], 'arcade:create': [0.86, 0.61],
+    },
     effects: [
       { kind: 'bulbs', size: 0.024, points: [{ x: 0.478, y: 0.184 }, { x: 0.553, y: 0.199 }, { x: 0.412, y: 0.208 }, { x: 0.603, y: 0.222 }, { x: 0.34, y: 0.228 }, { x: 0.045, y: 0.24 }, { x: 0.264, y: 0.24 }, { x: 0.675, y: 0.242 }, { x: 0.113, y: 0.244 }, { x: 0.187, y: 0.245 }, { x: 0.753, y: 0.252 }, { x: 0.957, y: 0.286 }, { x: 0.396, y: 0.295 }, { x: 0.897, y: 0.297 }, { x: 0.453, y: 0.305 }, { x: 0.84, y: 0.309 }, { x: 0.512, y: 0.313 }, { x: 0.782, y: 0.317 }, { x: 0.576, y: 0.319 }, { x: 0.647, y: 0.322 }, { x: 0.716, y: 0.322 }, { x: 0.68, y: 0.339 }] },
       { kind: 'glow', at: { x: 0.8, y: 0.5 }, size: 0.09, flicker: true },
@@ -81,6 +85,8 @@ const FIT: Record<string, Fit> = {
       { kind: 'glow', at: { x: 0.63, y: 0.54 }, size: 0.12, color: '150, 200, 255', flicker: true },
       { kind: 'glow', at: { x: 0.1, y: 0.5 }, size: 0.18, color: '255, 190, 225' },
       { kind: 'glow', at: { x: 0.36, y: 0.4 }, size: 0.14, color: WARM },
+      // a little twinkle on each machine you can play
+      { kind: 'glints', size: 0.02, points: [{ x: 0.37, y: 0.52 }, { x: 0.58, y: 0.53 }, { x: 0.08, y: 0.47 }, { x: 0.22, y: 0.52 }, { x: 0.76, y: 0.58 }] },
     ],
   },
   'travel-inside': {

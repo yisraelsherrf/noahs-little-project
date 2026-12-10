@@ -193,7 +193,7 @@ export class Play {
   post(path: string, me: Slot, body: Body) {
     if (path === '/claw') {
       const prize = int(body.prize);
-      if (prize < 0 || prize > 40) throw new HttpError(400, 'Bad request');
+      if (prize < 0 || prize > 80) throw new HttpError(400, 'Bad request');
       this.sql.exec(`INSERT INTO prizes (slot, prize, at) VALUES (?, ?, ?)`, me, prize, Date.now());
       return this.view(me, 'claw');
     }

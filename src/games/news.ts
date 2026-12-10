@@ -20,7 +20,7 @@ export const NEWS_AT: Record<string, { scene: string; spot: string; place: strin
   tray: { scene: 'house-inside', spot: 'house:tray', place: 'house' },
   bottle: { scene: 'house-inside', spot: 'bottle:open', place: 'house' },
   letter: { scene: 'post-inside', spot: 'post:mailbox', place: 'post' },
-  arcade: { scene: 'arcade-inside', spot: 'arcade:play', place: 'arcade' },
+  arcade: { scene: 'arcade-inside', spot: 'arcade:menu', place: 'arcade' },
   night: { scene: 'lighthouse-inside', spot: 'nights:log', place: 'lighthouse' },
   advent: { scene: 'town', spot: 'fountain', place: 'fountain' },
 };

@@ -838,7 +838,15 @@ export class StoryApp {
       sound.play('tap');
       this.toast(pick(SAYINGS[section] ?? ['✨']));
     }
-    else if (id === 'lighthouse:lamp') this.sendLight();
+    else if (card === 'arcade' && me()) {
+      // each machine opens its own game; the tag on the floor opens them all
+      sound.play('tap');
+      const play = this.places.arcade as PlayCard;
+      if (section === 'ttt' || section === 'c4') play.onClassic(section);
+      else if (section === 'quick') play.open('quick', { icon: '🎶', title: 'Party games' });
+      else if (section === 'create') play.open('create', { icon: '✏️', title: 'Draw & snap' });
+      else play.open(section === 'menu' ? undefined : section);
+    } else if (id === 'lighthouse:lamp') this.sendLight();
     else if (id === 'lighthouse:sky' && me()) {
       // put your eye to the telescope
       const tag = this.stage.def!.spots.find((s) => s.id === id)!;

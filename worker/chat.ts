@@ -2,6 +2,7 @@
 // Each open app says "I'm here" every few seconds; someone counts as here
 // while their last hello is fresh. Old messages beyond the newest few hundred go.
 
+import type { Look } from '../src/shared/avatar';
 import { type Body, HttpError, other, type People, type Slot, text } from './util';
 
 /** a hello this recent means you're in the app */
@@ -12,6 +13,7 @@ export class Chat {
   constructor(
     private sql: SqlStorage,
     private people: () => People,
+    private looks: () => Partial<Record<Slot, Look | null>>,
   ) {}
 
   private val(key: string) {
@@ -39,6 +41,7 @@ export class Chat {
     const last = this.sql.exec(`SELECT id, text FROM chat WHERE slot = ? ORDER BY id DESC LIMIT 1`, them).toArray()[0];
     return {
       people: this.people(),
+      looks: this.looks(),
       here: this.here(them),
       seen: Number(this.val(`here:${them}`) ?? 0) || null,
       unread,

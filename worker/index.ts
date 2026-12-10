@@ -392,7 +392,7 @@ export class World extends DurableObject<Env> {
     this.overview = new Overview(this.sql, people);
     this.advent = new Advent(this.sql, people);
     this.year = new Year(this.sql, people);
-    this.chat = new Chat(this.sql, people);
+    this.chat = new Chat(this.sql, people, () => this.overview.looks());
   }
 
   private migrate() {

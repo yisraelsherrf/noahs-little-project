@@ -7,12 +7,20 @@
 import { localDay } from '../../shared/stories';
 import { type Any, type Ctx, type Game } from './core';
 
-export const PRIZES: { e: string; n: string; rare?: boolean }[] = [
+export const PRIZES: { e: string; n: string; rare?: boolean; art?: false }[] = [
   { e: '🧸', n: 'Teddy' }, { e: '🐰', n: 'Bunny' }, { e: '🦊', n: 'Fox' }, { e: '🐼', n: 'Panda' }, { e: '🐸', n: 'Frog' }, { e: '🐧', n: 'Penguin' },
   { e: '🐱', n: 'Kitten' }, { e: '🐶', n: 'Puppy' }, { e: '🐨', n: 'Koala' }, { e: '🐥', n: 'Chick' }, { e: '🐢', n: 'Turtle' }, { e: '🐙', n: 'Octopus' },
   { e: '🦖', n: 'Dino' }, { e: '🐳', n: 'Whale' }, { e: '🦁', n: 'Lion' }, { e: '🦆', n: 'Duck' },
   { e: '🦄', n: 'Unicorn', rare: true }, { e: '🐉', n: 'Dragon', rare: true }, { e: '👑', n: 'Golden crown', rare: true }, { e: '💖', n: 'Heart of gold', rare: true },
+  // newer arrivals (drawn from their emoji until they get a painting of their own)
+  { e: '🦉', n: 'Owl', art: false }, { e: '🐹', n: 'Hamster', art: false }, { e: '🦔', n: 'Hedgehog', art: false }, { e: '🐝', n: 'Bee', art: false },
+  { e: '🦋', n: 'Butterfly', art: false }, { e: '🐞', n: 'Ladybug', art: false }, { e: '🦦', n: 'Otter', art: false }, { e: '🦩', n: 'Flamingo', art: false },
+  { e: '🐿️', n: 'Squirrel', art: false }, { e: '🍓', n: 'Strawberry', art: false }, { e: '🍩', n: 'Donut', art: false }, { e: '🐻‍❄️', n: 'Polar bear', art: false },
+  { e: '🌈', n: 'Rainbow', rare: true, art: false }, { e: '🪐', n: 'Little planet', rare: true, art: false },
 ];
+/** a prize as a picture: its painting, or its emoji for the newer ones */
+const prizeImg = (i: number, cls = '') =>
+  PRIZES[i].art === false ? `<span class="cl-emo ${cls}" role="img" aria-label="${PRIZES[i].n}">${PRIZES[i].e}</span>` : `<img class="${cls}" src="${plush(i)}" alt="${PRIZES[i].n}" loading="lazy">`;
 export const plush = (i: number) => `/art/plush/${i}.webp`;
 const COINS = 5;
 const coinKey = () => `olw.claw.${localDay()}`;
@@ -22,7 +30,7 @@ const pics: HTMLImageElement[] = [];
 function pic(i: number) {
   if (!pics[i]) {
     pics[i] = new Image();
-    pics[i].src = plush(i);
+    if (PRIZES[i].art !== false) pics[i].src = plush(i);
   }
   return pics[i];
 }
@@ -33,6 +41,18 @@ const X0 = 40, X1 = 262;
 const floorY = (z: number) => 186 + z * 86;
 const scaleAt = (z: number) => 0.8 + z * 0.3;
 const CHUTE = { x: 58, z: 0.86 };
+/** how near the claw has to land to a plushie to pick it up */
+const REACH = 30;
+/** the plushie the claw would pick up if it dropped right now */
+function under(toys: Toy[], x: number, z: number) {
+  let best: Toy | null = null, gap = REACH;
+  for (const t of toys) {
+    if (t.gone) continue;
+    const d = Math.hypot(t.x - x, (t.z - z) * 110);
+    if (d <= gap) (gap = d), (best = t);
+  }
+  return best;
+}
 
 interface Toy { x: number; z: number; prize: number; rot: number; wob: number; gone?: boolean; dy: number; vy: number }
 
@@ -45,9 +65,11 @@ function stock(): Toy[] {
       const pool = PRIZES.map((p, k) => ({ p, k })).filter(({ p }) => !!p.rare === rare);
       toys.push({ x: x + Math.random() * 12 - 6, z: z + Math.random() * 0.06 - 0.03, prize: pool[Math.floor(Math.random() * pool.length)].k, rot: Math.random() * 0.5 - 0.25, wob: 0, dy: 0, vy: 0 });
     });
-  row(0.1, [62, 118, 176, 234]);
-  row(0.48, [92, 150, 206, 254]);
-  row(0.88, [136, 194, 248]);
+  // four rows, packed in
+  row(0.06, [56, 100, 146, 192, 238]);
+  row(0.34, [78, 124, 170, 216, 258]);
+  row(0.62, [104, 150, 196, 242]);
+  row(0.9, [130, 178, 226, 262]);
   return toys;
 }
 
@@ -60,7 +82,7 @@ function shelfHtml(c: Ctx) {
     <p class="lv-label">Our plushie shelf · ${count.size} of ${PRIZES.length}</p>
     <ul class="cl-shelf">${PRIZES.map((p, i) => {
       const n = count.get(i) ?? 0;
-      return `<li class="${n ? 'got' : ''} ${p.rare ? 'rare' : ''}" title="${n ? p.n : '???'}">${n ? `<img src="${plush(i)}" alt="${p.n}" loading="lazy">` : '<span>?</span>'}${n > 1 ? `<i>×${n}</i>` : ''}<small>${n ? p.n : '???'}</small></li>`;
+      return `<li class="${n ? 'got' : ''} ${p.rare ? 'rare' : ''}" title="${n ? p.n : '???'}">${n ? prizeImg(i) : '<span>?</span>'}${n > 1 ? `<i>×${n}</i>` : ''}<small>${n ? p.n : '???'}</small></li>`;
     }).join('')}</ul>
     <p class="tiny muted">${prizes.length ? `You won ${mine} · ${c.their} won ${prizes.length - mine}` : 'Nothing won yet. The claw is waiting!'}</p>`;
 }
@@ -84,7 +106,7 @@ export const claw: Game = {
         <div class="cm-glass">
           <canvas width="${W * 2}" height="${H * 2}" data-cv aria-label="Inside the claw machine"></canvas>
           <div class="cm-shine"></div>
-          ${won ? `<div class="cm-win ${won.rare ? 'rare' : ''}"><div class="cm-rays"></div><img src="${plush(c.ui.won.prize)}" alt=""><b>${won.rare ? '🌟 A rare one! ' : ''}You won the ${won.n}!</b></div>` : ''}
+          ${won ? `<div class="cm-win ${won.rare ? 'rare' : ''}"><div class="cm-rays"></div>${prizeImg(c.ui.won.prize)}<b>${won.rare ? '🌟 A rare one! ' : ''}You won the ${won.n}!</b></div>` : ''}
         </div>
         <div class="cm-panel">
           <div class="cm-stick" data-stick role="slider" aria-label="Joystick: drag to move the claw" tabindex="0"><span class="cm-base"></span><span class="cm-shaft" data-shaft><b></b></span></div>
@@ -160,7 +182,7 @@ export const claw: Game = {
       g.rotate(rot);
       if (im.complete && im.naturalWidth) g.drawImage(im, -size / 2, -size, size, size);
       else {
-        g.font = `${size * 0.8}px serif`;
+        g.font = `${size * 0.72}px serif`;
         g.textAlign = 'center';
         g.fillText(PRIZES[t.prize].e, 0, -size * 0.15);
       }
@@ -239,8 +261,16 @@ export const claw: Game = {
       g.fillText('PRIZE', CHUTE.x, cy + 3);
 
       const sorted = toys.filter((t) => !t.gone && t !== held).sort((a, b) => a.z - b.z);
+      const aimAt = st.phase === 'aim' ? under(toys, st.x, st.z) : null;
       const drawToy = (t: Toy) => {
         const s = scaleAt(t.z);
+        // the one the claw is right over glows, so you know it's lined up
+        if (t === aimAt) {
+          g.fillStyle = `rgba(255, 255, 255, ${0.45 + 0.25 * Math.sin(now * 6)})`;
+          g.beginPath();
+          g.ellipse(t.x, floorY(t.z) + 2, 34 * s, 11 * s, 0, 0, 6.3);
+          g.fill();
+        }
         g.fillStyle = 'rgba(80, 30, 80, 0.22)';
         g.beginPath();
         g.ellipse(t.x, floorY(t.z) + 2, 28 * s, 8 * s, 0, 0, 6.3);
@@ -309,6 +339,23 @@ export const claw: Game = {
 
       sorted.filter((t) => t.z >= st.z - 0.02).forEach(drawToy);
 
+      // while you aim: a dotted line straight down to a little target, drawn over everything
+      if (st.phase === 'aim') {
+        const fy = floorY(st.z);
+        g.strokeStyle = aimAt ? 'rgba(255, 236, 140, 0.95)' : 'rgba(255, 255, 255, 0.7)';
+        g.lineWidth = 2;
+        g.setLineDash([4, 5]);
+        g.beginPath();
+        g.moveTo(st.x, hy + 40 * s);
+        g.lineTo(st.x, fy - 4);
+        g.stroke();
+        g.setLineDash([]);
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.ellipse(st.x, fy, 14 * s * 0.66, 5 * s * 0.66, 0, 0, 6.3);
+        g.stroke();
+      }
+
       for (const p of sparks) {
         g.globalAlpha = Math.max(0, p.life);
         g.fillStyle = `hsl(${p.hue}, 95%, 66%)`;
@@ -339,10 +386,12 @@ export const claw: Game = {
       const before = st.vx;
       if (st.phase === 'aim') {
         // the carriage speeds up and slows down, and the claw swings behind it
-        st.vx += (joy.x * 150 - st.vx) * Math.min(1, dt * 7);
+        // a small tilt creeps, a full tilt hurries: easy to line up exactly
+        const fine = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 2.2);
+        st.vx += (fine(joy.x) * 130 - st.vx) * Math.min(1, dt * 12);
         st.x += st.vx * dt;
         if (st.x < X0 || st.x > X1) (st.x = Math.max(X0, Math.min(X1, st.x))), (st.vx = 0);
-        st.z = Math.max(0, Math.min(1, st.z + joy.y * 0.75 * dt));
+        st.z = Math.max(0, Math.min(1, st.z + fine(joy.y) * 0.6 * dt));
       } else if (st.phase === 'open') {
         st.vx *= 0.8;
         st.t += dt;
@@ -362,11 +411,11 @@ export const claw: Game = {
             // everything nearby gets a little shove
             if (d < 56) t.wob = Math.max(t.wob, 0.1 * (1 - d / 56));
           }
-          const grab = gap <= 27 ? best : null;
+          const grab = gap <= REACH ? best : null;
           held = null;
           (st as Any).target = grab;
           // a sloppy grab is more likely to slip on the way up
-          slipAt = grab && Math.random() < 0.08 + (gap / 27) * 0.52 ? 0.3 + Math.random() * 0.45 : -1;
+          slipAt = grab && Math.random() < 0.05 + (gap / REACH) * 0.4 ? 0.3 + Math.random() * 0.45 : -1;
           (st as Any).near = gap < 42;
         }
       } else if (st.phase === 'close') {
@@ -429,7 +478,7 @@ export const claw: Game = {
       }
       // the cable swings against every change of speed, then settles
       const acc = (st.vx - before) / Math.max(dt, 0.001);
-      st.av += (-st.ang * 38 - st.av * 3.2 - acc * 0.0009 * 38) * dt;
+      st.av += (-st.ang * 38 - st.av * 5 - acc * 0.0005 * 38) * dt;
       st.ang += st.av * dt;
       // toys settle, fall and bounce
       for (const t of toys) {

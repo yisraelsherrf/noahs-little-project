@@ -359,7 +359,7 @@ export type YearState = {
 export type Mood = 'sunny' | 'cozy' | 'busy' | 'tired' | 'blue' | 'missing';
 export type Looks = Partial<Record<Slot, Look | null>>;
 export type ChatMsg = { id: number; by: Slot; text: string; at: number };
-export type HereState = { people: People; here: boolean; seen: number | null; unread: number; last: { id: number; text: string } | null };
+export type HereState = { people: People; looks?: Looks; here: boolean; seen: number | null; unread: number; last: { id: number; text: string } | null };
 export type ChatState = HereState & { messages: ChatMsg[]; theirRead: number };
 export type Overview = {
   people: People;

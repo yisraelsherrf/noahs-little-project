@@ -30,6 +30,8 @@ export class PlayCard extends SharedCard<PlayState> {
   protected pollMs = 5000;
   private kind: string | null = null;
   private cat: Game['cat'] = 'quick';
+  /** opened from one machine, then asked to see every game */
+  private allOpen = false;
   private ui: Record<string, unknown> = {};
   private uiFor = '';
   private v = 0;
@@ -43,9 +45,10 @@ export class PlayCard extends SharedCard<PlayState> {
     this.pollMs = (this.kind && BY_KIND.get(this.kind)!.poll) || 5000;
     this.ui = {};
     this.uiFor = '';
+    this.allOpen = false;
   }
   protected extraKey() {
-    return [this.kind, this.cat, this.v];
+    return [this.kind, this.cat, this.v, this.allOpen];
   }
   protected load(slot: Slot) {
     return api.play.get(slot, this.kind);
@@ -98,6 +101,17 @@ export class PlayCard extends SharedCard<PlayState> {
         <span class="pl-ico">${g.icon}</span><span class="pl-text"><b>${text}</b><small>${g.name} is over. Tap to see how it ended.</small></span>
         <span class="badge">new</span></button></li>`;
     };
+    // opened from one machine: just that machine's games, with a way to everything
+    const only = CATS.find((c) => c.key === this.section && c.key === this.cat);
+    if (only && !this.allOpen) {
+      const list = all.filter((g) => g.cat === only.key);
+      return `
+        ${this.head('')}
+        ${this.errorHtml()}
+        <ul class="pl-list">${list.map((g) => row(g, turn.has(g.kind) ? 'Your move!' : theirs.has(g.kind) ? `Waiting for ${their}…` : g.blurb, turn.has(g.kind) ? 'turn' : '')).join('')}</ul>
+        <button class="btn" data-all>🕹️ See all games</button>
+        ${this.footer()}`;
+    }
     const finished = all.filter((g) => ended.has(g.kind) && !turn.has(g.kind));
     const pending = [
       ...all.filter((g) => turn.has(g.kind)).map((g) => row(g, 'Your move!', 'turn')),
@@ -164,6 +178,10 @@ export class PlayCard extends SharedCard<PlayState> {
   protected wire(_root: HTMLElement) {
     this.wireCommon();
     this.on('[data-menu]', () => this.go(null));
+    this.on('[data-all]', () => {
+      this.allOpen = true;
+      this.render(true);
+    });
     this.on('[data-game]', (el) => this.go(el.dataset.game!));
     this.on('[data-classic]', (el) => this.onClassic(el.dataset.classic!));
     const s = this.state!;
