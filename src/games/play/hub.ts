@@ -80,11 +80,22 @@ export class PlayCard extends SharedCard<PlayState> {
       <li><button class="pl-tile ${turn.has(g.kind) ? 'turn' : ''}" data-${classic ? 'classic' : 'game'}="${g.kind}">
         <span class="pl-ico">${g.icon}</span><span class="pl-text"><b>${g.name}</b><small>${g.blurb}</small></span>
         ${turn.has(g.kind) ? '<span class="badge">your turn</span>' : '<span class="pl-go">›</span>'}</button></li>`;
+    const { mine, them } = this.names();
+    const ended = new Map((s.ended ?? []).map((e) => [e.kind, e]));
+    const result = (g: Game) => {
+      const w = ended.get(g.kind)!.winner;
+      const text = w === 'draw' ? "It's a draw! 🤝" : w === mine ? 'You won! 🎉' : `${cap(them)} won 🏆`;
+      return `<li><button class="pl-tile ended ${w === mine ? 'won' : ''}" data-game="${g.kind}">
+        <span class="pl-ico">${g.icon}</span><span class="pl-text"><b>${text}</b><small>${g.name} is over. Tap to see how it ended.</small></span>
+        <span class="badge">new</span></button></li>`;
+    };
+    const finished = GAMES.filter((g) => ended.has(g.kind) && !turn.has(g.kind));
     const waiting = GAMES.filter((g) => turn.has(g.kind));
-    const list = GAMES.filter((g) => g.cat === this.cat && g.kind !== 'shelf' && !turn.has(g.kind));
+    const list = GAMES.filter((g) => g.cat === this.cat && g.kind !== 'shelf' && !turn.has(g.kind) && !ended.has(g.kind));
     return `
       ${this.head('<p class="muted">Little games for two. Play together or whenever you each have a minute.</p>')}
       ${this.errorHtml()}
+      ${finished.length ? `<p class="lv-label">🏁 Game over</p><ul class="pl-list">${finished.map(result).join('')}</ul>` : ''}
       ${waiting.length ? `<p class="lv-label">Waiting for you</p><ul class="pl-list">${waiting.map((g) => tile(g)).join('')}</ul>` : ''}
       <div class="tabs nav">${CATS.map((c) => `<button class="tab ${this.cat === c.key ? 'on' : ''}" data-cat="${c.key}">${c.label}${GAMES.some((g) => g.cat === c.key && turn.has(g.kind)) && this.cat !== c.key ? ' <span class="badge">!</span>' : ''}</button>`).join('')}</div>
       <ul class="pl-list">${list.map((g) => tile(g)).join('')}${this.cat === 'play' ? CLASSICS.map((g) => tile(g, true)).join('') : ''}</ul>

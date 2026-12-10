@@ -11,6 +11,8 @@ interface Hole {
   walls: [number, number, number, number][];
 }
 const W = 300, H = 420, R = 6.5, CUP = 10;
+/** how far back you can pull (in green units), and how hard a full pull hits */
+const PULL = 220, POWER = 1150;
 const HOLES: Hole[] = [
   { tee: [150, 372], cup: [150, 70], par: 2, walls: [] },
   { tee: [150, 380], cup: [150, 60], par: 3, walls: [[70, 205, 160, 16]] },
@@ -68,14 +70,15 @@ function draw(x: CanvasRenderingContext2D, h: Hole, b: Ball, aim: { dx: number; 
   x.fill();
   if (aim) {
     const len = Math.hypot(aim.dx, aim.dy);
-    const p = Math.min(1, len / 110);
-    x.strokeStyle = `rgba(255,255,255,${0.55 + p * 0.4})`;
-    x.lineWidth = 3;
+    const p = Math.min(1, len / PULL);
+    // the line warms from white to red the harder you pull
+    x.strokeStyle = `rgba(255,${Math.round(255 - p * 170)},${Math.round(255 - p * 190)},${0.6 + p * 0.4})`;
+    x.lineWidth = 3 + p * 2;
     x.setLineDash([2, 9]);
     x.lineCap = 'round';
     x.beginPath();
     x.moveTo(b.x, b.y);
-    x.lineTo(b.x + (aim.dx / (len || 1)) * (28 + p * 90), b.y + (aim.dy / (len || 1)) * (28 + p * 90));
+    x.lineTo(b.x + (aim.dx / (len || 1)) * (28 + p * 150), b.y + (aim.dy / (len || 1)) * (28 + p * 150));
     x.stroke();
     x.setLineDash([]);
   }
@@ -155,7 +158,7 @@ export const golf: Game = {
     return `
       <p class="gf-top"><b>Hole ${n + 1}</b><span>Par ${HOLES[n].par}</span><span data-strokes>Putts: ${c.ui.ball?.hole === n ? c.ui.ball.strokes : 0}</span></p>
       <canvas class="gf-green" width="${W * 2}" height="${H * 2}" data-green aria-label="The green"></canvas>
-      <p class="tiny muted" data-tip>Pull back anywhere on the green, then let go to putt.</p>
+      <p class="tiny muted" data-tip>Pull back anywhere on the green, then let go to putt. Pull further to hit harder.</p>
       ${card}`;
   },
   wire(c) {
@@ -213,7 +216,7 @@ export const golf: Game = {
       if (!aim) return;
       const len = Math.hypot(aim.dx, aim.dy);
       if (len > 8) {
-        const power = Math.min(110, len) * 6.4;
+        const power = (Math.min(PULL, len) / PULL) * POWER;
         b.vx = (aim.dx / len) * power;
         b.vy = (aim.dy / len) * power;
         b.strokes++;

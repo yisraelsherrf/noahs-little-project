@@ -51,7 +51,7 @@ export const battle: Game = {
     if (!g.ready.me) {
       const fleet: number[][] = (c.ui.fleet ??= randomFleet());
       return `
-        ${head('Hide your fleet', `Drag a boat to move it. Tap it to turn it.`)}
+        ${head('Hide your fleet', `Drag a boat to move it. Tap it to turn it. A hit earns another go.`)}
         <div class="sb-board placing" data-board>${WAVES}${fleet.map((cells, k) => shipHtml(cells, k, 'live')).join('')}</div>
         <div class="sb-acts"><button class="sb-btn" data-shuffle>🔀 Shuffle</button><button class="sb-btn go" data-place>Ready for battle ⚓</button></div>
         <p class="sb-note">${g.ready.them ? `${c.their} is ready and waiting.` : `${c.their} hasn't set up yet.`}</p>`;
@@ -66,9 +66,9 @@ export const battle: Game = {
       const s = freshIn[freshIn.length - 1];
       const k = fleet.findIndex((cells) => cells.includes(s.c));
       const down = k >= 0 && fleet[k].every((x) => atMe.some((t) => t.c === x));
-      c.ui.note = s.hit ? (down ? `${c.their} sank your ${NAMES[k]}!` : `${c.their} hit your ${NAMES[k]}!`) : `${c.their} missed. Phew!`;
-    } else if (g.sunk.length > seen.sunk && !g.over) c.ui.note = `You sank their ${NAMES[g.sunk[g.sunk.length - 1].k]}!`;
-    else if (myShots.some((s) => !seen.mine.has(s.c))) c.ui.note = myShots[myShots.length - 1].hit ? 'A hit!' : 'Splash. Nothing there.';
+      c.ui.note = s.hit ? (down ? `${c.their} sank your ${NAMES[k]}! They go again.` : `${c.their} hit your ${NAMES[k]}! They go again.`) : `${c.their} missed. Phew!`;
+    } else if (g.sunk.length > seen.sunk && !g.over) c.ui.note = `You sank their ${NAMES[g.sunk[g.sunk.length - 1].k]}! Go again 🔥`;
+    else if (myShots.some((s) => !seen.mine.has(s.c))) c.ui.note = myShots[myShots.length - 1].hit ? 'A hit! Go again 🔥' : 'Splash. Nothing there.';
     const own = `<div class="sb-board own" data-own>${WAVES}${fleet.map((cells, k) => shipHtml(cells, k, cells.every((x) => atMe.some((t) => t.c === x)) ? 'wreck' : '')).join('')}${atMe.map((s) => mark(s.c, s.hit, !seen.theirs.has(s.c))).join('')}</div>`;
     if (!g.ready.them) return `${head('Your fleet is out', `Waiting for ${c.their} to hide theirs.`)}${own.replace('sb-board own', 'sb-board own big')}`;
     const myTurn = !g.over && g.turn === c.me;
@@ -80,9 +80,9 @@ export const battle: Game = {
         ${myShots.map((s) => mark(s.c, s.hit, !seen.mine.has(s.c))).join('')}
         ${myTurn ? `<div class="sb-cells">${Array.from({ length: GRID * GRID }, (_, i) => (shot.has(i) ? '<i></i>' : `<button data-fire="${i}" aria-label="Drop a bomb on row ${Math.floor(i / GRID) + 1}, column ${(i % GRID) + 1}"></button>`)).join('')}</div>` : ''}
       </div>`;
-    const title = g.over ? (g.winner === c.me ? 'You sank them all! 🎉' : `${c.their} sank your fleet`) : myTurn ? 'Your turn: drop a bomb' : `${c.their} is taking aim…`;
+    const title = g.over ? (g.winner === c.me ? 'You sank them all! 🎉' : `${c.their} sank your fleet 🏆`) : myTurn ? 'Your turn: drop a bomb' : `${c.their} is taking aim…`;
     return `
-      ${head(title, c.ui.note ?? `Find ${c.their}'s five boats.`)}
+      ${g.over ? `<p class="ar-status win">${title}</p>` : head(title, c.ui.note ?? `Find ${c.their}'s five boats.`)}
       <div class="sb-fleet" aria-label="${sunkK.size} of ${SHIPS.length} sunk">${SHIPS.map((_, k) => `<img src="${boat(k)}" class="${sunkK.has(k) ? 'down' : ''}" alt="">`).join('')}</div>
       ${target}
       <p class="sb-label">Your fleet</p>

@@ -209,8 +209,7 @@ function html(d: Duo, c: Ctx) {
       <div class="du-wait"><span>🔒</span><b>Locked in!</b><small>Waiting for ${c.their}… they'll get a nudge.</small></div>
       <div class="du-reveal one ${wide ? 'wide' : ''}"><div class="du-side mine"><small>You</small>${d.show(g.mine, c, 'me')}</div></div>`;
   } else {
-    const swap = !g.theirsIn && d.kind !== 'rps' ? `<button class="g-link du-swap" data-swap>${SWAP[d.kind] ?? (d.cat === 'create' ? 'Different card' : 'Different question')}</button>` : '';
-    body = `${d.ask(c)}<p class="tiny muted du-status">${g.theirsIn ? `✓ ${c.their} has answered. Your turn!` : `${c.their} hasn't answered yet.`}</p>${swap}`;
+    body = `${d.ask(c)}<p class="tiny muted du-status">${g.theirsIn ? `✓ ${c.their} has answered. Your turn!` : `${c.their} hasn't answered yet.`}</p>`;
   }
   const past = (g.past as Any[])
     .map((r) => {
@@ -219,8 +218,11 @@ function html(d: Duo, c: Ctx) {
         <div class="du-side mine"><small>You</small>${d.show(r[c.me], pc, 'me')}</div><div class="du-side"><small>${c.their}</small>${d.show(r[c.them], pc, 'them')}</div></div></li>`;
     })
     .join('');
+  // a different card, right on the card, while neither of you has answered it
+  const label = SWAP[d.kind] ?? (d.cat === 'create' ? 'Different card' : 'Different question');
+  const swap = !both && g.mine == null && !g.theirsIn && d.kind !== 'rps' ? `<button class="g-again" data-swap aria-label="${label}" title="${label}">🔄</button>` : '';
   return `
-    <div class="du-card ${both ? '' : 'live'}" data-card-id="${g.id}">${d.card(g.p)}</div>
+    <div class="du-card ${both ? '' : 'live'} ${swap ? 'has-again' : ''}" data-card-id="${g.id}">${d.card(g.p)}${swap}</div>
     ${body}
     ${d.tally?.(c) ? `<p class="tiny muted">${d.tally(c)}</p>` : ''}
     ${past ? `<details class="g-past" data-id="past"><summary>Earlier cards (${g.past.length})</summary><ul class="du-past">${past}</ul></details>` : ''}`;

@@ -57,8 +57,8 @@ export class StoryCard extends SharedCard<StoryState> {
   private dayHtml(d: StoryDay, isToday: boolean) {
     const { them } = this.names();
     const q = isToday
-      ? `<div class="g-card"><span class="g-card-label">Today's question</span><p>${esc(d.prompt)}</p>
-          ${d.canSwap ? `<button class="g-link g-swap" data-swap="${d.day}">Different question</button>` : ''}</div>`
+      ? `<div class="g-card ${d.canSwap ? 'has-again' : ''}"><span class="g-card-label">Today's question</span><p>${esc(d.prompt)}</p>
+          ${d.canSwap ? `<button class="g-again" data-swap="${d.day}" aria-label="Different question" title="Different question">🔄</button>` : ''}</div>`
       : `<p class="g-pq">${esc(d.prompt)}</p>`;
     if (!d.me || this.writing.has(d.day)) {
       return `

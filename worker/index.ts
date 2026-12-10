@@ -408,7 +408,7 @@ export class World extends DurableObject<Env> {
       const [, , area = '', ...rest] = url.pathname.split('/');
       const sub = rest.length ? `/${rest.join('/')}` : '';
       if (req.method === 'GET') {
-        if (area === 'world') return json({ people: this.people(), pup: this.home.pupName() });
+        if (area === 'world') return json({ people: this.people(), pup: this.home.pupName(), looks: this.overview.looks() });
         if (area === 'photo') return this.home.photo(rest[0] ?? '');
         if (area === 'snap') return this.play.snap(rest[0] ?? '');
         const me = slotOf(url.searchParams.get('me'));
@@ -511,9 +511,17 @@ export class World extends DurableObject<Env> {
       if (area === 'play') {
         // tell the other one when a game starts waiting for them
         const before = new Set(this.play.turns(other(me)));
+        const endedBefore = new Set(this.play.ended(other(me)).map((e) => `${e.kind}:${e.id}`));
         const res = this.play.post(sub, me, body);
         const now = this.play.turns(other(me)).filter((k) => !before.has(k));
-        if (now.length)
+        const over = this.play.ended(other(me)).find((e) => !endedBefore.has(`${e.kind}:${e.id}`));
+        if (over)
+          this.notify(other(me), origin, (n) => ({
+            title: over.winner === 'draw' ? '🤝 A draw!' : over.winner === me ? `🏆 ${n} won` : '🏆 You won!',
+            body: `${Play.label(over.kind)} is over. Come and see how it ended`,
+            url: `/?at=arcade-inside&game=${over.kind}`, tag: `play-${over.kind}`,
+          }));
+        else if (now.length)
           this.notify(other(me), origin, (n) => ({ title: '🕹️ Your turn', body: `${n} is waiting for you in ${Play.label(now[0])}`, url: `/?at=arcade-inside&game=${now[0]}`, tag: `play-${now[0]}` }));
         return json(res);
       }
@@ -647,7 +655,7 @@ export class World extends DurableObject<Env> {
     if (this.house.unseen(me)) out.push('tray');
     if (this.home.ready(dayParam(day))) out.push('bottle');
     if (this.letters.waiting(me, dayParam(day))) out.push('letter');
-    if (this.arcade.yourTurn(me).length || this.play.turns(me).length) out.push('arcade');
+    if (this.arcade.yourTurn(me).length || this.play.turns(me).length || this.play.ended(me).length) out.push('arcade');
     if (this.nights.waiting(me)) out.push('night');
     if (this.advent.waiting(me, dayParam(day))) out.push('advent');
     return { people: this.people(), waiting: out };

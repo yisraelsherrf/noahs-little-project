@@ -4,6 +4,7 @@
 
 import './dash.css';
 import { api, type Mood, type Overview, type Slot } from '../net/api';
+import { BOTTOMS, CLOTHES, cleanLook, DEFAULT_LOOK, EXTRAS, HAIR_COLOURS, HAIRS, type Look, RANGES, SHOES, SKINS, soloSvg, svgUrl, TOPS } from '../shared/avatar';
 import { localDay } from '../shared/stories';
 import { esc, SharedCard } from './base';
 import { NEWS_AT } from './news';
@@ -60,8 +61,48 @@ export class DashCard extends SharedCard<Overview> {
   /** your person's mood changed (for the windows of the beach house) */
   onState: (s: Overview) => void = () => {};
 
+  /** the character you're dressing, before it's saved */
+  private look: Look | null = null;
+  private lookFor = '';
+
   protected load(slot: Slot) {
     return api.overview.get(slot, localDay());
+  }
+
+  /** the dressing-up corner: your character, and a row of choices for each part */
+  private lookHtml(s: Overview, mine: Slot) {
+    const saved = s.looks?.[mine] ?? null;
+    const key = JSON.stringify(saved);
+    if (!this.look || this.lookFor !== key) {
+      this.look = { ...(saved ?? DEFAULT_LOOK) };
+      this.lookFor = key;
+    }
+    const l = this.look;
+    const changed = JSON.stringify(l) !== JSON.stringify(saved);
+    const chips = (k: keyof Look, names: string[]) =>
+      `<div class="av-row">${names.map((n, i) => `<button class="av-chip ${l[k] === i ? 'on' : ''}" data-look="${k}" data-v="${i}" aria-pressed="${l[k] === i}">${n}</button>`).join('')}</div>`;
+    const dots = (k: keyof Look, colours: string[]) =>
+      `<div class="av-row">${colours.map((c, i) => `<button class="av-dot ${l[k] === i ? 'on' : ''}" data-look="${k}" data-v="${i}" style="--c:${c}" aria-label="Colour ${i + 1}" aria-pressed="${l[k] === i}"></button>`).join('')}</div>`;
+    const part = (label: string, body: string) => `<div class="av-part"><b>${label}</b>${body}</div>`;
+    return `<div class="av">
+      <div class="av-stage"><img class="av-prev" src="${svgUrl(soloSvg(l))}" alt="Your character"></div>
+      <div class="av-parts">
+        ${part('Skin', dots('skin', SKINS))}
+        ${part('Hair', chips('hair', HAIRS))}
+        ${part('Hair colour', dots('hairC', HAIR_COLOURS))}
+        ${part('Top', chips('top', TOPS))}
+        ${part(l.top === 5 ? 'Dress colour' : 'Top colour', dots('topC', CLOTHES))}
+        ${l.top === 5 ? '' : part('Bottoms', chips('bottom', BOTTOMS)) + part('Bottoms colour', dots('bottomC', CLOTHES))}
+        ${part('Shoes', chips('shoes', SHOES))}
+        ${part('Shoe colour', dots('shoesC', CLOTHES))}
+        ${part('Extra', chips('extra', EXTRAS))}
+      </div>
+      <div class="av-acts">
+        <button class="g-pill" data-look-dice>🎲 Surprise me</button>
+        <button class="btn primary" data-look-save ${changed || !saved ? '' : 'disabled'}>${saved ? (changed ? 'Save my new look' : 'Saved ✓') : 'Save my character'}</button>
+      </div>
+      <p class="ds-fine">You'll walk around town like this. Come back any time to change your outfit.</p>
+    </div>`;
   }
   protected extraKey() {
     return [this.pupOut()];
@@ -84,14 +125,17 @@ export class DashCard extends SharedCard<Overview> {
       tray: ['💌', 'A note on the love tray'],
       bottle: ['🍾', 'A time capsule is ready to open'],
       letter: ['📮', `A letter from ${them}`],
-      arcade: ['🕹️', 'Your turn at the arcade'],
+      arcade: ['🕹️', 'Your turn (or a result) at the arcade'],
       night: ['🌙', `${them} wrote down a dream`],
       advent: ['🎄', "Today's December door"],
     };
     const waiting = s.waiting.filter((w) => WAIT[w]);
     const row = (attr: string, icon: string, text: string, sub = '') =>
       `<button class="ds-row" ${attr}><span class="ds-i">${icon}</span><span class="ds-t">${text}${sub ? `<small>${sub}</small>` : ''}</span><span class="ds-go" aria-hidden="true">›</span></button>`;
+    const mySlot = this.names().mine;
+    const noLook = !s.looks?.[mySlot];
     const rows = [
+      noLook ? row('data-act="look"', '✨', 'Make your character', 'Pick your hair and outfit for walking around town') : '',
       ...waiting.map((w) => row(`data-wait="${w}"`, WAIT[w][0], WAIT[w][1])),
       nudge ? row('data-act="dream"', '🌙', 'Did you dream last night?', s.dream.last ? `Last one: ${esc(s.dream.last.title || s.dream.last.text)}` : 'Write it down before it fades') : '',
     ].filter(Boolean);
@@ -148,6 +192,7 @@ export class DashCard extends SharedCard<Overview> {
         ${s.away.length ? fold('away', '👀', 'While you were away', String(s.away.length), away) : ''}
         ${fold('board', tm ? MOODS[tm.m][0] : '💭', `${them}'s board`, tm ? MOODS[tm.m][1] : '', board)}
         ${fold('mood', mine ? MOODS[mine][0] : '🙂', 'How are you feeling?', mine ? MOODS[mine][1] : '', mood)}
+        ${fold('look', '👗', noLook ? 'Make your character' : 'My character', noLook ? 'new' : 'outfits', this.lookHtml(s, mySlot))}
         ${fold('us', '🤍', 'The two of you', `${u.scores.me}–${u.scores.them}`, us)}
         ${fold('settings', '⚙️', 'Settings', '', '<div data-settings></div>')}
       </div>
@@ -180,6 +225,30 @@ export class DashCard extends SharedCard<Overview> {
       else if (a === 'letter') this.onGo({ scene: 'post-inside', spot: 'post:write', place: 'post' });
       else if (a === 'wish') this.onGo(AWAY_AT.wish);
       else if (a === 'year') this.onYear();
+      else if (a === 'look') {
+        const d = root.querySelector<HTMLDetailsElement>('details[data-id="look"]');
+        if (d) {
+          d.open = true;
+          d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    });
+    // ----- dressing up -----
+    this.on('[data-look]', (el) => {
+      if (!this.look) return;
+      this.look = { ...this.look, [el.dataset.look as keyof Look]: Number(el.dataset.v) };
+      this.render(true);
+    });
+    this.on('[data-look-dice]', () => {
+      const l = {} as Look;
+      for (const k of Object.keys(RANGES) as (keyof Look)[]) l[k] = Math.floor(Math.random() * RANGES[k]);
+      this.look = l;
+      this.render(true);
+    });
+    this.on('[data-look-save]', () => {
+      const l = cleanLook(this.look);
+      if (!l) return;
+      this.act(() => api.overview.look(slot, localDay(), l), () => this.flash('Looking good! ✨'));
     });
   }
 }

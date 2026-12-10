@@ -23,10 +23,13 @@ export abstract class RoundCard extends SharedCard<RoundState> {
   protected questionCard(r: Round) {
     const { them } = this.names();
     const label = r.askedBy ? (r.askedBy === me() ? 'You ask' : `${cap(them)} asks`) : 'Question';
+    // a different question, right next to it, while neither of you has answered
+    const swap = !r.meDone && !r.youDone;
     return `
-      <div class="g-card">
+      <div class="g-card ${swap ? 'has-again' : ''}">
         <span class="g-card-label">${label}</span>
         <p>${esc(r.question)}</p>
+        ${swap ? '<button class="g-again" data-skip aria-label="Different question" title="Different question">🔄</button>' : ''}
       </div>`;
   }
 
@@ -34,7 +37,6 @@ export abstract class RoundCard extends SharedCard<RoundState> {
   protected linksHtml(r: Round) {
     const nobodyAnswered = !r.meDone && !r.youDone;
     const links = [
-      nobodyAnswered ? '<button class="g-link" data-skip>Different question</button>' : '',
       nobodyAnswered || r.revealed
         ? `<button class="g-link" data-ask-toggle>${this.asking ? 'Never mind' : 'Ask your own'}</button>`
         : '',

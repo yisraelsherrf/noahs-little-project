@@ -2,6 +2,8 @@
 // Which of the two seats this device belongs to is remembered on the device;
 // the names themselves are only ever stored on the server.
 
+import type { Look } from '../shared/avatar';
+
 export type Slot = 'a' | 'b';
 export type People = Partial<Record<Slot, string>>;
 
@@ -241,6 +243,8 @@ export interface PlayState {
   people: People;
   /** the games waiting for your move */
   turns: string[];
+  /** games whose last round ended and you haven't looked yet, with who won */
+  ended: { kind: string; id: number; winner: Slot | 'draw' }[];
   kind: string | null;
   // each game has its own shape; the game's own code knows it
   game: any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -349,8 +353,10 @@ export type YearState = {
   dreamTitles: string[];
 };
 export type Mood = 'sunny' | 'cozy' | 'busy' | 'tired' | 'blue' | 'missing';
+export type Looks = Partial<Record<Slot, Look | null>>;
 export type Overview = {
   people: People;
+  looks: Looks;
   pup: string | null;
   waiting: string[];
   since: number | null;
@@ -362,7 +368,7 @@ export type Overview = {
 };
 
 export const api = {
-  world: () => call<{ people: People; pup?: string | null }>('/world'),
+  world: () => call<{ people: People; pup?: string | null; looks?: Looks }>('/world'),
   /** without a slot: take a free seat */
   setName: (name: string, slot?: Slot) => call<{ slot: Slot; people: People }>('/people', { name, slot }),
   news: (me: Slot, day: string) => call<{ people: People; waiting: string[] }>(`/news?me=${me}&day=${day}`),
@@ -514,6 +520,7 @@ export const api = {
   overview: {
     get: (me: Slot, day: string) => call<Overview>(`/overview?me=${me}&day=${day}`),
     mood: (me: Slot, day: string, mood: Mood | null) => call<Overview>('/overview/mood', { me, day, mood }),
+    look: (me: Slot, day: string, look: Look) => call<Overview>('/overview/look', { me, day, look }),
   },
   lights: {
     get: (me: Slot) => call<LightsState>(`/lights?me=${me}`),

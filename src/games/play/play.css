@@ -525,23 +525,58 @@ button.tl-card:active { transform: scale(0.97); }
 .tr-table { min-height: 120px; padding: 10px; border-radius: 20px; background: #2f6b54; box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.28); display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
 .tr-table.empty { align-items: center; justify-content: center; }
 .tr-table > p { margin: 0; padding: 8px 12px; color: rgba(255, 255, 255, 0.82); text-align: center; text-wrap: balance; }
-.tr-group { display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); }
-.tr-group.bad { background: rgba(255, 110, 110, 0.4); box-shadow: inset 0 0 0 1.5px #ff8d8d; }
-.tr-group[data-into] { cursor: pointer; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
-.tr-group.bad[data-into] { box-shadow: inset 0 0 0 1.5px #ff8d8d; }
+.tr-group { position: relative; display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); }
+/* good and not-yet groups differ in shape and symbol, not just colour */
+.tr-group.ok { background: rgba(255, 255, 255, 0.22); box-shadow: inset 0 0 0 2.5px #fff; }
+.tr-group.bad {
+  background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 6px, rgba(0, 0, 0, 0.22) 6px 12px);
+  outline: 3px dashed #ffd84d; outline-offset: -1px;
+}
+.tr-group[data-into] { cursor: pointer; }
+.tr-group.hover, .tr-new.hover, .tr-rack.hover { outline: 3px solid #fff; outline-offset: 2px; }
+.tr-flag {
+  position: absolute; top: -9px; left: -7px; z-index: 1; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 12px; font-weight: 800; line-height: 1;
+}
+.tr-group.ok .tr-flag { background: #fff; color: #1d5c44; }
+.tr-group.bad .tr-flag { background: #ffd84d; color: #3a2a00; }
 .tr-new { font: inherit; font-size: 13.5px; font-weight: 600; color: #fff; background: none; border: 1.5px dashed rgba(255, 255, 255, 0.7); border-radius: 10px; min-height: 44px; padding: 0 12px; cursor: pointer; touch-action: manipulation; }
+.tr-new.ready { border-style: solid; background: rgba(255, 255, 255, 0.15); }
 .tr-tile {
   font: inherit; width: 27px; height: 36px; padding: 0; border: 0; border-radius: 6px; background: #fffaf0; box-shadow: 0 2px 0 #d9cdb8; cursor: pointer; touch-action: manipulation;
   display: grid; place-items: center; transition: transform 0.12s ease-out, box-shadow 0.12s ease-out; flex: none;
 }
 .tr-tile:disabled { cursor: default; opacity: 1; }
-.tr-tile b { font-size: 17px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
-.tr-tile.c0 b { color: #e0444f; }
-.tr-tile.c1 b { color: #2f80ed; }
-.tr-tile.c2 b { color: #d99400; }
-.tr-tile.c3 b { color: #1f9d55; }
-.tr-tile.wild b { color: #8a5cf6; font-size: 16px; }
-.tr-tile.new { background: #fff3c4; }
+.tr-tile { position: relative; grid-template-rows: 1fr auto; padding: 3px 0 2px; }
+.tr-tile[data-t] { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.tr-tile b { font-size: 17px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; align-self: center; }
+/* the colour and its shape: red ●, blue ■, orange ▲, black ◆ */
+.tr-tile i { font-style: normal; font-size: 8px; line-height: 1; font-variant-emoji: text; }
+.tr-tile.c0 { color: #d62839; }
+.tr-tile.c1 { color: #1f6fd1; }
+.tr-tile.c2 { color: #e07b00; }
+.tr-tile.c3 { color: #1b1b1f; }
+.tr-tile.wild { color: #8a5cf6; grid-template-rows: 1fr; }
+.tr-tile.wild b { font-size: 16px; }
+/* their last move: a warm tile with a little star in the corner */
+.tr-tile.last { background: #ffe9a8; box-shadow: 0 2px 0 #d9b85c, 0 0 0 2px #f2a20c; }
+.tr-tile.last::after { content: '★'; position: absolute; top: -6px; right: -5px; font-size: 10px; color: #b36b00; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
+/* what you put down this turn: lifted, with a bar underneath */
+.tr-tile.placed { background: #e8f1ff; box-shadow: 0 2px 0 #9db8e0, inset 0 -3px 0 #1f6fd1; }
+/* the tile you just drew */
+.tr-tile.drew { background: #fff3c4; box-shadow: 0 3px 0 #d9b85c, 0 0 0 3px #f2a20c; animation: tr-drew 1.6s ease-in-out infinite; }
+.tr-tile.drew::before {
+  content: 'NEW'; position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 1px 4px; border-radius: 4px;
+  font-size: 8.5px; font-weight: 800; letter-spacing: 0.3px; color: #fff; background: #b36b00;
+}
+@keyframes tr-drew { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+.tr-tile.lifted { opacity: 0.25; }
+.tr-ghost { position: fixed; left: 0; top: 0; z-index: 9999; display: flex; gap: 3px; pointer-events: none; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.35)); }
+.tr-ghost .tr-tile { width: 38px; height: 50px; border-radius: 8px; transform: rotate(-4deg) scale(1.08); }
+.tr-ghost .tr-tile b { font-size: 23px; }
+.tr-ghost .tr-tile i, .tr-rack .tr-tile i { font-size: 11px; }
+.tr-key.last { padding: 1px 6px; border-radius: 6px; background: #ffe9a8; color: #6b4300; font-weight: 600; box-shadow: 0 0 0 1.5px #f2a20c; }
+.tr-legend { margin: 6px 0 0; }
 .tr-tile.sel { transform: translateY(-5px); box-shadow: 0 2px 0 #d9cdb8, 0 0 0 2.5px var(--coral); }
 .tr-hint { margin: 8px 0 0; min-height: 17px; }
 .tr-rack {
@@ -549,6 +584,7 @@ button.tl-card:active { transform: scale(0.97); }
   display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; min-height: 64px;
 }
 .tr-rack .tr-tile { width: 38px; height: 50px; border-radius: 8px; box-shadow: 0 3px 0 #d9cdb8; }
+.tr-rack .tr-tile.drew { box-shadow: 0 3px 0 #d9b85c, 0 0 0 3px #f2a20c; }
 .tr-rack .tr-tile b { font-size: 23px; }
 .tr-rack .tr-tile.sel { transform: translateY(-7px); box-shadow: 0 3px 0 #d9cdb8, 0 0 0 2.5px var(--coral); }
 .tr-rack.small .tr-tile { width: 27px; height: 36px; }
@@ -561,10 +597,22 @@ button.tl-card:active { transform: scale(0.97); }
 .tr-bar > * { white-space: nowrap; }
 .tr-bar > :not(.primary) { padding: 9px 12px; font-size: 13px; }
 .tr-bar .btn:disabled { opacity: 0.45; }
-@media (prefers-reduced-motion: reduce) { .tr-tile { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tr-tile { transition: none; } .tr-tile.drew { animation: none; } }
 
 .tr-clock { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tr-clock .tr-time { background: #fff; border-radius: 999px; padding: 5px 12px; box-shadow: 0 1px 4px rgba(60, 40, 20, 0.14); }
 .tr-clock.theirs .tr-time { opacity: 0.7; }
 .tr-clock.low .tr-time { background: #e25555; color: #fff; }
 .tr-clock .g-pill { padding: 6px 12px; font-size: 13px; }
+
+/* a round that ended while you were away: it says who won, right on the tile */
+.pl-tile.ended { background: linear-gradient(135deg, #fff6e0, #ffe9ef); box-shadow: 0 0 0 2px #f2c94c, 0 4px 14px rgba(242, 153, 74, 0.25); }
+.pl-tile.ended b { font-size: 16px; }
+.pl-tile.ended .pl-ico { animation: pl-cheer 1.4s ease-in-out infinite; }
+@keyframes pl-cheer { 0%, 100% { transform: rotate(0) scale(1); } 20% { transform: rotate(-12deg) scale(1.2); } 40% { transform: rotate(10deg) scale(1.2); } 60% { transform: rotate(0) scale(1); } }
+/* the end of a game: a big banner, not a quiet line */
+.pl-game .ar-status.win {
+  margin: 4px 0 10px; padding: 14px 12px; border-radius: 16px; text-align: center; font-size: 24px; line-height: 1.2;
+  color: #5a3a10; background: linear-gradient(135deg, #fff1c9, #ffd9e0); box-shadow: 0 0 0 2px #f2c94c, 0 6px 18px rgba(242, 153, 74, 0.25);
+}
+@media (prefers-reduced-motion: reduce) { .pl-tile.ended .pl-ico { animation: none; } }

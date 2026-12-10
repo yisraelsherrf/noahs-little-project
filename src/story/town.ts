@@ -3,6 +3,8 @@
 // walking along the cobblestone paths to wherever you tap.
 // This is the front; the other three sides are in town-sides.ts.
 
+import type { Looks } from '../net/api';
+import { coupleSvg, DEFAULT_LOOK, svgUrl } from '../shared/avatar';
 import { TALL, tall, type Pt, type SceneDef, type Stage, type WalkMap } from './stage';
 
 export const TOWN: SceneDef = tall({
@@ -113,7 +115,7 @@ function graphOf(map: WalkMap) {
 
 const A = TOWN.aspect;
 /** how much larger than life the two of you are drawn */
-const BIG = 2;
+const BIG = 1.6;
 const dist = (p: Pt, q: Pt) => Math.hypot((p.x - q.x) * A, p.y - q.y);
 
 function nearestStop(map: WalkMap, p: Pt, within = Infinity) {
@@ -170,6 +172,12 @@ export class Walkers {
   private path: Pt[] = [];
   private arrive: (() => void) | null = null;
   private facing = 1;
+
+  /** draw the two of you as the characters you made, or as the painting until either of you has */
+  setLooks(looks: Looks) {
+    const src = looks.a || looks.b ? svgUrl(coupleSvg(looks.a ?? DEFAULT_LOOK, looks.b ?? DEFAULT_LOOK)) : '/art/couple.webp';
+    if (this.img.getAttribute('src') !== src) this.img.src = src;
+  }
 
   constructor(private stage: Stage) {
     this.el = document.createElement('div');

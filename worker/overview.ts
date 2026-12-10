@@ -3,6 +3,7 @@
 // few numbers about the two of you. Everything here is read from what the
 // other parts of the town already keep; only moods and visits are its own.
 
+import { cleanLook, type Look } from '../src/shared/avatar';
 import { dayNumber } from '../src/shared/stories';
 import { type Body, HttpError, line, other, type People, type Slot } from './util';
 
@@ -109,6 +110,18 @@ export class Overview {
     return { me: n[me], them: n[other(me)] };
   }
 
+  /** the characters you each made (null until you have) */
+  looks(): Partial<Record<Slot, Look | null>> {
+    const one = (s: Slot) => {
+      try {
+        return cleanLook(JSON.parse(this.val(`look:${s}`) ?? 'null'));
+      } catch {
+        return null;
+      }
+    };
+    return { a: one('a'), b: one('b') };
+  }
+
   get(me: Slot, day: string, mark: boolean) {
     const you = other(me);
     const since = this.visit(me, mark);
@@ -120,6 +133,7 @@ export class Overview {
     const seenAt = Number(this.val(`visit:${you}`) ?? 0) || null;
     return {
       people: this.people(),
+      looks: this.looks(),
       since,
       away: since ? this.away(me, since) : [],
       mood: { me: this.mood(me), them: this.mood(you) },
@@ -147,6 +161,12 @@ export class Overview {
   }
 
   post(path: string, me: Slot, body: Body) {
+    if (path === '/look') {
+      const look = cleanLook(body.look);
+      if (!look) throw new HttpError(400, 'That outfit got in a tangle');
+      this.set(`look:${me}`, JSON.stringify(look));
+      return;
+    }
     if (path !== '/mood') throw new HttpError(404, 'Not found');
     if (body.mood == null) this.sql.exec(`DELETE FROM meta WHERE key = ?`, `mood:${me}`);
     else {

@@ -341,7 +341,8 @@ export class Play {
           st.winner = me;
           return this.done(g.id, st, fresh);
         }
-        st.turn = them;
+        // a hit earns another go; a splash hands the turn over
+        if (!all.includes(cell)) st.turn = them;
         break;
       }
       // ----- word duel -----
@@ -447,6 +448,8 @@ export class Play {
         st.table = groups.map((gr) => gr!.tiles);
         st.racks[me] = rack.filter((t) => !added.includes(t));
         st.last = added;
+        st.lastBy = me;
+        if (st.drew) delete st.drew[me];
         st.moves++;
         st.passes = 0;
         st.clock = null;
@@ -521,6 +524,45 @@ export class Play {
     return Object.keys(LABEL).filter((k) => this.waits(k) === me);
   }
 
+  // ---------- rounds that ended ----------
+
+  /** who won a finished round: a slot, a draw, or null for games nobody wins */
+  private winnerOf(kind: string, st: J): Slot | 'draw' | null {
+    const pick = (a: number, b: number, low = false) => (a === b ? 'draw' : (low ? a < b : a > b) ? 'a' : 'b');
+    const sum = (x: number[]) => x.reduce((n, v) => n + v, 0);
+    switch (kind) {
+      case 'battle': case 'tiles':
+        return st.winner ?? null;
+      case 'memory':
+        return pick(st.found.filter((f: string) => f === 'a').length, st.found.filter((f: string) => f === 'b').length);
+      case 'golf':
+        return pick(sum(st.s.a), sum(st.s.b), true);
+      case 'word': {
+        const word = FIVES[st.p];
+        const n = (s: Slot) => (st.g[s].includes(word) ? st.g[s].length : 99);
+        return pick(n('a'), n('b'), true);
+      }
+    }
+    return null;
+  }
+
+  /** games with a winner whose last round ended in the past week and this one hasn't looked at since */
+  ended(me: Slot) {
+    const out: { kind: string; id: number; winner: Slot | 'draw' }[] = [];
+    for (const kind of ['battle', 'tiles', 'memory', 'golf', 'word']) {
+      const r = this.row(kind);
+      if (!r || !r.over || Date.now() - Number(r.updated) > 7 * 86400_000) continue;
+      const seen = this.sql.exec(`SELECT value FROM meta WHERE key = ?`, `play-seen:${me}:${kind}`).toArray()[0]?.value;
+      if (String(seen) === String(r.id)) continue;
+      const winner = this.winnerOf(kind, JSON.parse(r.state as string));
+      if (winner) out.push({ kind, id: Number(r.id), winner });
+    }
+    return out;
+  }
+  private seen(me: Slot, kind: string, id: number) {
+    this.sql.exec(`INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)`, `play-seen:${me}:${kind}`, String(id));
+  }
+
   // ---------- what each of you sees ----------
 
   private past(kind: string, n: number): J[] {
@@ -537,7 +579,9 @@ export class Play {
     st.last = [];
     st.clock = null;
     if (st.pool.length) {
-      st.racks[me].push(st.pool.pop());
+      const t = st.pool.pop();
+      st.racks[me].push(t);
+      st.drew = { ...(st.drew ?? {}), [me]: t };
       st.passes = 0;
     } else if (++st.passes >= 2) {
       // nothing left to draw and neither of you can move: the lighter rack wins
@@ -566,7 +610,12 @@ export class Play {
 
   private view(me: Slot, kind: string | null) {
     if (kind === 'tiles') this.tilesClock(me);
-    const base = { people: this.people(), turns: this.turns(me) };
+    // opening a finished round counts as having seen how it ended
+    if (kind && BOARD.includes(kind)) {
+      const r = this.row(kind);
+      if (r?.over) this.seen(me, kind, Number(r.id));
+    }
+    const base = { people: this.people(), turns: this.turns(me), ended: this.ended(me) };
     if (!kind) return { ...base, kind: null, game: null };
     if (kind === 'claw' || kind === 'shelf') {
       const prizes = this.sql.exec(`SELECT slot, prize, at FROM prizes ORDER BY id`).toArray().map((r) => ({ by: r.slot as Slot, prize: Number(r.prize), at: Number(r.at) }));
@@ -648,7 +697,7 @@ export class Play {
         case 'tiles':
           game = {
             ...head, turn: st.turn, table: st.table, rack: st.racks[me], theirCount: st.racks[them].length, pool: st.pool.length, melded: st.melded[me],
-            moves: st.moves, last: st.last, winner: st.winner,
+            moves: st.moves, last: st.lastBy === me ? [] : st.last, winner: st.winner, drew: st.drew?.[me] ?? null,
             ends: st.clock ? st.clock.since + TURN_MS + st.clock.extra : null, more: !!st.clock && !st.clock.extra,
             // hands are shown once it's over
             theirs: g.over ? st.racks[them] : null,

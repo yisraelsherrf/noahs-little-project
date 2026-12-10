@@ -183,8 +183,8 @@ const pict: Game = {
     const g = c.g;
     if (!g.drawing) {
       if (!setter(c)) return wait(c, `${c.their} is drawing something for you to guess.`);
-      return `<div class="du-card live"><small>Draw this (no letters!)</small><b>${esc(WORDS[g.p])}</b></div>
-        ${padHtml(c.ui)}<button class="btn primary" data-set>Send my drawing</button><button class="g-link" data-skip>give me another word</button>`;
+      return `<div class="du-card live has-again"><small>Draw this (no letters!)</small><b>${esc(WORDS[g.p])}</b><button class="g-again" data-skip aria-label="Another word" title="Another word">🔄</button></div>
+        ${padHtml(c.ui)}<button class="btn primary" data-set>Send my drawing</button>`;
     }
     if (g.guess == null) {
       if (setter(c)) return `${drawingSvg(g.drawing)}${wait(c, 'Can they tell what it is?')}`;
@@ -219,8 +219,8 @@ const story: Game = {
     const mine = g.turn === c.me;
     return `
       <div class="st-dots">${Array.from({ length: g.total }, (_, i) => `<i class="${i < g.count ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="st-page">${last ? `<p class="st-fold">… ${g.count - 1 > 0 ? `${g.count - 1} ${g.count - 1 === 1 ? 'sentence' : 'sentences'} folded away …` : ''}</p><p>${esc(last.text)}</p>` : `<p><i>${esc(STORY_OPENERS[g.p])}</i></p>`}</div>
-      ${mine ? `<div class="row"><textarea data-keep="line" rows="2" maxlength="220" placeholder="And then…"></textarea></div><button class="btn primary" data-line>Add my sentence</button>${last ? '' : '<button class="g-link" data-skip>Different opening line</button>'}` : wait(c, 'They are writing the next sentence.')}
+      <div class="st-page ${!last && mine ? 'has-again' : ''}">${!last && mine ? '<button class="g-again" data-skip aria-label="Different opening line" title="Different opening line">🔄</button>' : ''}${last ? `<p class="st-fold">… ${g.count - 1 > 0 ? `${g.count - 1} ${g.count - 1 === 1 ? 'sentence' : 'sentences'} folded away …` : ''}</p><p>${esc(last.text)}</p>` : `<p><i>${esc(STORY_OPENERS[g.p])}</i></p>`}</div>
+      ${mine ? `<div class="row"><textarea data-keep="line" rows="2" maxlength="220" placeholder="And then…"></textarea></div><button class="btn primary" data-line>Add my sentence</button>` : wait(c, 'They are writing the next sentence.')}
       <p class="tiny muted">Sentence ${Math.min(g.count + 1, g.total)} of ${g.total}. The whole story shows at the end.</p>${past}`;
   },
   wire(c) {

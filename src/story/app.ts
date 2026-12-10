@@ -242,7 +242,10 @@ export class StoryApp {
       this.callPup();
     };
     this.dash.pupOut = () => this.pup.out;
-    this.dash.onState = (o) => this.setMood(o);
+    this.dash.onState = (o) => {
+      this.setMood(o);
+      if (o.looks) this.walkers.setLooks(o.looks);
+    };
     // the rooms of the beach house
     this.roomTabs = div('room-tabs', this.ui, HOUSE_ROOMS.map((r) => `<button data-room="${r.id}"><span>${r.icon}</span>${r.title.replace(/^The (.)/, (_, c: string) => c.toUpperCase())}</button>`).join(''));
     this.roomTabs.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
@@ -477,6 +480,7 @@ export class StoryApp {
     try {
       const w = await api.world();
       this.people = w.people;
+      if (w.looks) this.walkers.setLooks(w.looks);
       this.pupName = w.pup ?? null;
       this.pup.setName(this.pupName);
     } catch {
