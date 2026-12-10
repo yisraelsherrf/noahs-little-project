@@ -54,6 +54,7 @@ export class Panels {
     }
     this.wrap.style.removeProperty('--fade');
     this.wrap.classList.add('show');
+    document.documentElement.classList.add('sheet-up');
     this.label();
     // screen readers and keyboards start inside the sheet
     if (!was) this.card.focus({ preventScroll: true });
@@ -74,6 +75,7 @@ export class Panels {
     this.card.style.transform = '';
     this.wrap.style.removeProperty('--fade');
     this.wrap.classList.remove('show');
+    document.documentElement.classList.remove('sheet-up');
     (document.activeElement as HTMLElement | null)?.blur?.();
     const back = this.opener;
     this.opener = null;
