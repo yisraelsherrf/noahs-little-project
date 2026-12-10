@@ -143,3 +143,28 @@ img.emo { height: 1.2em; width: 1.2em; vertical-align: -0.24em; object-fit: cont
 .evening .sheet .ds-head p, .evening .sheet .g-link, .evening .sheet .lv-back { color: #ece6fb; }
 .evening .sheet .ds-list small, .evening .sheet .ds-folds small, .evening .sheet .pl-tile small, .evening .sheet .pl-chip small, .evening .sheet .ds-hint, .evening .sheet .ds-when { color: var(--soft); }
 .loading { z-index: 90; }
+
+/* Soft buttons everywhere: a gentle glow instead of the hard bottom edge */
+.action { background: linear-gradient(160deg, #f6868f, #e2566a); box-shadow: 0 10px 24px rgba(226, 86, 106, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.action:active { transform: translate(-50%, 2px) scale(0.97); box-shadow: 0 5px 12px rgba(226, 86, 106, 0.28); }
+.globe-btn { background: linear-gradient(160deg, #ff8b97, #f0606f); box-shadow: 0 6px 14px rgba(240, 96, 111, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.sky-btn, .sky-send { background: linear-gradient(160deg, #ffe08a, #ffc24d); box-shadow: 0 6px 14px rgba(217, 154, 43, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+.sb-btn.go { background: linear-gradient(160deg, #ffe07a, #f6b12c); box-shadow: 0 6px 16px rgba(185, 119, 11, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+.btn.primary:disabled, .btn.primary[disabled] { box-shadow: none; opacity: 0.5; }
+
+/* Friendly empty screens */
+.g-empty { text-align: center; padding: 22px 12px 10px; }
+.g-empty-icon { display: block; font-size: 56px; line-height: 1; }
+.g-empty-icon img.emo { width: 64px; height: 64px; }
+.g-empty p { margin: 12px auto 16px; max-width: 280px; color: var(--ink-soft, #7a7290); line-height: 1.45; font-size: 15px; }
+.g-empty .btn { width: auto; display: inline-flex; padding-left: 26px; padding-right: 26px; }
+
+/* Date pickers: a soft pill that keeps its size on iPhone even when empty */
+input[type="date"] {
+  -webkit-appearance: none; appearance: none; font: inherit; font-size: 16px; color: var(--ink, #3a3350);
+  min-height: 46px; padding: 10px 14px 10px 42px; border-radius: 14px; border: 0; box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.75) url("/art/emoji/1f4c5.webp") no-repeat 12px 50% / 22px;
+  box-shadow: inset 0 0 0 1.5px rgba(200, 180, 160, 0.45), 0 2px 8px rgba(58, 51, 80, 0.06);
+}
+input[type="date"]:focus { outline: none; box-shadow: inset 0 0 0 2px #f6868f, 0 2px 8px rgba(58, 51, 80, 0.06); }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 1.3em; }

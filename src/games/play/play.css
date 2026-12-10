@@ -400,8 +400,8 @@ button.tl-card:active { transform: scale(0.97); }
 .sheet:has(.pl-th) { background: var(--pat), var(--bg); background-size: var(--ps), auto; }
 .sheet:has(.pl-th) .du-card, .sheet:has(.pl-th) .mm-back { background: linear-gradient(155deg, var(--c1), var(--c2)); }
 .sheet:has(.pl-th) .du-card { box-shadow: 0 8px 20px color-mix(in srgb, var(--c2) 38%, transparent); }
-.sheet:has(.pl-th) .btn.primary, .sheet:has(.pl-th) .du-opt.go { background: linear-gradient(180deg, var(--b1), var(--b2)); box-shadow: 0 5px 0 var(--b3); }
-.sheet:has(.pl-th) .btn.primary:active { box-shadow: 0 2px 0 var(--b3); }
+.sheet:has(.pl-th) .btn.primary, .sheet:has(.pl-th) .du-opt.go { background: linear-gradient(160deg, var(--b1), var(--b2)); box-shadow: 0 8px 18px color-mix(in srgb, var(--b3) 32%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.sheet:has(.pl-th) .btn.primary:active { box-shadow: 0 4px 10px color-mix(in srgb, var(--b3) 28%, transparent); }
 .sheet:has(.pl-th) .du-verdict, .sheet:has(.pl-th) .rk-mine li::marker, .sheet:has(.pl-th) .rk-list li::marker { color: var(--c2); }
 .sheet:has(.pl-th) .du-opt:active { border-color: var(--c1); background: color-mix(in srgb, var(--c1) 10%, #fff); }
 .sheet:has(.pl-th) .du-side.mine { background: color-mix(in srgb, var(--c1) 9%, #fff); }
@@ -643,3 +643,10 @@ button.tl-card:active { transform: scale(0.97); }
 /* the newer prizes, drawn from their emoji */
 .cl-shelf .cl-emo { font-size: 36px; line-height: 46px; height: 46px; filter: drop-shadow(0 3px 3px rgba(90, 60, 20, 0.3)); opacity: 1; animation: g-pop 0.4s cubic-bezier(.3,1.6,.6,1) both; }
 .cm-win .cl-emo { position: relative; font-size: 110px; line-height: 150px; animation: cm-prize 0.7s cubic-bezier(.3,1.5,.5,1) both; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35)); }
+
+/* Plushie shelf: silhouettes of the ones still to win, and a progress bar */
+.cl-shelf .ghost { filter: brightness(0) !important; opacity: 0.13; animation: none !important; }
+.cl-shelf .rare .ghost { opacity: 0.2; }
+.cl-shelf li:not(.got) small { color: #b3a184; letter-spacing: 1px; }
+.cl-progress { height: 8px; margin: -2px 2px 12px; border-radius: 999px; background: rgba(138, 119, 92, 0.15); overflow: hidden; }
+.cl-progress i { display: block; height: 100%; min-width: 8px; border-radius: inherit; background: linear-gradient(90deg, #ffb36b, #f6868f); }

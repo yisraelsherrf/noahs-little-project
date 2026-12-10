@@ -80,9 +80,10 @@ function shelfHtml(c: Ctx) {
   const mine = prizes.filter((p) => p.by === c.me).length;
   return `
     <p class="lv-label">Our plushie shelf · ${count.size} of ${PRIZES.length}</p>
+    <div class="cl-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${PRIZES.length}" aria-valuenow="${count.size}"><i style="width:${Math.round((count.size / PRIZES.length) * 100)}%"></i></div>
     <ul class="cl-shelf">${PRIZES.map((p, i) => {
       const n = count.get(i) ?? 0;
-      return `<li class="${n ? 'got' : ''} ${p.rare ? 'rare' : ''}" title="${n ? p.n : '???'}">${n ? prizeImg(i) : '<span>?</span>'}${n > 1 ? `<i>×${n}</i>` : ''}<small>${n ? p.n : '???'}</small></li>`;
+      return `<li class="${n ? 'got' : ''} ${p.rare ? 'rare' : ''}" title="${n ? p.n : '???'}">${n ? prizeImg(i) : prizeImg(i, 'ghost')}${n > 1 ? `<i>×${n}</i>` : ''}<small>${n ? p.n : '???'}</small></li>`;
     }).join('')}</ul>
     <p class="tiny muted">${prizes.length ? `You won ${mine} · ${c.their} won ${prizes.length - mine}` : 'Nothing won yet. The claw is waiting!'}</p>`;
 }

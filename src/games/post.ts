@@ -3,7 +3,7 @@
 
 import { api, type LettersState, type Slot } from '../net/api';
 import { localDay } from '../shared/stories';
-import { cap, esc, SharedCard } from './base';
+import { cap, emptyState, esc, SharedCard } from './base';
 
 type Tab = 'mailbox' | 'write' | 'sent';
 
@@ -86,7 +86,7 @@ export class PostCard extends SharedCard<LettersState> {
         .join('');
       body = items
         ? `<ul class="envs">${items}</ul>`
-        : `<p class="muted">No letters yet. Why not write the first one?</p>`;
+        : emptyState('📭', `No letters from ${cap(them)} yet. Why not write the first one?`, '<button class="btn primary" data-tab="write">Write a letter ✍️</button>');
     } else if (this.tab === 'write') {
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
@@ -113,7 +113,7 @@ export class PostCard extends SharedCard<LettersState> {
           </details></li>`,
         )
         .join('');
-      body = `${this.sentNote ? '<p class="g-yes">📮 Sent! It\'s on its way.</p>' : ''}${items ? `<ul class="envs">${items}</ul>` : '<p class="muted">Nothing sent yet.</p>'}`;
+      body = `${this.sentNote ? '<p class="g-yes">📮 Sent! It\'s on its way.</p>' : ''}${items ? `<ul class="envs">${items}</ul>` : emptyState('✉️', 'Nothing sent yet.', '<button class="btn primary" data-tab="write">Write a letter ✍️</button>')}`;
     }
     return `
       ${this.head()}

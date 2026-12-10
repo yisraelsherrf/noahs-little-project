@@ -4,7 +4,7 @@
 import './year.css';
 import { api, type Slot, type YearState } from '../net/api';
 import { localDay } from '../shared/stories';
-import { esc, SharedCard } from './base';
+import { emptyState, esc, SharedCard } from './base';
 
 export class YearCard extends SharedCard<YearState> {
   protected icon = '📖';
@@ -45,7 +45,7 @@ export class YearCard extends SharedCard<YearState> {
     ].filter(Boolean);
     return `<div class="yearbook">
       <div class="yb-cover"><p class="yb-year">${s.year}</p><h2>${my} &amp; ${them}</h2><p>Our little world, so far</p></div>
-      ${pages.length ? pages.join('') : `<p class="muted">The book is still empty. Everything you do in town this year gets a page here.</p>`}
+      ${pages.length ? pages.join('') : emptyState('📖', 'The book is still empty. Everything you do in town this year gets a page here.')}
       ${pages.length ? `<p class="yb-end">…and the year isn't over yet.</p><button class="btn" data-print>Print or save as PDF</button>` : ''}
     </div>`;
   }

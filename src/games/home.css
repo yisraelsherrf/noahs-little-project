@@ -16,9 +16,8 @@
 .bt-date { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 2px 10px; font-weight: 500; color: var(--soft); text-align: left; white-space: nowrap; }
 .bt-date input {
   flex: 1; min-width: 0;
-  font: inherit; font-size: 16px; color: var(--ink); padding: 9px 12px; border-radius: 14px; border: 2px solid #eadfd0; background: #fff; outline: none; min-height: 44px;
+  font: inherit; font-size: 16px; color: var(--ink); padding: 9px 12px; border-radius: 14px; outline: none;
 }
-.bt-date input:focus { border-color: #ffb3b3; }
 .bt-count {
   display: grid; justify-items: center; gap: 0; padding: 14px; border-radius: 20px; color: #fff;
   background: linear-gradient(160deg, #58b7c9, #2f7fa8); box-shadow: 0 8px 20px rgba(30, 90, 120, 0.25);

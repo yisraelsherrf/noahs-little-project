@@ -11,6 +11,9 @@ import { escapeHtml as esc, type Panels } from '../ui/panels';
 export const DOTS = '<div class="g-dots"><i></i><i></i><i></i></div>';
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export { esc };
+/** A friendly empty screen: a big emoji, a line of text and an optional button. */
+export const emptyState = (emoji: string, text: string, button = '') =>
+  `<div class="g-empty"><span class="g-empty-icon">${emoji}</span><p>${text}</p>${button}</div>`;
 
 type Inputs = HTMLInputElement | HTMLTextAreaElement;
 
