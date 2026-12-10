@@ -46,7 +46,7 @@ export class DreamsCard extends SharedCard<State> {
         .map(
           (d) => `
           <li class="sg-item mv-item">
-            <div class="sg-text"><b>${esc(d.text)}</b><small>added by ${d.addedBy === mine ? 'you' : them}</small></div>
+            <div class="sg-text"><b>${esc(d.text)}</b><small>added by ${d.addedBy === mine ? 'you' : them}${d.due ? ` · ⏳ by ${esc(d.dueLabel ?? new Date(`${d.due}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}` : ''}${d.onGlobe ? ' · 📍 on the globe' : ''}</small></div>
             <div class="sg-acts">
               <button class="g-pill" data-done="${d.id}">Done ✓</button>
               ${this.removing === d.id ? `<button class="g-pill" data-remove="${d.id}">Remove?</button>` : `<button class="g-link sg-x" data-ask-remove="${d.id}" aria-label="Remove">✕</button>`}
@@ -60,7 +60,9 @@ export class DreamsCard extends SharedCard<State> {
       .map(
         (d) => `
         <li class="sg-item mv-item"><div class="sg-text"><b>${KINDS.find((k) => k.kind === d.kind)!.icon} ${esc(d.text)}</b>
-          <small>came true ${new Date(d.done!).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</small></div>
+          <small>came true ${new Date(d.done!).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</small>
+          ${d.doneNote ? `<p class="sg-note">“${esc(d.doneNote)}”</p>` : ''}
+          ${d.photo ? `<img class="dr-memory" src="/api/photo/${d.photo}" alt="" loading="lazy" />` : ''}</div>
           <div class="sg-acts"><button class="g-link" data-undo="${d.id}">undo</button></div></li>`,
       )
       .join('');

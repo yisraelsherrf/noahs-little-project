@@ -162,3 +162,28 @@
   50% { box-shadow: 0 0 12px 5px rgba(var(--c), 1), 0 0 40px 16px rgba(var(--c), 0.55); }
 }
 @media (prefers-reduced-motion: reduce) { .star.lit i { animation: none; } }
+
+/* the wish card: chips for "by when" and the globe, the picker, and the came-true memory */
+.sky-card-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.sky-chip, .sky-pill {
+  font: inherit; font-size: 13.5px; font-weight: 600; min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; cursor: pointer;
+  color: var(--ink); background: rgba(58, 51, 80, 0.07); transition: transform 0.12s ease-out;
+}
+.sky-chip.on { background: rgba(255, 194, 77, 0.22); color: #6b4a00; }
+.sky-chip:active, .sky-pill:active { transform: scale(0.96); }
+.sky-card-label { margin-top: 12px !important; font-size: 12.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--soft); }
+.sky-due-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.sky-pill { min-height: 40px; background: #fff; box-shadow: inset 0 0 0 1.5px rgba(58, 51, 80, 0.12); }
+.sky-due-date { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--soft); }
+.sky-due-date input { flex: 1; min-width: 0; }
+.sky-photo-pick {
+  display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; min-height: 46px; border-radius: 14px; cursor: pointer; font-weight: 600; font-size: 15px;
+  color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1.5px rgba(58, 51, 80, 0.14);
+}
+.sky-photo-pick.busy { opacity: 0.6; pointer-events: none; }
+.sky-memo {
+  width: 100%; box-sizing: border-box; margin-top: 8px; font: inherit; font-size: 16px; padding: 11px 14px; border: 0; border-radius: 14px;
+  color: var(--ink); background: rgba(58, 51, 80, 0.06); outline: none;
+}
+.sky-memory { display: block; width: 100%; max-height: 190px; object-fit: cover; margin-top: 10px; border-radius: 14px; box-shadow: 0 4px 14px rgba(6, 4, 22, 0.25); }
+.sky-memo-text { margin-top: 8px !important; font-size: 15px; font-style: italic; color: #5a5170; }

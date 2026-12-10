@@ -44,6 +44,7 @@ import { preload, Stage, TALL, type SceneDef } from './stage';
 import { Pup } from './pup';
 import { Walkers } from './town';
 import { TOWN_SIDES } from './town-sides';
+import { beamSweep } from '../ui/beam';
 
 const SCENES: Record<string, SceneDef> = {
   town: TOWN_SIDES[0],
@@ -328,6 +329,12 @@ export class StoryApp {
     addEventListener('keydown', (e) => e.key === 'Escape' && this.closeMenu());
     this.sky = new Sky(root);
     this.globe = new Globe(root);
+    // a place wish in the sky goes on the globe: the globe opens, already searching for it
+    this.sky.onGlobe = async (text, done) => {
+      this.sky.close();
+      await this.globe.open({ x: innerWidth / 2, y: innerHeight / 2 });
+      void this.globe.search(text, done);
+    };
 
     this.backBtn.addEventListener('click', () => this.back());
     this.stage.onEdgeBack = () => !this.panels.isOpen && this.back();
@@ -434,14 +441,28 @@ export class StoryApp {
       const them = l.people[partnerOf(slot)] ?? 'Your person';
       setTimeout(() => {
         const code = l.blinks > 1 ? ` · ${l.blinks} blinks` : l.unseen > 2 ? ` (${l.unseen} lights!)` : '';
-        this.toast(`💛 ${them} is thinking of you${code}`, { chime: true });
+        this.toast(`💛 ${them} is thinking of you${code} · light no. ${l.sentByYou}`, { chime: true });
         this.shine(l.blinks > 1 ? l.blinks : 3);
+        // the beam swings over the whole screen, from the lighthouse if it's in view
+        beamSweep(this.lighthouseOnScreen(), Math.min(3, Math.max(2, l.blinks)));
       }, delay);
       api.lights.seen(slot).catch(() => {});
       return true;
     } catch {
       return false;
     }
+  }
+
+  /** where the lighthouse (or its lamp) is on screen right now, or the top of the screen */
+  private lighthouseOnScreen() {
+    const tag =
+      this.scene === 'town'
+        ? TOWN_SIDES[this.side].spots.find((s) => s.id === 'lighthouse')
+        : this.scene === ROOMS.lighthouse.id
+          ? ROOMS.lighthouse.spots.find((s) => s.id === 'lighthouse:lamp')
+          : undefined;
+    const p = tag && this.stage.toScreen(tag.hit ?? tag.at);
+    return p && p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < innerHeight ? p : { x: innerWidth * 0.75, y: innerHeight * 0.12 };
   }
 
   /** light up the lighthouse: the one in town, or the big lamp if you're inside it */
@@ -483,8 +504,9 @@ export class StoryApp {
       const [l, p] = await Promise.all([api.lights.send(slot, n), api.push.get(slot)]);
       const them = l.people[partnerOf(slot)] ?? 'your person';
       const what = n > 1 ? `${n} blinks are` : 'A light is';
+      const no = ` · light no. ${l.sentByMe}`;
       if (!l.fresh) this.toast('💛 Your light is still on its way');
-      else this.toast(p.theirs ? `💛 ${what} on ${n > 1 ? 'their' : 'its'} way to ${them}` : `💛 Sent. ${them} will see ${n > 1 ? `the ${n} blinks` : 'it'} when they open the app`);
+      else this.toast(p.theirs ? `💛 ${what} on ${n > 1 ? 'their' : 'its'} way to ${them}${no}` : `💛 Sent${no}. ${them} will see ${n > 1 ? `the ${n} blinks` : 'it'} when they open the app`);
     } catch {
       this.toast("The lamp flickered. Couldn't send it just now.");
     }

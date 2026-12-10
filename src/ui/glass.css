@@ -180,3 +180,15 @@ input[type="date"] {
 input[type="date"]:focus { outline: none; box-shadow: inset 0 0 0 2px #f6868f, 0 2px 8px rgba(58, 51, 80, 0.06); }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 1.3em; }
 .evening .sheet .bk-empty { color: #e4dcf7; }
+
+/* the lighthouse beam sweeping over the screen when a light arrives */
+.beam-sweep { position: fixed; inset: 0; z-index: 85; pointer-events: none; overflow: hidden; }
+.beam-sweep i {
+  position: absolute; left: var(--bx); top: var(--by); width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax;
+  background: conic-gradient(from -14deg at 50% 50%, rgba(255, 226, 140, 0.55), rgba(255, 236, 170, 0.18) 10deg, transparent 14deg, transparent 346deg, rgba(255, 236, 170, 0.18) 350deg);
+  transform-origin: 50% 50%; mix-blend-mode: screen; filter: blur(6px);
+}
+.beam-sweep b {
+  position: absolute; left: var(--bx); top: var(--by); width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 248, 210, 0.95), rgba(255, 220, 120, 0.4) 40%, transparent 70%);
+}

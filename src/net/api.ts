@@ -135,6 +135,13 @@ export interface Dream {
   created: number;
   done: number | null;
   doneNote: string | null;
+  /** "by when" (YYYY-MM-DD) and how it was picked ("this summer") */
+  due: string | null;
+  dueLabel: string | null;
+  /** the photo-wall picture for when it came true */
+  photo: string | null;
+  /** a place wish that's been pinned on the globe */
+  onGlobe: boolean;
   /** where its star sits in the sky, 0..1 across and down */
   x: number;
   y: number;
@@ -438,6 +445,8 @@ export const api = {
     done: (me: Slot, id: number, on: boolean, note?: string) =>
       call<{ people: People; dreams: Dream[] }>('/dreams/done', { me, id, on, note }),
     remove: (me: Slot, id: number) => call<{ people: People; dreams: Dream[] }>('/dreams/remove', { me, id }),
+    update: (me: Slot, id: number, change: { due?: string | null; dueLabel?: string | null; photo?: string | null; note?: string | null; globe?: boolean }) =>
+      call<{ people: People; dreams: Dream[] }>('/dreams/update', { me, id, ...change }),
   },
   arcade: {
     get: (me: Slot) => call<ArcadeState>(`/arcade?me=${me}`),

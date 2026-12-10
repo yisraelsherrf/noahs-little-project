@@ -6,6 +6,8 @@
 import './sky.css';
 import { api, ApiError, me, partnerOf, type Dream, type DreamKind, type People } from '../net/api';
 import { escapeHtml as esc } from '../ui/panels';
+import { localDay } from '../shared/stories';
+import { shrink } from '../games/home';
 
 const KINDS: { kind: DreamKind; icon: string; label: string }[] = [
   { kind: 'place', icon: '🌍', label: 'A place' },
@@ -47,6 +49,62 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
+/** whole days from today to a YYYY-MM-DD */
+function daysTo(due: string) {
+  const now = new Date();
+  const [y, m, d] = due.split('-').map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+}
+const dayShort = (due: string) => new Date(`${due}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+/** the quick "by when" choices, each with the last day it covers */
+function dueChoices() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const iso = (d: Date) => localDay(d);
+  const monthEnd = new Date(y, now.getMonth() + 1, 0);
+  const summerEnd = new Date(now > new Date(y, 7, 31) ? y + 1 : y, 7, 31);
+  return [
+    { label: 'This month', day: iso(monthEnd) },
+    { label: 'This summer', day: iso(summerEnd) },
+    { label: 'This year', day: iso(new Date(y, 11, 31)) },
+    { label: 'Next year', day: iso(new Date(y + 1, 11, 31)) },
+  ];
+}
+
+/** "Go to Japan one day" → "Japan": the part of a wish to search the globe for */
+function placeName(text: string) {
+  return text
+    .replace(/^(one day,?\s*)?(we('ll| will)\s+)?(go|travel|fly|move|road trip|take a trip|a trip|trip|visit|see|explore|get)\s+(to\s+)?(the\s+)?/i, '')
+    .replace(/\s+(together|one day|someday|some day)[.!]*$/i, '')
+    .replace(/[.!]+$/, '')
+    .trim()
+    .slice(0, 40);
+}
+
+/** tonight's real moon: how far through its month it is (0 new, 0.5 full) and what it's called */
+export function moonTonight(at = Date.now()) {
+  const SYNODIC = 29.530588853;
+  const known = Date.UTC(2000, 0, 6, 18, 14); // a new moon
+  const f = ((((at - known) / 86_400_000) % SYNODIC) + SYNODIC) % SYNODIC / SYNODIC;
+  const names = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
+  return { f, name: names[Math.round(f * 8) % 8] };
+}
+
+/** the big yearly meteor showers (month, day of the peak): extra shooting stars a couple of days either side */
+const SHOWERS: [string, number, number][] = [
+  ['Quadrantids', 1, 3], ['Lyrids', 4, 22], ['Eta Aquariids', 5, 6], ['Delta Aquariids', 7, 30], ['Perseids', 8, 12],
+  ['Draconids', 10, 8], ['Orionids', 10, 21], ['Leonids', 11, 17], ['Geminids', 12, 14], ['Ursids', 12, 22],
+];
+export function showerTonight(d = new Date()) {
+  for (const [name, m, day] of SHOWERS) {
+    const peak = new Date(d.getFullYear(), m - 1, day);
+    const off = Math.round((d.getTime() - peak.getTime()) / 86_400_000);
+    if (Math.abs(off) <= 2) return { name, peak: off === 0 };
+  }
+  return null;
+}
+
 export class Sky {
   private root: HTMLDivElement;
   private canvas: HTMLCanvasElement;
@@ -63,12 +121,19 @@ export class Sky {
   private stars = new Map<number, HTMLButtonElement>();
   private selected: number | null = null;
   private removing = false;
+  /** what the open card is showing: the wish, the "by when" picker, or the memory to add once it came true */
+  private mode: 'main' | 'due' | 'memory' = 'main';
+  private saving = false;
   private kind: DreamKind = 'place';
   /** the kind whose stars are lit up (the others dim), after tapping its tab */
   private focus: DreamKind | null = null;
   private far: { x: number; y: number; r: number; a: number; sp: number; ph: number }[] = [];
   private flights: Flight[] = [];
   private sparks: Spark[] = [];
+  /** the sky's own shooting stars: now and then, and lots on a meteor shower night */
+  private meteors: { x: number; y: number; vx: number; vy: number; t0: number; ms: number }[] = [];
+  private nextMeteor = 0;
+  private shower: { name: string; peak: boolean } | null = null;
   private raf = 0;
   private timer = 0;
   private noteTimer = 0;
@@ -76,6 +141,8 @@ export class Sky {
   private lineHtml = '';
   private w = 0;
   private h = 0;
+  /** a place wish wants to go on the globe: close the sky, open the globe searching for it */
+  onGlobe: (text: string, done: () => void) => void = () => {};
   /** called after the sky closes */
   onClose: () => void = () => {};
 
@@ -163,10 +230,13 @@ export class Sky {
     this.select(null);
     this.input.value = '';
     this.focus = null;
+    this.shower = showerTonight();
+    this.nextMeteor = performance.now() + 1500;
     this.root.classList.add('open');
     this.layout();
     this.loop();
     await this.refresh(true);
+    if (this.isOpen && this.shower) this.say(`☄️ The ${this.shower.name} meteor shower ${this.shower.peak ? 'peaks tonight' : 'is on'}: watch for shooting stars`, 6000);
     // closed again while the stars were loading: don't keep checking in the background
     if (!this.isOpen) return;
     clearInterval(this.timer);
@@ -238,6 +308,8 @@ export class Sky {
       g.arc(s.x, s.y, s.r, 0, 6.3);
       g.fill();
     }
+    this.drawMoon();
+    this.drawMeteors(now, calm);
     // shooting stars
     this.flights = this.flights.filter((f) => {
       const t = Math.min(1, (now - f.t0) / f.ms);
@@ -284,6 +356,80 @@ export class Sky {
       return true;
     });
     g.globalAlpha = 1;
+  }
+
+  /** tonight's real moon, in its real phase, up in the corner */
+  private drawMoon() {
+    const g = this.g;
+    const { f, name } = moonTonight();
+    const r = 17;
+    const cx = 44;
+    const cy = 112;
+    const glow = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 3.2);
+    const lit = (1 - Math.cos(2 * Math.PI * f)) / 2;
+    glow.addColorStop(0, `rgba(255, 244, 214, ${0.1 + 0.22 * lit})`);
+    glow.addColorStop(1, 'rgba(255, 244, 214, 0)');
+    g.fillStyle = glow;
+    g.beginPath();
+    g.arc(cx, cy, r * 3.2, 0, 6.3);
+    g.fill();
+    // the dark part still shows, faintly
+    g.fillStyle = 'rgba(190, 200, 235, 0.16)';
+    g.beginPath();
+    g.arc(cx, cy, r, 0, 6.3);
+    g.fill();
+    // the lit part: half the disc on the sunny side, closed off by the curved edge of the shadow
+    const k = Math.cos(2 * Math.PI * f);
+    const waxing = f < 0.5;
+    const H = Math.PI / 2;
+    g.fillStyle = '#fff6dc';
+    g.beginPath();
+    if (waxing) {
+      g.arc(cx, cy, r, -H, H, false);
+      g.ellipse(cx, cy, Math.abs(k) * r, r, 0, H, -H, k > 0);
+    } else {
+      g.arc(cx, cy, r, H, 3 * H, false);
+      g.ellipse(cx, cy, Math.abs(k) * r, r, 0, 3 * H, H, k > 0);
+    }
+    g.fill();
+    g.globalAlpha = 0.62;
+    g.fillStyle = '#fff';
+    g.font = '500 11px Fredoka, system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.fillText(name, cx, cy + r + 15);
+    g.textAlign = 'start';
+    g.globalAlpha = 1;
+  }
+
+  /** shooting stars that just happen: one now and then, and lots on a shower night */
+  private drawMeteors(now: number, calm: boolean) {
+    const g = this.g;
+    if (!calm && now > this.nextMeteor) {
+      const a = 0.5 + Math.random() * 0.5;
+      const speed = 0.9 + Math.random() * 0.7;
+      this.meteors.push({ x: this.w * (0.15 + Math.random() * 0.85), y: this.h * Math.random() * 0.45, vx: -Math.cos(a) * speed, vy: Math.sin(a) * speed, t0: now, ms: 600 + Math.random() * 500 });
+      this.nextMeteor = now + (this.shower ? (this.shower.peak ? 900 : 1600) + Math.random() * 1800 : 9000 + Math.random() * 14000);
+    }
+    this.meteors = this.meteors.filter((m) => {
+      const t = (now - m.t0) / m.ms;
+      if (t >= 1) return false;
+      const d = (now - m.t0) * 0.6;
+      const hx = m.x + m.vx * d;
+      const hy = m.y + m.vy * d;
+      const len = 70;
+      const grad = g.createLinearGradient(hx, hy, hx - m.vx * len, hy - m.vy * len);
+      const fade = t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8;
+      grad.addColorStop(0, `rgba(255, 255, 255, ${0.9 * fade})`);
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      g.strokeStyle = grad;
+      g.lineWidth = 1.6;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(hx, hy);
+      g.lineTo(hx - m.vx * len, hy - m.vy * len);
+      g.stroke();
+      return true;
+    });
   }
 
   private burst(at: Pt, color: string) {
@@ -395,6 +541,7 @@ export class Sky {
   private select(id: number | null) {
     this.selected = id;
     this.removing = false;
+    this.mode = 'main';
     for (const [sid, el] of this.stars) el.classList.toggle('on', sid === id);
     if (id == null) this.card.classList.remove('show');
     else this.showCard();
@@ -406,20 +553,55 @@ export class Sky {
     if (!d || !slot) return this.card.classList.remove('show');
     const who = d.addedBy === slot ? 'you' : esc(this.them());
     const icon = KINDS.find((k) => k.kind === d.kind)!.icon;
-    this.card.innerHTML = `
+    const head = `
       <p class="sky-card-text"><span aria-hidden="true">${d.done ? '🌟' : icon}</span> ${esc(d.text)}</p>
-      <p class="sky-card-sub">${d.done ? `Came true on ${day(d.done)}` : `Sent up by ${who} on ${day(d.created)}`}</p>
-      <div class="sky-card-acts">
-        ${
-          d.done
-            ? '<button class="sky-quiet" data-undo>Not yet after all</button>'
-            : `<button class="sky-btn" data-done>It came true</button>
-               <button class="sky-quiet" data-remove>${this.removing ? 'Tap again to remove' : 'Remove'}</button>`
-        }
-      </div>`;
+      <p class="sky-card-sub">${d.done ? `Came true on ${day(d.done)}` : `Sent up by ${who} on ${day(d.created)}`}</p>`;
+    let body = '';
+    if (this.mode === 'due' && !d.done) {
+      body = `
+        <p class="sky-card-label">By when?</p>
+        <div class="sky-due-picks">
+          ${dueChoices().map((c, i) => `<button class="sky-pill" data-due-pick="${i}">${c.label}</button>`).join('')}
+        </div>
+        <label class="sky-due-date"><span>Or a day</span><input type="date" data-due-date min="${localDay()}" value="${d.due ?? ''}" /></label>
+        <div class="sky-card-acts">
+          ${d.due ? '<button class="sky-quiet" data-due-clear>No deadline</button>' : ''}
+          <button class="sky-quiet" data-back>Back</button>
+        </div>`;
+    } else if (this.mode === 'memory' && d.done) {
+      body = `
+        <p class="sky-card-label">Keep the memory 📸</p>
+        <label class="sky-photo-pick ${this.saving ? 'busy' : ''}">${this.saving ? 'Saving…' : d.photo ? '📷 Change the photo' : '📷 Add a photo'}<input type="file" accept="image/*" data-photo hidden /></label>
+        <input class="sky-memo" data-memo maxlength="200" placeholder="A line about it (optional)" value="${esc(d.doneNote ?? '')}" />
+        <div class="sky-card-acts">
+          <button class="sky-btn" data-memo-save>Save</button>
+          <button class="sky-quiet" data-back>${d.photo || d.doneNote ? 'Done' : 'Skip'}</button>
+        </div>`;
+    } else if (d.done) {
+      body = `
+        ${d.photo ? `<img class="sky-memory" src="/api/photo/${d.photo}" alt="" loading="lazy" />` : ''}
+        ${d.doneNote ? `<p class="sky-memo-text">“${esc(d.doneNote)}”</p>` : ''}
+        <div class="sky-card-acts">
+          <button class="sky-quiet" data-memory>${d.photo || d.doneNote ? 'Edit memory' : '📸 Add a memory'}</button>
+          <button class="sky-quiet" data-undo>Not yet after all</button>
+        </div>`;
+    } else {
+      const left = d.due ? daysTo(d.due) : null;
+      const dueText = d.due ? `⏳ By ${esc(d.dueLabel ?? dayShort(d.due))}${left != null && left >= 0 ? ` · ${left === 0 ? 'today!' : `${left} ${left === 1 ? 'day' : 'days'}`}` : ' · past due'}` : '';
+      body = `
+        <div class="sky-card-chips">
+          <button class="sky-chip ${d.due ? 'on' : ''}" data-due>${dueText || '⏳ By when?'}</button>
+          ${d.kind === 'place' ? `<button class="sky-chip ${d.onGlobe ? 'on' : ''}" data-globe>${d.onGlobe ? '📍 On the globe' : '📍 Put it on the globe'}</button>` : ''}
+        </div>
+        <div class="sky-card-acts">
+          <button class="sky-btn" data-done>It came true</button>
+          <button class="sky-quiet" data-remove>${this.removing ? 'Tap again to remove' : 'Remove'}</button>
+        </div>`;
+    }
+    this.card.innerHTML = head + body;
     // sit beside the star, growing out of it
     const p = this.at(d);
-    const cw = Math.min(280, this.w - 28);
+    const cw = Math.min(290, this.w - 28);
     const left = Math.max(14, Math.min(this.w - cw - 14, p.x - cw / 2));
     const below = p.y < this.h * 0.45;
     this.card.style.width = `${cw}px`;
@@ -428,14 +610,61 @@ export class Sky {
     this.card.style.bottom = below ? '' : `${this.h - p.y + 22}px`;
     this.card.style.transformOrigin = `${p.x - left}px ${below ? '0%' : '100%'}`;
     this.card.classList.add('show');
-    this.card.querySelector('[data-done]')?.addEventListener('click', () => this.act(() => api.dreams.done(slot, d.id, true), d.id, true));
-    this.card.querySelector('[data-undo]')?.addEventListener('click', () => this.act(() => api.dreams.done(slot, d.id, false), d.id));
-    this.card.querySelector('[data-remove]')?.addEventListener('click', () => {
+    const on = (sel: string, fn: (el: HTMLElement) => void) => this.card.querySelectorAll<HTMLElement>(sel).forEach((el) => el.addEventListener('click', () => fn(el)));
+    const update = (change: Parameters<typeof api.dreams.update>[2]) => this.act(() => api.dreams.update(slot, d.id, change), d.id);
+    on('[data-done]', () => this.act(() => api.dreams.done(slot, d.id, true), d.id, true));
+    on('[data-undo]', () => this.act(() => api.dreams.done(slot, d.id, false), d.id));
+    on('[data-remove]', () => {
       if (!this.removing) {
         this.removing = true;
         return this.showCard();
       }
       this.act(() => api.dreams.remove(slot, d.id));
+    });
+    on('[data-due]', () => ((this.mode = 'due'), this.showCard()));
+    on('[data-memory]', () => ((this.mode = 'memory'), this.showCard()));
+    on('[data-back]', () => ((this.mode = 'main'), this.showCard()));
+    on('[data-due-pick]', (el) => {
+      const c = dueChoices()[Number(el.dataset.duePick)];
+      this.mode = 'main';
+      update({ due: c.day, dueLabel: c.label.toLowerCase() });
+    });
+    on('[data-due-clear]', () => ((this.mode = 'main'), update({ due: null })));
+    this.card.querySelector<HTMLInputElement>('[data-due-date]')?.addEventListener('change', (e) => {
+      const v = (e.target as HTMLInputElement).value;
+      if (!v) return;
+      this.mode = 'main';
+      update({ due: v, dueLabel: null });
+    });
+    on('[data-globe]', () => {
+      if (d.onGlobe) return;
+      this.onGlobe(placeName(d.text), () => api.dreams.update(slot, d.id, { globe: true }).catch(() => {}));
+    });
+    this.card.querySelector<HTMLInputElement>('[data-photo]')?.addEventListener('change', async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file || this.saving) return;
+      this.saving = true;
+      this.showCard();
+      try {
+        const blob = await shrink(file);
+        const before = new Set((await api.home.get(slot, localDay())).photos.map((ph) => ph.key));
+        const memo = this.card.querySelector<HTMLInputElement>('[data-memo]')?.value.trim() ?? '';
+        // the memory also goes up on the photo wall, so it's kept with the other photos of you two
+        const home = await api.home.photo(slot, localDay(), blob, `🌟 ${d.text}`.slice(0, 80), localDay());
+        const key = home.photos.find((ph) => !before.has(ph.key))?.key;
+        this.saving = false;
+        if (key) await this.act(() => api.dreams.update(slot, d.id, { photo: key, ...(memo ? { note: memo } : {}) }), d.id);
+        else this.showCard();
+      } catch (err) {
+        this.saving = false;
+        this.say(err instanceof ApiError ? err.message : 'That photo could not be added');
+        this.showCard();
+      }
+    });
+    on('[data-memo-save]', () => {
+      const memo = this.card.querySelector<HTMLInputElement>('[data-memo]')!.value.trim();
+      this.mode = 'main';
+      update({ note: memo || null });
     });
   }
 
@@ -450,8 +679,14 @@ export class Sky {
       if (celebrate && id != null) {
         const d = this.dreams.find((x) => x.id === id);
         if (d) {
-          this.burst(this.at(d), COLOR.done);
+          // a golden shooting star streaks in and lands on it, then it joins the constellation
+          const to = this.at(d);
+          const el = this.stars.get(d.id);
+          el?.classList.add('unborn');
+          this.fly({ x: to.x < this.w / 2 ? this.w + 30 : -30, y: Math.max(40, to.y - this.h * 0.35) }, to, COLOR.done).then(() => el?.classList.remove('unborn'));
           this.loop();
+          this.mode = 'memory';
+          if (this.selected === id) this.showCard();
         }
         this.say('A wish came true 🌟');
       }
@@ -523,10 +758,10 @@ export class Sky {
     }
   }
 
-  private say(msg: string) {
+  private say(msg: string, ms = 3200) {
     this.note.textContent = msg;
     this.note.classList.add('show');
     clearTimeout(this.noteTimer);
-    this.noteTimer = window.setTimeout(() => this.note.classList.remove('show'), 3200);
+    this.noteTimer = window.setTimeout(() => this.note.classList.remove('show'), ms);
   }
 }

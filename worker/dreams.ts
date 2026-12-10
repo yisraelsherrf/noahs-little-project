@@ -1,6 +1,6 @@
 // The lighthouse: a shared list of dreams, places to go and things to do one day.
 
-import { type Body, HttpError, int, line, type People, type Slot } from './util';
+import { type Body, HttpError, int, isRealDay, line, type People, type Slot } from './util';
 
 const KINDS = ['place', 'do', 'someday'];
 
@@ -36,6 +36,26 @@ export class Dreams {
         );
         break;
       }
+      case '/update': {
+        const id = int(body.id);
+        if (!this.sql.exec(`SELECT id FROM dreams WHERE id = ?`, id).toArray().length) throw new HttpError(404, 'That wish is gone');
+        if ('due' in body) {
+          const due = isRealDay(body.due) ? body.due : null;
+          const label = due && typeof body.dueLabel === 'string' && body.dueLabel.trim() ? line(body.dueLabel, 30, 'when') : null;
+          // a new date starts its reminders over
+          this.sql.exec(`UPDATE dreams SET due = ?, due_label = ?, reminded = 0 WHERE id = ?`, due, label, id);
+        }
+        if ('photo' in body) {
+          const key = typeof body.photo === 'string' && /^[0-9a-f]{24}$/.test(body.photo) ? body.photo : null;
+          this.sql.exec(`UPDATE dreams SET photo = ? WHERE id = ?`, key, id);
+        }
+        if ('note' in body) {
+          const note = typeof body.note === 'string' && body.note.trim() ? line(body.note, 200, 'the note') : null;
+          this.sql.exec(`UPDATE dreams SET done_note = ? WHERE id = ?`, note, id);
+        }
+        if ('globe' in body) this.sql.exec(`UPDATE dreams SET on_globe = ? WHERE id = ?`, body.globe ? 1 : 0, id);
+        break;
+      }
       case '/remove':
         this.sql.exec(`DELETE FROM dreams WHERE id = ?`, int(body.id));
         break;
@@ -43,6 +63,42 @@ export class Dreams {
         throw new HttpError(404, 'Not found');
     }
     return this.state();
+  }
+
+  // ---------- reminders for wishes with a "by when" ----------
+
+  /** two weeks before (1) and three days before (2), mid-afternoon UTC like the bottles */
+  private static stages(due: string) {
+    const at = Date.parse(`${due}T14:00:00Z`);
+    return [at - 14 * 86_400_000, at - 3 * 86_400_000];
+  }
+
+  /** wishes whose reminder time has come; marks them so each rings once */
+  reminders(now: number) {
+    const rows = this.sql.exec(`SELECT id, text, due, due_label, reminded FROM dreams WHERE due IS NOT NULL AND done_at IS NULL AND reminded < 2`).toArray();
+    const out: { id: number; text: string; label: string | null; final: boolean }[] = [];
+    for (const r of rows) {
+      const [first, last] = Dreams.stages(r.due as string);
+      const due = Date.parse(`${r.due}T23:59:59Z`);
+      if (now > due) continue;
+      const stage = now >= last ? 2 : now >= first ? 1 : 0;
+      if (stage > Number(r.reminded)) {
+        // set far ahead: only the closer reminder goes out
+        out.push({ id: Number(r.id), text: String(r.text).slice(0, 80), label: (r.due_label as string | null) ?? null, final: stage === 2 });
+        this.sql.exec(`UPDATE dreams SET reminded = ? WHERE id = ?`, stage, r.id);
+      }
+    }
+    return out;
+  }
+
+  /** when the next wish reminder is due */
+  nextReminder() {
+    let next: number | null = null;
+    for (const r of this.sql.exec(`SELECT due, reminded FROM dreams WHERE due IS NOT NULL AND done_at IS NULL AND reminded < 2`).toArray()) {
+      const t = Dreams.stages(r.due as string)[Number(r.reminded)];
+      if (t != null && Date.parse(`${r.due}T23:59:59Z`) > Date.now()) next = next == null ? t : Math.min(next, t);
+    }
+    return next;
   }
 
   /** a place in the sky for a new star, as far from the others as we can find */
@@ -79,6 +135,10 @@ export class Dreams {
         created: Number(r.created),
         done: r.done_at == null ? null : Number(r.done_at),
         doneNote: (r.done_note as string | null) ?? null,
+        due: (r.due as string | null) ?? null,
+        dueLabel: (r.due_label as string | null) ?? null,
+        photo: (r.photo as string | null) ?? null,
+        onGlobe: !!r.on_globe,
         x: Number(r.sx),
         y: Number(r.sy),
       }));

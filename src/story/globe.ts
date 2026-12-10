@@ -872,6 +872,17 @@ export class Globe {
     });
   }
 
+  /** open with a search already typed in (a place wish from the sky); `then` runs once a pin is added */
+  private afterAdd: (() => void) | null = null;
+  async search(text: string, then?: () => void) {
+    this.afterAdd = then ?? null;
+    this.setKind('want');
+    await this.loadPlaces();
+    this.input.value = text;
+    this.suggest();
+    if (!this.list.innerHTML) this.say(`Search for ${text}, or tap the globe to drop a pin 📍`, 5000);
+  }
+
   private async add(place: { name: string; cc: string | null; lat: number; lon: number }) {
     const slot = me();
     if (!slot || this.busy) return;
@@ -895,6 +906,8 @@ export class Globe {
     saved.then(() => born() && this.pinEls.get(born()!.id)?.classList.add('unborn'));
     await this.flyTo(place, last);
     if (!(await saved)) return;
+    this.afterAdd?.();
+    this.afterAdd = null;
     const pin = born();
     const el = pin && this.pinEls.get(pin.id);
     if (el) {

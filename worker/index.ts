@@ -324,6 +324,12 @@ const MIGRATIONS = [
   `CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY AUTOINCREMENT, slot TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL);`,
   // booked trips can say roughly when ("next summer") before there's an exact date
   `ALTER TABLE pins ADD COLUMN rough TEXT;`,
+  // wishes: a "by when" (with reminders), a photo once it came true, and whether a place went on the globe
+  `ALTER TABLE dreams ADD COLUMN due TEXT;
+   ALTER TABLE dreams ADD COLUMN due_label TEXT;
+   ALTER TABLE dreams ADD COLUMN photo TEXT;
+   ALTER TABLE dreams ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE dreams ADD COLUMN on_globe INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -523,7 +529,15 @@ export class World extends DurableObject<Env> {
       }
       if (area === 'letters') return done(this.letters.post(sub, me, body));
       if (area === 'movies') return done(this.movies.post(sub, me, body));
-      if (area === 'dreams') return done(this.dreams.post(sub, me, body));
+      if (area === 'dreams') {
+        const res = this.dreams.post(sub, me, body);
+        // a new "by when": the alarm clock may need to ring sooner for its reminder
+        if (sub === '/update' && 'due' in body) {
+          await this.ctx.storage.put('origin', origin);
+          await this.wake();
+        }
+        return done(res);
+      }
       if (area === 'arcade') return done(this.arcade.post(sub, me, body));
       if (area === 'travel') return done(this.travel.post(sub, me, body));
       if (area === 'play') {
@@ -589,8 +603,9 @@ export class World extends DurableObject<Env> {
   /** set the alarm clock for the next bottle's day (mid-morning for most of the world's evenings and mornings alike) */
   private async wake() {
     const next = this.home.nextDue();
-    if (!next) return this.ctx.storage.deleteAlarm();
-    await this.ctx.storage.setAlarm(Math.max(Date.now() + 60_000, Date.parse(`${next}T14:00:00Z`)));
+    const times = [next ? Date.parse(`${next}T14:00:00Z`) : null, this.dreams.nextReminder()].filter((t): t is number => t != null);
+    if (!times.length) return this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.setAlarm(Math.max(Date.now() + 60_000, Math.min(...times)));
   }
 
   async alarm() {
@@ -599,6 +614,17 @@ export class World extends DurableObject<Env> {
     if (origin) {
       for (const c of due) {
         const note = { title: '🍾 A bottle is ready to open', body: `“${c.title}” can be opened today`, url: '/?at=house-inside', tag: 'bottle' };
+        for (const to of ['a', 'b'] as const) this.ctx.waitUntil(this.push.send(to, note, origin).catch((e) => console.warn('notify failed', e)));
+      }
+      // wishes with a "by when" that's getting close
+      for (const w of this.dreams.reminders(Date.now())) {
+        const by = w.label ? ` (by ${w.label})` : '';
+        const note = {
+          title: w.final ? '⭐ A wish is almost due' : '⭐ A wish is coming up',
+          body: w.final ? `“${w.text}” is due in a few days${by}` : `Two weeks left for “${w.text}”${by}`,
+          url: '/?at=lighthouse-inside',
+          tag: `wish-${w.id}`,
+        };
         for (const to of ['a', 'b'] as const) this.ctx.waitUntil(this.push.send(to, note, origin).catch((e) => console.warn('notify failed', e)));
       }
     }
