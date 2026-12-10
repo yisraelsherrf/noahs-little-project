@@ -115,3 +115,20 @@ details[open] > summary .ds-chev { transform: rotate(90deg); }
 .av-acts .btn { flex: 1; width: auto; }
 .av-acts .btn:disabled { opacity: 0.55; }
 .av > .ds-fine { grid-column: 1 / -1; }
+
+/* the two of you at the top of the dashboard */
+.ds-hero { position: relative; height: 150px; margin: -6px auto 4px; width: 120px; }
+.ds-hero img { height: 150px; width: auto; display: block; margin: 0 auto; filter: drop-shadow(0 6px 10px rgba(58, 51, 80, 0.18)); }
+.ds-bubble {
+  position: absolute; top: 2px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 18px;
+  background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 1px #fff, 0 4px 10px rgba(58, 51, 80, 0.16);
+}
+.ds-bubble.left { left: -34px; }
+.ds-bubble.right { right: -34px; }
+.ds-bubble::after { content: ''; position: absolute; bottom: -3px; width: 8px; height: 8px; border-radius: 50%; background: inherit; }
+.ds-bubble.left::after { right: 2px; }
+.ds-bubble.right::after { left: 2px; }
+.ds-live {
+  position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); white-space: nowrap; padding: 3px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; color: #1f7a45; background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 8px rgba(58, 51, 80, 0.12);
+}

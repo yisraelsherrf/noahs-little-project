@@ -5,6 +5,8 @@ import './ui/styles.css';
 import './story/story.css';
 import { StoryApp } from './story/app';
 import { standalone } from './net/push';
+// the glass look goes last, so it sets the style for everything that floats over the pictures
+import './ui/glass.css';
 
 // On the iPhone Home Screen the page can come up one status bar short of the
 // screen, leaving an empty strip at the bottom. Stretch it to the whole screen.

@@ -4,7 +4,7 @@
 
 import './dash.css';
 import { api, type Mood, type Overview, type Slot } from '../net/api';
-import { BOTTOMS, CLOTHES, cleanLook, DEFAULT_LOOK, EXTRAS, HAIR_COLOURS, HAIRS, type Look, RANGES, SHOES, SKINS, soloSvg, svgUrl, TOPS } from '../shared/avatar';
+import { BOTTOMS, CLOTHES, cleanLook, coupleSvg, DEFAULT_LOOK, EXTRAS, HAIR_COLOURS, HAIRS, type Look, RANGES, SHOES, SKINS, soloSvg, svgUrl, TOPS } from '../shared/avatar';
 import { localDay } from '../shared/stories';
 import { esc, SharedCard } from './base';
 import { NEWS_AT } from './news';
@@ -184,7 +184,19 @@ export class DashCard extends SharedCard<Overview> {
         <div><b>${u.letters}</b><span>letters</span></div>
       </div><div class="ds-list in">${row('data-act="year"', '📖', 'Our year so far')}</div>`;
 
+    // the two of you at the top, as your characters, each with your mood
+    const mySlot2 = this.names().mine;
+    const moodOf = (slot: Slot) => (slot === mySlot2 ? s.mood.me : s.mood.them);
+    const bubble = (slot: Slot, side: string) => {
+      const m = moodOf(slot);
+      return m ? `<span class="ds-bubble ${side}" title="${MOODS[m.m][1]}">${MOODS[m.m][0]}</span>` : '';
+    };
+    const hero = `<div class="ds-hero">
+        <img src="${svgUrl(coupleSvg(s.looks?.a ?? DEFAULT_LOOK, s.looks?.b ?? DEFAULT_LOOK))}" alt="The two of you">
+        ${bubble('a', 'left')}${bubble('b', 'right')}
+      </div>`;
     return `<div class="dash">
+      ${hero}
       <div class="ds-head"><h2>${hello}, ${my}</h2><p>${seen}</p></div>
       ${wait}
       <div class="ds-folds">

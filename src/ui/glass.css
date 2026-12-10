@@ -1,0 +1,68 @@
+/* ---------- one clear-glass look for everything that floats over the paintings ----------
+   Loaded last, so it sets the look for the buttons, tags, messages, tabs and cards made
+   elsewhere. Text on glass always wears a soft shadow so it stays easy to read on any picture. */
+
+:root {
+  --glass: linear-gradient(145deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.12));
+  --glass-blur: blur(14px) saturate(1.8);
+  --glass-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 6px 16px rgba(40, 30, 70, 0.2);
+  --glass-text: 0 1px 3px rgba(30, 20, 40, 0.55), 0 0 2px rgba(30, 20, 40, 0.3);
+  --badge: #ef5f6c;
+}
+
+/* the top buttons, the place name, the tags on places, the message at the bottom, the room tabs */
+.round-btn, .topbar .place, .sky-top .place, .spot, .toast, .hint, .room-tabs {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge);
+  color: #fff; text-shadow: var(--glass-text);
+}
+.toast-go { text-shadow: none; }
+.spot-icon, .place-icon, .round-btn span, .room-tabs button span { filter: drop-shadow(0 1px 2px rgba(30, 20, 40, 0.3)); }
+.room-tabs button { color: #fff; text-shadow: var(--glass-text); }
+.room-tabs button.on { background: rgba(255, 255, 255, 0.36); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7); }
+
+/* something waiting at a place: the same glass, with a coral ring and a coral badge */
+.spot.news {
+  background: linear-gradient(145deg, rgba(255, 150, 150, 0.45), rgba(255, 120, 130, 0.22)); color: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.75), 0 0 0 2px rgba(239, 95, 108, 0.6), 0 6px 16px rgba(40, 30, 70, 0.25);
+}
+
+/* every badge is the same small coral circle with a white ring */
+.spot-news, .badge, .ch-count, .ad-n, .du-badge {
+  background: var(--badge); color: #fff; text-shadow: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 2px 6px rgba(40, 30, 70, 0.25);
+}
+.spot-news { min-width: 22px; height: 22px; top: -10px; right: -8px; font-size: 12px; }
+.round-btn.menu.dot::after { background: var(--badge); }
+
+/* ---------- the cards that slide up: soft glass instead of solid cream ---------- */
+.sheet-wrap { background: rgba(27, 22, 38, calc(0.16 * var(--fade, 1))); }
+.sheet {
+  background: linear-gradient(170deg, rgba(255, 252, 247, 0.84), rgba(255, 248, 240, 0.7));
+  -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 -8px 40px rgba(30, 20, 50, 0.2);
+}
+.sheet-close { background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9); }
+.sheet .row input, .sheet .row textarea, .sheet input[type='text'], .sheet textarea {
+  background: rgba(255, 255, 255, 0.62); border-color: rgba(255, 255, 255, 0.95);
+}
+.sheet .row input:focus, .sheet .row textarea:focus, .sheet textarea:focus { border-color: #f4a3ab; background: rgba(255, 255, 255, 0.8); }
+/* buttons: a smooth gradient and a soft glow, not a chunky edge */
+.btn.primary { background: linear-gradient(160deg, #f6868f, #e2566a); box-shadow: 0 8px 18px rgba(226, 86, 106, 0.28); }
+.btn.primary:active { transform: scale(0.98); box-shadow: 0 4px 10px rgba(226, 86, 106, 0.25); }
+.sheet .btn:not(.primary) { background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9); }
+.sheet .tabs { background: rgba(255, 255, 255, 0.45); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8); }
+/* lists and boxes inside cards: frosted white */
+.sheet .pl-tile, .sheet .pl-chip, .sheet .ds-list, .sheet .ds-folds, .sheet .ds-board, .sheet .ds-us div {
+  background: rgba(255, 255, 255, 0.66); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85), 0 4px 12px rgba(58, 51, 80, 0.06);
+}
+.sheet .pl-sec, .sheet .pl-box { background: rgba(255, 255, 255, 0.4); }
+.sheet .ds-in .ds-list.in, .sheet .ds-in .ds-board, .sheet .ds-in .ds-us div, .sheet .ds-in .ds-moods button, .sheet .av-chip { background: rgba(255, 255, 255, 0.55); }
+
+/* ---------- the arcade's bar: a faint dark tint behind the words for bright floors ---------- */
+.arcade-dock {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05)), linear-gradient(0deg, rgba(40, 20, 30, 0.16), rgba(40, 20, 30, 0.08));
+  text-shadow: var(--glass-text);
+}
+/* with a card open the bar steps aside, so it never covers a game's buttons */
+.sheet-up .arcade-dock { opacity: 0; transform: translateY(14px); pointer-events: none; }
