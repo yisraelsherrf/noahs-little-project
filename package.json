@@ -21,8 +21,12 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@dicebear/collection": "^9.4.3",
+    "@dicebear/core": "^9.4.3",
     "@fontsource/fredoka": "^5.3.1",
     "d3-geo": "^3.1.2",
+    "ios-haptics": "^3.3.0",
+    "motion": "^12.43.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
   }

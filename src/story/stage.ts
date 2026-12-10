@@ -329,10 +329,14 @@ export class Stage {
   private mark(b: HTMLElement) {
     const m = this.marks[b.dataset.spot!];
     const had = b.querySelector<HTMLElement>('.spot-news');
-    if (had?.textContent === m) return;
+    if ((had?.dataset.m ?? '') === (m ?? '')) return;
     had?.remove();
     b.classList.toggle('news', !!m);
-    if (m) el('span', 'spot-news', b).textContent = m;
+    if (m) {
+      const badge = el('span', 'spot-news', b);
+      badge.textContent = m;
+      badge.dataset.m = m;
+    }
   }
 
   setDreamStars(stars: { id: number; x: number; y: number; done: boolean }[]) {

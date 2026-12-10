@@ -4,7 +4,8 @@
 
 import './dash.css';
 import { api, type Mood, type Overview, type Slot } from '../net/api';
-import { BOTTOMS, CLOTHES, cleanLook, coupleSvg, DEFAULT_LOOK, EXTRAS, HAIR_COLOURS, HAIRS, type Look, RANGES, SHOES, SKINS, soloSvg, svgUrl, TOPS } from '../shared/avatar';
+import { cleanLook, type Look, STYLE_BY_ID, STYLES, type StyleId } from '../shared/avatar';
+import { choices, faceUrl, firstLook, randomLook } from '../ui/faces';
 import { localDay } from '../shared/stories';
 import { esc, SharedCard } from './base';
 import { NEWS_AT } from './news';
@@ -69,39 +70,47 @@ export class DashCard extends SharedCard<Overview> {
     return api.overview.get(slot, localDay());
   }
 
-  /** the dressing-up corner: your character, and a row of choices for each part */
+  /** the dressing-up corner: pick an art style, then step through each part */
   private lookHtml(s: Overview, mine: Slot) {
     const saved = s.looks?.[mine] ?? null;
     const key = JSON.stringify(saved);
     if (!this.look || this.lookFor !== key) {
-      this.look = { ...(saved ?? DEFAULT_LOOK) };
+      this.look = saved ? { style: saved.style, parts: { ...saved.parts } } : firstLook('toonHead');
       this.lookFor = key;
     }
     const l = this.look;
+    const style = STYLE_BY_ID.get(l.style)!;
     const changed = JSON.stringify(l) !== JSON.stringify(saved);
-    const chips = (k: keyof Look, names: string[]) =>
-      `<div class="av-row">${names.map((n, i) => `<button class="av-chip ${l[k] === i ? 'on' : ''}" data-look="${k}" data-v="${i}" aria-pressed="${l[k] === i}">${n}</button>`).join('')}</div>`;
-    const dots = (k: keyof Look, colours: string[]) =>
-      `<div class="av-row">${colours.map((c, i) => `<button class="av-dot ${l[k] === i ? 'on' : ''}" data-look="${k}" data-v="${i}" style="--c:${c}" aria-label="Colour ${i + 1}" aria-pressed="${l[k] === i}"></button>`).join('')}</div>`;
-    const part = (label: string, body: string) => `<div class="av-part"><b>${label}</b>${body}</div>`;
+    const tabs = STYLES.map(
+      (st) => `<button class="av-style ${st.id === l.style ? 'on' : ''}" data-style="${st.id}" aria-pressed="${st.id === l.style}">
+        <img src="${faceUrl(st.id === l.style ? l : firstLook(st.id), mine)}" alt=""><span>${st.name}</span></button>`,
+    ).join('');
+    const rows = style.parts
+      .map((p) => {
+        const list = choices(l.style, p);
+        if (!list.length) return '';
+        const v = l.parts[p.key] ?? list[0];
+        if (p.kind === 'colour')
+          return `<div class="av-part"><b>${p.label}</b><div class="av-row">${list
+            .map((c) => `<button class="av-dot ${c === v ? 'on' : ''}" data-col="${p.key}" data-v="${c}" style="--c:#${c}" aria-label="${p.label} ${c}" aria-pressed="${c === v}"></button>`)
+            .join('')}</div></div>`;
+        const i = Math.max(0, list.indexOf(v));
+        return `<div class="av-part"><b>${p.label}</b><div class="av-step">
+          <button data-step="${p.key}" data-dir="-1" aria-label="Previous ${p.label}">‹</button>
+          <span>${v === 'none' ? 'None' : `${p.chance ? i : i + 1} of ${p.chance ? list.length - 1 : list.length}`}</span>
+          <button data-step="${p.key}" data-dir="1" aria-label="Next ${p.label}">›</button></div></div>`;
+      })
+      .join('');
     return `<div class="av">
-      <div class="av-stage"><img class="av-prev" src="${svgUrl(soloSvg(l))}" alt="Your character"></div>
-      <div class="av-parts">
-        ${part('Skin', dots('skin', SKINS))}
-        ${part('Hair', chips('hair', HAIRS))}
-        ${part('Hair colour', dots('hairC', HAIR_COLOURS))}
-        ${part('Top', chips('top', TOPS))}
-        ${part(l.top === 5 ? 'Dress colour' : 'Top colour', dots('topC', CLOTHES))}
-        ${l.top === 5 ? '' : part('Bottoms', chips('bottom', BOTTOMS)) + part('Bottoms colour', dots('bottomC', CLOTHES))}
-        ${part('Shoes', chips('shoes', SHOES))}
-        ${part('Shoe colour', dots('shoesC', CLOTHES))}
-        ${part('Extra', chips('extra', EXTRAS))}
-      </div>
+      <div class="av-styles">${tabs}</div>
+      <div class="av-stage"><img class="av-prev" src="${faceUrl(l, mine)}" alt="Your character"></div>
+      <div class="av-parts">${rows}</div>
       <div class="av-acts">
         <button class="g-pill" data-look-dice>🎲 Surprise me</button>
         <button class="btn primary" data-look-save ${changed || !saved ? '' : 'disabled'}>${saved ? (changed ? 'Save my new look' : 'Saved ✓') : 'Save my character'}</button>
       </div>
-      <p class="ds-fine">You'll walk around town like this. Come back any time to change your outfit.</p>
+      <p class="ds-fine">This is you around town, in the chat and here. Come back any time for a new look.</p>
+      <p class="ds-fine av-credit">Art: ${STYLES.map((st) => st.credit).join(' · ')}, via DiceBear. 3D emoji: Microsoft Fluent Emoji (MIT).</p>
     </div>`;
   }
   protected extraKey() {
@@ -191,10 +200,9 @@ export class DashCard extends SharedCard<Overview> {
       const m = moodOf(slot);
       return m ? `<span class="ds-bubble ${side}" title="${MOODS[m.m][1]}">${MOODS[m.m][0]}</span>` : '';
     };
-    const hero = `<div class="ds-hero">
-        <img src="${svgUrl(coupleSvg(s.looks?.a ?? DEFAULT_LOOK, s.looks?.b ?? DEFAULT_LOOK))}" alt="The two of you">
-        ${bubble('a', 'left')}${bubble('b', 'right')}
-      </div>`;
+    const face = (slot: Slot, side: string) =>
+      `<div class="ds-face ${side}"><img src="${faceUrl(s.looks?.[slot] ?? null, slot)}" alt="">${bubble(slot, side)}</div>`;
+    const hero = `<div class="ds-hero">${face('a', 'left')}<span class="ds-heart">♥</span>${face('b', 'right')}</div>`;
     return `<div class="dash">
       ${hero}
       <div class="ds-head"><h2>${hello}, ${my}</h2><p>${seen}</p></div>
@@ -246,15 +254,29 @@ export class DashCard extends SharedCard<Overview> {
       }
     });
     // ----- dressing up -----
-    this.on('[data-look]', (el) => {
+    this.on('[data-style]', (el) => {
+      const st = el.dataset.style as StyleId;
+      if (!this.look || this.look.style === st) return;
+      this.look = firstLook(st);
+      this.render(true);
+    });
+    this.on('[data-step]', (el) => {
+      const l = this.look;
+      if (!l) return;
+      const p = STYLE_BY_ID.get(l.style)!.parts.find((x) => x.key === el.dataset.step)!;
+      const list = choices(l.style, p);
+      const i = Math.max(0, list.indexOf(l.parts[p.key] ?? list[0]));
+      l.parts[p.key] = list[(i + Number(el.dataset.dir) + list.length) % list.length];
+      this.render(true);
+    });
+    this.on('[data-col]', (el) => {
       if (!this.look) return;
-      this.look = { ...this.look, [el.dataset.look as keyof Look]: Number(el.dataset.v) };
+      this.look.parts[el.dataset.col!] = el.dataset.v!;
       this.render(true);
     });
     this.on('[data-look-dice]', () => {
-      const l = {} as Look;
-      for (const k of Object.keys(RANGES) as (keyof Look)[]) l[k] = Math.floor(Math.random() * RANGES[k]);
-      this.look = l;
+      if (!this.look) return;
+      this.look = randomLook(this.look.style);
       this.render(true);
     });
     this.on('[data-look-save]', () => {

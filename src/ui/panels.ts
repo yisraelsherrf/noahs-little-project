@@ -3,6 +3,7 @@
 // or tap ✕ to close.
 
 import { sound } from './sound';
+import { springIn, springOut } from './motion';
 
 export class Panels {
   private wrap: HTMLDivElement;
@@ -55,6 +56,8 @@ export class Panels {
     this.wrap.style.removeProperty('--fade');
     this.wrap.classList.add('show');
     document.documentElement.classList.add('sheet-up');
+    // a fresh card springs up from below
+    if (!was) springIn(this.card, { y: this.card.offsetHeight || innerHeight });
     this.label();
     // screen readers and keyboards start inside the sheet
     if (!was) this.card.focus({ preventScroll: true });
@@ -72,9 +75,12 @@ export class Panels {
     if (!this.isOpen) return;
     sound.play('close');
     this.card.classList.remove('dragging');
+    const pulled = this.card.style.transform;
     this.card.style.transform = '';
     this.wrap.style.removeProperty('--fade');
     this.wrap.classList.remove('show');
+    // it glides away (a card already being pulled down just carries on with the slide)
+    if (!pulled) springOut(this.card, { y: (this.card.offsetHeight || innerHeight) + 20 });
     document.documentElement.classList.remove('sheet-up');
     (document.activeElement as HTMLElement | null)?.blur?.();
     const back = this.opener;

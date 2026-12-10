@@ -10,7 +10,8 @@
 
 import { api, ApiError, type ChatMsg, type ChatState, type HereState, me, partnerOf } from '../net/api';
 import { esc } from '../games/base';
-import { faceSvg, svgUrl } from '../shared/avatar';
+import { faceUrl } from './faces';
+import { springIn, springOut } from './motion';
 import './chat.css';
 
 const QUICK = ['❤️', '😂', '🥰', '😘', '🥺', '😍', '👍', '🔥', '🎉', '😭'];
@@ -175,7 +176,7 @@ export class ChatBox {
     const m = me();
     const look = m ? this.status?.looks?.[partnerOf(m)] : null;
     return look
-      ? `<span class="ch-face ${cls}"><img src="${svgUrl(faceSvg(look))}" alt=""></span>`
+      ? `<span class="ch-face ${cls}"><img src="${faceUrl(look, partnerOf(m!))}" alt=""></span>`
       : `<span class="ch-face ch-letter ${cls}">${this.their.slice(0, 1)}</span>`;
   }
 
@@ -278,6 +279,7 @@ export class ChatBox {
       if (e.touches[0].clientY - y0 < -30) this.hideBanner();
     };
     this.banner.classList.add('show');
+    springIn(this.banner, { y: -(this.banner.offsetHeight + 30), scale: 0.96 });
     this.later();
   }
   private later() {
@@ -292,7 +294,9 @@ export class ChatBox {
   private hideBanner() {
     window.clearTimeout(this.bannerTimer);
     (document.activeElement as HTMLElement | null)?.closest('.ch-banner') && (document.activeElement as HTMLElement).blur();
+    if (!this.banner.classList.contains('show')) return;
     this.banner.classList.remove('show');
+    springOut(this.banner, { y: -(this.banner.offsetHeight + 30), scale: 0.96 });
   }
 
   // ---------- the open chat ----------
@@ -359,6 +363,7 @@ export class ChatBox {
     this.hideBanner();
     this.peek.classList.remove('show');
     this.drawer.classList.add('open');
+    springIn(this.drawer, { y: -(this.drawer.offsetHeight + 40) });
     this.tab.classList.add('on');
     this.draw(true);
     this.drawHead();
@@ -370,6 +375,7 @@ export class ChatBox {
     this.input.blur();
     this.picker.hidden = true;
     this.drawer.classList.remove('open', 'picking');
+    springOut(this.drawer, { y: -(this.drawer.offsetHeight + 40) });
     this.tab.classList.remove('on');
     this.tick();
   }

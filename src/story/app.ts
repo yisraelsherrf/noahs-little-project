@@ -17,7 +17,7 @@ import { DashCard, MOODS } from '../games/dash';
 import { AdventCard } from '../games/advent';
 import { YearCard } from '../games/year';
 import { localDay } from '../shared/stories';
-import type { Mood, Overview } from '../net/api';
+import type { Looks, Mood, Overview } from '../net/api';
 import { NotifyCard } from '../games/notify';
 import { PostCard } from '../games/post';
 import { RevealGame } from '../games/reveal';
@@ -29,6 +29,8 @@ import { WhoCard } from '../games/who';
 import { api, me, partnerOf, setMe, type Dream, type People, type Slot } from '../net/api';
 import { forget, pushStatus, registerWorker, standalone, type PushStatus } from '../net/push';
 import { ChatBox } from '../ui/chat';
+import { popTags } from '../ui/motion';
+import { pinsSvg, svgUrl } from '../ui/faces';
 import { escapeHtml, Panels } from '../ui/panels';
 import { sound } from '../ui/sound';
 import { CAFE_FRONT, CAFE_INSIDE } from './cafe';
@@ -195,11 +197,20 @@ export class StoryApp {
       }
     });
     this.hint = div('hint', this.ui, '<b>Tap</b> a place to walk · <b>swipe</b> to turn');
+    // the loading screen: the town, softly blurred, and a glass card with the two of you
+    let saved: Looks | null = null;
+    try {
+      saved = JSON.parse(localStorage.getItem('olw.looks') ?? 'null');
+    } catch {
+      /* first time on this phone */
+    }
+    const pair = saved && (saved.a || saved.b) ? svgUrl(pinsSvg(saved.a ?? null, saved.b ?? null)) : '/art/couple.webp';
     this.loading = div(
       'loading',
       this.ui,
-      '<div class="loading-card"><div class="loading-title">Our Little World</div><div class="loading-dots"><i></i><i></i><i></i></div></div>',
+      `<div class="loading-card"><img class="loading-us" src="${pair}" alt=""><div class="loading-title">Our Little World</div><div class="loading-dots"><i></i><i></i><i></i></div></div>`,
     );
+    this.loading.style.setProperty('--town', `url(${nightAt(hourNow()) > 0.5 ? '/art/town-evening.webp' : '/art/town-day.webp'})`);
     this.panels = new Panels(root);
     this.cards = {
       guess: new GuessGame(this.panels),
@@ -701,6 +712,8 @@ export class StoryApp {
 
   private applyTime(animate: boolean) {
     const target = this.night();
+    // the glass turns to soft evening glass when it's evening
+    document.documentElement.classList.toggle('evening', target > 0.5);
     this.fillMenu();
     if (!animate) return this.stage.setNight(target);
     const from = target > 0.5 ? 0 : 1;
@@ -739,6 +752,8 @@ export class StoryApp {
     this.stage.edgeBack = !!parent && !home && standalone();
     this.roomTabs.classList.toggle('show', home);
     this.arcadeDock.classList.toggle('show', id === ROOMS.arcade.id);
+    // the tags on the picture pop up one after another
+    popTags();
     if (id === ROOMS.arcade.id) this.fillDock();
     this.roomTabs.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.room === id));
   }

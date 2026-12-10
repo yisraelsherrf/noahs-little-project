@@ -4,7 +4,7 @@
 // This is the front; the other three sides are in town-sides.ts.
 
 import type { Looks } from '../net/api';
-import { coupleSvg, DEFAULT_LOOK, svgUrl } from '../shared/avatar';
+import { pinsSvg, svgUrl } from '../ui/faces';
 import { TALL, tall, type Pt, type SceneDef, type Stage, type WalkMap } from './stage';
 
 export const TOWN: SceneDef = tall({
@@ -173,10 +173,17 @@ export class Walkers {
   private arrive: (() => void) | null = null;
   private facing = 1;
 
-  /** draw the two of you as the characters you made, or as the painting until either of you has */
+  /** show the two of you as face pins of the characters you made, or as the painting until either of you has */
   setLooks(looks: Looks) {
-    const src = looks.a || looks.b ? svgUrl(coupleSvg(looks.a ?? DEFAULT_LOOK, looks.b ?? DEFAULT_LOOK)) : '/art/couple.webp';
+    const src = looks.a || looks.b ? svgUrl(pinsSvg(looks.a ?? null, looks.b ?? null)) : '/art/couple.webp';
     if (this.img.getAttribute('src') !== src) this.img.src = src;
+    this.el.classList.toggle('pins', src !== '/art/couple.webp');
+    // remembered for the loading screen next time
+    try {
+      localStorage.setItem('olw.looks', JSON.stringify(looks));
+    } catch {
+      /* private mode */
+    }
   }
 
   constructor(private stage: Stage) {
