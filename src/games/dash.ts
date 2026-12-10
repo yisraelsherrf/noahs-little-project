@@ -8,6 +8,7 @@ import { cleanLook, type Look, STYLE_BY_ID, STYLES, type StyleId } from '../shar
 import { choices, faceUrl, firstLook, randomLook } from '../ui/faces';
 import { localDay } from '../shared/stories';
 import { esc, SharedCard } from './base';
+import { covers, tone } from './calendar';
 import { NEWS_AT } from './news';
 
 type Go = { scene: string; spot: string; place: string };
@@ -57,6 +58,7 @@ export class DashCard extends SharedCard<Overview> {
   onLight: () => void = () => {};
   onPup: () => void = () => {};
   onYear: () => void = () => {};
+  onCal: () => void = () => {};
   /** is the dog out with us right now? */
   pupOut: () => boolean = () => false;
   /** your person's mood changed (for the windows of the beach house) */
@@ -206,6 +208,7 @@ export class DashCard extends SharedCard<Overview> {
     return `<div class="dash">
       ${hero}
       <div class="ds-head"><h2>${hello}, ${my}</h2><p>${seen}</p></div>
+      ${this.weekHtml(s)}
       ${wait}
       <div class="ds-folds">
         ${fold('quick', '⚡', 'Quick actions', '', quick)}
@@ -217,6 +220,33 @@ export class DashCard extends SharedCard<Overview> {
         ${fold('settings', '⚙️', 'Settings', '', '<div data-settings></div>')}
       </div>
     </div>${this.errorHtml()}`;
+  }
+
+  /** this week's plans, at a glance: a row of days with coloured dots, and what's next */
+  private weekHtml(s: Overview) {
+    const { mine, them } = this.names();
+    const week = s.week ?? [];
+    const today = localDay();
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() + i);
+      const day = localDay(d);
+      const dots = [...new Set(week.filter((e) => covers(e, day)).map((e) => tone(e, mine)))].map((t) => `<i class="${t}"></i>`).join('');
+      return `<span class="${i === 0 ? 'today' : ''}">${d.toLocaleDateString(undefined, { weekday: 'short' })}<b>${d.getDate()}</b><span class="cal-dots">${dots}</span></span>`;
+    }).join('');
+    const nowTime = new Date().toTimeString().slice(0, 5);
+    const next = week.find((e) => (e.end ?? e.day) > today || ((e.end ?? e.day) === today && (!e.time || e.time >= nowTime)));
+    const who = (e: NonNullable<typeof next>) => (e.who === 'both' ? 'Together' : e.who === mine ? 'You' : them);
+    const when = (e: NonNullable<typeof next>) => {
+      const d = e.day <= today ? 'Today' : new Date(`${e.day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
+      const t = e.time ? ` ${new Date(`2000-01-01T${e.time}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : '';
+      return d + t;
+    };
+    return `<button class="ds-week ds-list" data-act="cal">
+      <span class="ds-week-top"><span>📅 This week</span><small>See all ›</small></span>
+      <span class="ds-week-days">${days}</span>
+      <span class="ds-week-next">${next ? `<b>Next:</b> ${who(next)} · ${esc(next.title)}, ${when(next)}` : 'Nothing planned this week. Tap to add plans.'}</span>
+    </button>`;
   }
 
   protected wire(root: HTMLElement, slot: Slot) {
@@ -245,6 +275,7 @@ export class DashCard extends SharedCard<Overview> {
       else if (a === 'letter') this.onGo({ scene: 'post-inside', spot: 'post:write', place: 'post' });
       else if (a === 'wish') this.onGo(AWAY_AT.wish);
       else if (a === 'year') this.onYear();
+      else if (a === 'cal') this.onCal();
       else if (a === 'look') {
         const d = root.querySelector<HTMLDetailsElement>('details[data-id="look"]');
         if (d) {

@@ -370,8 +370,29 @@ export type Looks = Partial<Record<Slot, Look | null>>;
 export type ChatMsg = { id: number; by: Slot; text: string; at: number };
 export type HereState = { people: People; looks?: Looks; here: boolean; seen: number | null; unread: number; last: { id: number; text: string } | null };
 export type ChatState = HereState & { messages: ChatMsg[]; theirRead: number };
+export type CalWho = Slot | 'both';
+export interface CalEvent {
+  id: number;
+  /** whose plan: one of you, or both together */
+  who: CalWho;
+  title: string;
+  /** YYYY-MM-DD, and the last day for a plan that runs several days */
+  day: string;
+  end: string | null;
+  /** HH:MM, for a plan at a time of day */
+  time: string | null;
+  addedBy: Slot;
+}
+export interface CalendarState {
+  people: People;
+  events: CalEvent[];
+}
+export type CalDraft = { who: CalWho; title: string; day: string; end: string | null; time: string | null };
+
 export type Overview = {
   people: People;
+  /** the plans in the next seven days */
+  week?: CalEvent[];
   looks: Looks;
   /** is the other one in the app right now? */
   here?: boolean;
@@ -541,6 +562,12 @@ export const api = {
     get: (me: Slot, day: string) => call<AdventState>(`/advent?me=${me}&day=${day}`),
     open: (me: Slot, day: string, d: number) => call<AdventState>('/advent/open', { me, day, d }),
     write: (me: Slot, day: string, d: number, text: string) => call<AdventState>('/advent/write', { me, day, d, text }),
+  },
+  calendar: {
+    get: (me: Slot) => call<CalendarState>(`/calendar?me=${me}`),
+    add: (me: Slot, e: CalDraft) => call<CalendarState>('/calendar/add', { me, ...e }),
+    update: (me: Slot, id: number, e: CalDraft) => call<CalendarState>('/calendar/update', { me, id, ...e }),
+    remove: (me: Slot, id: number) => call<CalendarState>('/calendar/remove', { me, id }),
   },
   overview: {
     get: (me: Slot, day: string) => call<Overview>(`/overview?me=${me}&day=${day}`),

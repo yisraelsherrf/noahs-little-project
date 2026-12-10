@@ -45,6 +45,7 @@ import { Pup } from './pup';
 import { Walkers } from './town';
 import { TOWN_SIDES } from './town-sides';
 import { beamSweep } from '../ui/beam';
+import { CalendarCard } from '../games/calendar';
 
 const SCENES: Record<string, SceneDef> = {
   town: TOWN_SIDES[0],
@@ -248,6 +249,10 @@ export class StoryApp {
     };
     const year = new YearCard(this.panels);
     this.dash.onYear = () => year.open();
+    const cal = new CalendarCard(this.panels);
+    this.dash.onCal = () => cal.open();
+    // a notification about a plan opens the calendar
+    if (new URLSearchParams(location.search).get('cal')) setTimeout(() => me() && cal.open(), 1500);
     this.dash.onLight = () => {
       this.panels.close();
       this.sendLight(this.scene === ROOMS.lighthouse.id);

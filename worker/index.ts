@@ -10,6 +10,7 @@ import { QUESTIONS } from '../src/shared/questions';
 import { REVEAL_QUESTIONS } from '../src/shared/reveal';
 import { Arcade } from './arcade';
 import { Chat } from './chat';
+import { Calendar } from './calendar';
 import { Dreams } from './dreams';
 import { Home } from './home';
 import { House } from './house';
@@ -330,6 +331,11 @@ const MIGRATIONS = [
    ALTER TABLE dreams ADD COLUMN photo TEXT;
    ALTER TABLE dreams ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE dreams ADD COLUMN on_globe INTEGER NOT NULL DEFAULT 0;`,
+  // our calendar: your plans, theirs, and the ones you make together
+  `CREATE TABLE IF NOT EXISTS events (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, title TEXT NOT NULL, day TEXT NOT NULL,
+     end_day TEXT, time TEXT, added_by TEXT NOT NULL, created INTEGER NOT NULL);
+   CREATE INDEX IF NOT EXISTS events_day ON events (day);`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -354,6 +360,7 @@ export class World extends DurableObject<Env> {
   private advent: Advent;
   private year: Year;
   private chat: Chat;
+  private calendar: Calendar;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -401,6 +408,7 @@ export class World extends DurableObject<Env> {
     this.advent = new Advent(this.sql, people);
     this.year = new Year(this.sql, people);
     this.chat = new Chat(this.sql, people, () => this.overview.looks());
+    this.calendar = new Calendar(this.sql, people);
   }
 
   private migrate() {
@@ -444,6 +452,7 @@ export class World extends DurableObject<Env> {
         if (area === 'news') return json(this.news(me, url));
         if (area === 'here') return json(this.chat.status(me));
         if (area === 'chat') return json(this.chat.get(me, Math.max(0, Math.floor(Number(url.searchParams.get('after')) || 0))));
+        if (area === 'calendar') return json(this.calendar.get());
         if (area === 'overview') return json(this.dash(me, url));
         if (area === 'year') return json(this.year.get(Number(dayParam(url.searchParams.get('day')).slice(0, 4))));
         if (area === 'advent') return json(this.advent.get(me, dayParam(url.searchParams.get('day'))));
@@ -475,6 +484,13 @@ export class World extends DurableObject<Env> {
         return json(res);
       }
       if (area === 'advent') return json(this.advent.post(sub, me, body, dayParam(body.day)));
+      if (area === 'calendar') {
+        const res = this.calendar.post(sub, me, body);
+        // a plan for the two of you: let the other one know
+        if (sub === '/add' && body.who === 'both')
+          this.notify(other(me), origin, (n) => ({ title: '📅 A plan for you two', body: `${n} added “${String(body.title ?? '').slice(0, 60)}” to your calendar`, url: '/?cal=1', tag: 'cal' }));
+        return json(res);
+      }
       if (area === 'chat') {
         const res = this.chat.post(sub, me, body);
         // only ring their phone when they're not in the app to see it
@@ -682,7 +698,7 @@ export class World extends DurableObject<Env> {
   /** the dashboard: what's waiting, what happened while you were away, and how your person is doing */
   private dash(me: Slot, url: URL) {
     const day = dayParam(url.searchParams.get('day'));
-    return { ...this.overview.get(me, day, url.searchParams.get('mark') !== '0'), waiting: this.news(me, url).waiting, pup: this.home.pupName(), here: this.chat.here(other(me)) };
+    return { ...this.overview.get(me, day, url.searchParams.get('mark') !== '0'), waiting: this.news(me, url).waiting, pup: this.home.pupName(), here: this.chat.here(other(me)), week: this.calendar.week(day) };
   }
 
   /** little things waiting for you at the café, for the nudge when you open the app */
