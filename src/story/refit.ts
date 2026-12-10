@@ -75,7 +75,7 @@ const FIT: Record<string, Fit> = {
   'arcade-inside': {
     // the machines themselves (no tags): the pink one, the blue one, the claw, the jukebox and the sweet counter
     spots: {
-      'arcade:menu': [0.5, 0.75], 'arcade:ttt': [0.35, 0.53], 'arcade:c4': [0.59, 0.53], 'arcade:claw': [0.08, 0.47],
+      'arcade:ttt': [0.35, 0.53], 'arcade:c4': [0.59, 0.53], 'arcade:claw': [0.08, 0.47],
       'arcade:quick': [0.22, 0.51], 'arcade:create': [0.86, 0.61],
     },
     effects: [

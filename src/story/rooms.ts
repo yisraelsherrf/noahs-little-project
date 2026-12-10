@@ -199,8 +199,6 @@ export const ARCADE: SceneDef = tall({
   day: '/art/room-arcade.webp',
   focus: { x: 0.5, y: 0.55 },
   spots: [
-    // one clear way in to every game, on the floor where nothing is painted
-    { id: 'arcade:menu', label: 'All games', icon: '🕹️', at: { x: 0.5, y: 0.76 }, hit: { x: 0.5, y: 0.76, r: 0.1 } },
     // the machines themselves have no tags: tap one to play what's on it
     { id: 'arcade:ttt', at: { x: 0.35, y: 0.6 }, hit: { x: 0.35, y: 0.6, r: 0.12 } },
     { id: 'arcade:c4', at: { x: 0.58, y: 0.6 }, hit: { x: 0.58, y: 0.6, r: 0.13 } },

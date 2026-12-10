@@ -13,6 +13,8 @@ import './play.css';
 
 const GAMES: Game[] = [...DUO_GAMES, ...RELAY_GAMES, ...BOARD_GAMES, golf, claw, shelf];
 const BY_KIND = new Map(GAMES.map((g) => [g.kind, g]));
+/** every game's name, for the arcade's bar */
+export const PLAY_NAMES: Record<string, string> = Object.fromEntries(GAMES.map((g) => [g.kind, g.name]));
 const CATS: { key: Game['cat']; label: string }[] = [
   { key: 'quick', label: '🎉 Quick' },
   { key: 'create', label: '✏️ Create' },

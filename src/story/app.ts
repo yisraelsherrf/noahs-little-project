@@ -3,7 +3,7 @@
 // cards that pop up.
 
 import { ArcadeCard } from '../games/arcade';
-import { PlayCard } from '../games/play/hub';
+import { PLAY_NAMES, PlayCard } from '../games/play/hub';
 import type { SharedCard } from '../games/base';
 import { CinemaCard } from '../games/cinema';
 import { DreamsCard } from '../games/dreams';
@@ -138,6 +138,8 @@ export class StoryApp {
   /** the night sky through the lighthouse telescope */
   private sky: Sky;
   private roomTabs!: HTMLElement;
+  /** the bar at the bottom of the arcade: every game, and what's waiting */
+  private arcadeDock!: HTMLButtonElement;
   /** the globe on the seaplane dock */
   private globe: Globe;
   private ui: HTMLDivElement;
@@ -248,6 +250,11 @@ export class StoryApp {
       if (o.looks) this.walkers.setLooks(o.looks);
     };
     // the rooms of the beach house
+    this.arcadeDock = document.createElement('button');
+    this.arcadeDock.className = 'arcade-dock';
+    this.arcadeDock.innerHTML = '<span class="ad-ico">🕹️</span><span class="ad-t"><b>All games</b><small>Pick something to play</small></span><span class="ad-n"></span><span class="ad-go" aria-hidden="true">›</span>';
+    this.arcadeDock.addEventListener('click', () => this.spot('arcade:menu'));
+    this.ui.appendChild(this.arcadeDock);
     this.roomTabs = div('room-tabs', this.ui, HOUSE_ROOMS.map((r) => `<button data-room="${r.id}"><span>${r.icon}</span>${r.title.replace(/^The (.)/, (_, c: string) => c.toUpperCase())}</button>`).join(''));
     this.roomTabs.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
       b.addEventListener('click', () => {
@@ -274,6 +281,7 @@ export class StoryApp {
     this.panels.onClose = () => {
       this.checkBell();
       this.refreshTown();
+      if (this.scene === ROOMS.arcade.id) this.fillDock();
     };
     // one menu for the little settings: evening, sounds, notifications, who's on this phone
     this.scrim = div('menu-scrim', this.ui);
@@ -730,7 +738,32 @@ export class StoryApp {
     // on the Home Screen there's no Safari back swipe, so the app has its own
     this.stage.edgeBack = !!parent && !home && standalone();
     this.roomTabs.classList.toggle('show', home);
+    this.arcadeDock.classList.toggle('show', id === ROOMS.arcade.id);
+    if (id === ROOMS.arcade.id) this.fillDock();
     this.roomTabs.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.room === id));
+  }
+
+  /** what the arcade's bar says: who won, what's waiting, or just an invitation */
+  private async fillDock() {
+    const slot = me();
+    if (!slot) return;
+    try {
+      const s = await api.play.get(slot, null);
+      const them = s.people[partnerOf(slot)] ?? 'Your person';
+      const name = (k: string) => PLAY_NAMES[k] ?? 'A game';
+      const n = s.turns.length + (s.ended ?? []).length;
+      const e = (s.ended ?? [])[0];
+      const line = e
+        ? e.winner === 'draw' ? `${name(e.kind)} ended in a draw` : e.winner === slot ? `You won ${name(e.kind)}! 🎉` : `${escapeHtml(them)} won ${name(e.kind)} 🏆`
+        : s.turns.length > 1 ? `${s.turns.length} games are waiting for you`
+          : s.turns.length ? `${name(s.turns[0])} is waiting for you` : 'Pick something to play';
+      this.arcadeDock.querySelector('small')!.innerHTML = line;
+      const badge = this.arcadeDock.querySelector<HTMLElement>('.ad-n')!;
+      badge.textContent = n ? String(n) : '';
+      this.arcadeDock.classList.toggle('news', n > 0);
+    } catch {
+      /* keep what it says */
+    }
   }
 
   /** walk through to the next room of the beach house */

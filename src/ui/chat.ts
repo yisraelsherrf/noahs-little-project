@@ -124,6 +124,20 @@ export class ChatBox {
     for (const el of [this.drawer, this.tab, this.peek, this.banner]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
 
     document.body.append(this.tab, this.peek, this.banner, this.drawer);
+    // when the keyboard comes up, the chat fills the space above it (header in view, typing box on the keys)
+    const vv = window.visualViewport;
+    const fit = () => {
+      if (!vv) return;
+      const keys = innerHeight - vv.height > 120;
+      for (const el of [this.drawer, this.banner]) {
+        el.style.top = keys ? `${vv.offsetTop + 8}px` : '';
+      }
+      this.drawer.style.height = keys ? `${vv.height - 16}px` : '';
+      this.drawer.classList.toggle('keys', keys);
+      if (keys && this.open) this.list.scrollTop = this.list.scrollHeight;
+    };
+    vv?.addEventListener('resize', fit);
+    vv?.addEventListener('scroll', fit);
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && this.tick());
     this.tick();
     if (new URLSearchParams(location.search).get('chat')) this.show();
@@ -142,7 +156,7 @@ export class ChatBox {
     const look = m ? this.status?.looks?.[partnerOf(m)] : null;
     return look
       ? `<span class="ch-face ${cls}"><img src="${svgUrl(faceSvg(look))}" alt=""></span>`
-      : `<span class="ch-face letter ${cls}">${this.their.slice(0, 1)}</span>`;
+      : `<span class="ch-face ch-letter ${cls}">${this.their.slice(0, 1)}</span>`;
   }
 
   /** check in now and then: say you're here, and see if they are */
