@@ -64,6 +64,8 @@ export class Sky {
   private selected: number | null = null;
   private removing = false;
   private kind: DreamKind = 'place';
+  /** the kind whose stars are lit up (the others dim), after tapping its tab */
+  private focus: DreamKind | null = null;
   private far: { x: number; y: number; r: number; a: number; sp: number; ph: number }[] = [];
   private flights: Flight[] = [];
   private sparks: Spark[] = [];
@@ -118,7 +120,13 @@ export class Sky {
       this.root.addEventListener(ev, (e) => e.stopPropagation());
     q<HTMLButtonElement>('[data-back]').addEventListener('click', () => this.close());
     this.root.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) =>
-      b.addEventListener('click', () => this.setKind(b.dataset.kind as DreamKind)),
+      b.addEventListener('click', () => {
+        const k = b.dataset.kind as DreamKind;
+        // tapping a tab lights up its stars; tapping it again shows them all
+        this.focus = this.focus === k ? null : k;
+        this.setKind(k);
+        this.placeStars();
+      }),
     );
     q<HTMLFormElement>('.sky-dock').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -154,6 +162,7 @@ export class Sky {
     this.root.style.setProperty('--oy', `${from.y}px`);
     this.select(null);
     this.input.value = '';
+    this.focus = null;
     this.root.classList.add('open');
     this.layout();
     this.loop();
@@ -354,7 +363,8 @@ export class Sky {
         this.stars.set(d.id, el);
       }
       const p = this.at(d);
-      el.className = `star k-${d.done ? 'done' : d.kind}${el.classList.contains('unborn') ? ' unborn' : ''}${this.selected === d.id ? ' on' : ''}`;
+      const lit = this.focus ? (d.kind === this.focus ? ' lit' : ' dim') : '';
+      el.className = `star k-${d.done ? 'done' : d.kind}${el.classList.contains('unborn') ? ' unborn' : ''}${this.selected === d.id ? ' on' : ''}${lit}`;
       el.style.left = `${p.x}px`;
       el.style.top = `${p.y}px`;
       el.style.setProperty('--c', COLOR[d.done ? 'done' : d.kind]);
@@ -370,7 +380,14 @@ export class Sky {
     if (line !== this.lineHtml) this.lines.innerHTML = this.lineHtml = line;
     const n = this.dreams.length;
     this.empty.classList.toggle('show', n === 0);
-    this.count.textContent = n === 0 ? '' : `${n} ${n === 1 ? 'wish' : 'wishes'} up there${gold.length ? `, ${gold.length} came true` : ''}`;
+    this.root.classList.toggle('focusing', !!this.focus);
+    if (this.focus) {
+      const mine = this.dreams.filter((d) => d.kind === this.focus);
+      const open = mine.filter((d) => !d.done).length;
+      const label = { place: open === 1 ? 'place to go' : 'places to go', do: open === 1 ? 'thing to do' : 'things to do', someday: open === 1 ? 'someday dream' : 'someday dreams' }[this.focus];
+      const done = mine.length - open;
+      this.count.textContent = mine.length ? `${open} ${label}${done ? `, ${done} came true` : ''} · tap again for all` : `None of these yet. Send one up!`;
+    } else this.count.textContent = n === 0 ? '' : `${n} ${n === 1 ? 'wish' : 'wishes'} up there${gold.length ? `, ${gold.length} came true` : ''}`;
     if (this.selected != null && !ids.has(this.selected)) this.select(null);
     else if (this.selected != null) this.showCard();
   }
