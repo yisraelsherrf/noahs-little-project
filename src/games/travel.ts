@@ -89,10 +89,11 @@ export class TravelCard extends SharedCard<TravelState> {
   }
 
   private board(s: TravelState) {
-    const want = s.pins
-      .filter((p) => p.kind === 'want')
-      .sort((a, b) => (a.day ?? '9999').localeCompare(b.day ?? '9999') || a.created - b.created);
-    const next = want.find((p) => p.day && daysUntil(p.day) >= 0);
+    const byDay = (a: Pin, b: Pin) => (a.day ?? '9999').localeCompare(b.day ?? '9999') || a.created - b.created;
+    const booked = s.pins.filter((p) => p.kind === 'plan').sort(byDay);
+    const want = s.pins.filter((p) => p.kind === 'want').sort(byDay);
+    // the countdown is for the next trip with a date: booked ones first
+    const next = [...booked, ...want].find((p) => p.day && daysUntil(p.day) >= 0);
     const rows = want
       .slice(0, 12)
       .map(
@@ -104,9 +105,22 @@ export class TravelCard extends SharedCard<TravelState> {
         </li>`,
       )
       .join('');
+    const trips = booked
+      .map((p) => {
+        const n = p.day ? daysUntil(p.day) : null;
+        const left = n == null ? '' : n < 0 ? 'Did we go? Tap the pin' : n === 0 ? 'Today! ✈️' : n === 1 ? 'Tomorrow!' : `${n} days to go`;
+        const date = p.day ? dayText(p.day) : p.rough ? esc(p.rough) : 'Date to come';
+        return `
+        <li class="bk-trip">
+          <span class="bk-flag">${flag(p.cc)}</span>
+          <span class="bk-text"><b>${esc(p.name)}</b><small>${date}${left ? ` · ${left}` : ''}</small></span>
+          <span class="bk-tag">Booked</span>
+        </li>`;
+      })
+      .join('');
     const n = next ? daysUntil(next.day!) : 0;
     return `
-      ${this.head('<p class="muted">Everywhere we want to go, next trip first.</p>')}
+      ${this.head('<p class="muted">The trips we’ve booked, and everywhere we want to go someday.</p>')}
       ${this.errorHtml()}
       ${
         next
@@ -114,6 +128,9 @@ export class TravelCard extends SharedCard<TravelState> {
               <span><i>${n}</i> ${n === 1 ? 'day' : 'days'} to go</span></div>`
           : ''
       }
+      <p class="lv-label">✈️ Booked</p>
+      ${trips ? `<ul class="bk-list">${trips}</ul>` : '<p class="bk-empty">Nothing booked yet. On the globe, tap a pin and choose “It’s booked”, or pick “Booked” before you search.</p>'}
+      <p class="lv-label">⭐ Someday</p>
       <div class="dep">
         <div class="dep-head"><span>✈︎ Departures</span><span>Take-off</span></div>
         ${rows ? `<ul>${rows}</ul>` : '<p class="dep-empty">No flights yet.<br />Pin a place on the globe.</p>'}

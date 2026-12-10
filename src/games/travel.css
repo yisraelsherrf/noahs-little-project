@@ -70,3 +70,17 @@
 @media (prefers-reduced-motion: reduce) {
   .dep i, .stamp { animation: none; }
 }
+
+/* booked trips: little boarding-pass rows above the someday board */
+.bk-list { list-style: none; margin: 4px 0 14px; padding: 0; display: grid; gap: 8px; }
+.bk-trip {
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; text-align: left; color: var(--ink);
+  background: linear-gradient(100deg, #e6fbf5, #fff 70%); box-shadow: inset 0 0 0 1.5px rgba(47, 196, 166, 0.45), 0 4px 12px rgba(30, 110, 90, 0.1);
+}
+.bk-trip::after { content: ''; position: absolute; right: 82px; top: 8px; bottom: 8px; border-left: 2px dashed rgba(47, 196, 166, 0.4); }
+.bk-flag { font-size: 26px; line-height: 1; }
+.bk-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.bk-text b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-text small { font-size: 13px; color: #3d7f71; }
+.bk-tag { width: 60px; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: #169a82; }
+.bk-empty { margin: 4px 6px 14px; font-size: 13.5px; line-height: 1.45; color: var(--soft); text-align: center; }

@@ -129,7 +129,7 @@ export class Overview {
     const count = (q: string, ...args: (string | number)[]) => Number(one(q, ...args)?.n ?? 0);
     const mine = one(`SELECT title, text, night FROM nights WHERE slot = ? ORDER BY night DESC, id DESC LIMIT 1`, me);
     const theirs = one(`SELECT title, night FROM nights WHERE slot = ? AND share != 'me' ORDER BY night DESC, id DESC LIMIT 1`, you);
-    const trip = one(`SELECT name FROM pins WHERE kind = 'want' AND added_by = ? ORDER BY id DESC LIMIT 1`, you);
+    const trip = one(`SELECT name FROM pins WHERE kind IN ('want', 'plan') AND added_by = ? ORDER BY id DESC LIMIT 1`, you);
     const seenAt = Number(this.val(`visit:${you}`) ?? 0) || null;
     return {
       people: this.people(),

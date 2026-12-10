@@ -54,8 +54,9 @@ export function dayText(day: string, short = false) {
 }
 
 const KINDS: { kind: PinKind; icon: string; label: string }[] = [
-  { kind: 'want', icon: '⭐', label: 'We want to go' },
-  { kind: 'been', icon: '❤️', label: "We've been" },
+  { kind: 'want', icon: '⭐', label: 'Someday' },
+  { kind: 'plan', icon: '✈️', label: 'Booked' },
+  { kind: 'been', icon: '❤️', label: 'Been there' },
 ];
 
 export class Globe {
@@ -85,6 +86,8 @@ export class Globe {
   private land: GeoPermissibleObjects | null = null;
   private proj: GeoProjection | null = null;
   private places: Place[] | null = null;
+  /** whole countries, found by their name in English, in the phone's language, or a nickname (USA, UK, Holland…) */
+  private nations: (Place & { keys: string[] })[] = [];
   // where we're looking: the point of the earth facing us, and how close
   private lon = 15;
   private lat = 25;
@@ -290,10 +293,16 @@ export class Globe {
   private loadPlaces() {
     return (this.placesLoad ??= (async () => {
       try {
-        const { CITIES } = await import('../shared/cities');
+        const [{ CITIES }, { COUNTRIES }] = await Promise.all([import('../shared/cities'), import('../shared/countries')]);
         this.places = CITIES.split('\n').map((l) => {
           const [name, cc, lat, lon, tier] = l.split('|');
           return { name, cc, lat: Number(lat), lon: Number(lon), key: norm(name), tier: Number(tier ?? 2) };
+        });
+        this.nations = COUNTRIES.split('\n').map((l) => {
+          const [en, cc, lat, lon, also] = l.split('|');
+          const name = country(cc) || en;
+          const keys = [...new Set([name, en, ...(also ? also.split(',') : [])].map(norm))];
+          return { name, cc, lat: Number(lat), lon: Number(lon), key: norm(name), keys };
         });
       } catch {
         this.places = [];
@@ -315,7 +324,7 @@ export class Globe {
       // the other one just pinned something: fly over and look
       const theirs = fresh.filter((p) => p.addedBy !== slot).pop();
       if (theirs && !this.flight && this.selected == null && document.activeElement !== this.input) {
-        this.say(`${this.them()} pinned ${theirs.name} ${theirs.kind === 'been' ? '❤️' : '⭐'}`);
+        this.say(`${this.them()} pinned ${theirs.name} ${theirs.kind === 'been' ? '❤️' : theirs.kind === 'plan' ? '✈️' : '⭐'}`);
         this.flyTo(theirs);
       }
       if (first && s.pins.length) {
@@ -685,15 +694,16 @@ export class Globe {
         this.pinEls.set(p.id, el);
       }
       el.className = `gpin k-${p.kind}${this.selected === p.id ? ' on' : ''}${el.classList.contains('drop') ? ' drop' : ''}${el.classList.contains('unborn') ? ' unborn' : ''}`;
-      el.setAttribute('aria-label', `${p.name}, ${p.kind === 'been' ? 'been' : 'want to go'}`);
+      el.setAttribute('aria-label', `${p.name}, ${p.kind === 'been' ? 'been' : p.kind === 'plan' ? 'booked' : 'want to go'}`);
       el.querySelector('span')!.textContent = p.name;
     }
     if (this.selected != null && !ids.has(this.selected)) this.select(null);
     else if (this.selected != null) this.showCard();
     const been = this.pins.filter((p) => p.kind === 'been').length;
-    const want = this.pins.length - been;
+    const booked = this.pins.filter((p) => p.kind === 'plan').length;
+    const want = this.pins.length - been - booked;
     this.count.textContent = this.pins.length
-      ? [been ? `${been} ${been === 1 ? 'place' : 'places'} we've been` : '', want ? `${want} to go` : ''].filter(Boolean).join(' · ')
+      ? [been ? `${been} ${been === 1 ? 'place' : 'places'} we've been` : '', booked ? `${booked} booked` : '', want ? `${want} someday` : ''].filter(Boolean).join(' · ')
       : 'Where have you two been? Where to next?';
     this.dirty = true;
   }
@@ -739,32 +749,51 @@ export class Globe {
     const who = p.addedBy === slot ? 'you' : esc(this.people[p.addedBy] ?? 'your person');
     const where = country(p.cc);
     const been = p.kind === 'been';
+    const plan = p.kind === 'plan';
+    const status = been ? "We've been here ❤️" : plan ? `Booked ✈️ · pinned by ${who}` : `Someday ⭐ · pinned by ${who}`;
+    const acts = been
+      ? '<button class="globe-quiet" data-kind-to="want">Not yet after all</button>'
+      : plan
+        ? '<button class="globe-btn" data-kind-to="been">We went! ❤️</button><button class="globe-quiet" data-kind-to="want">Not booked yet</button>'
+        : '<button class="globe-btn" data-kind-to="plan">It\'s booked ✈️</button><button class="globe-quiet" data-kind-to="been">We went!</button>';
     this.card.innerHTML = `
       <button class="globe-x" data-x aria-label="Close">✕</button>
       <p class="globe-card-name"><span aria-hidden="true">${flag(p.cc)}</span> ${esc(p.name)}</p>
-      <p class="globe-card-sub">${where && where !== p.name ? `${esc(where)} · ` : ''}${been ? "We've been here ❤️" : `On the wish list ⭐ · pinned by ${who}`}</p>
-      <label class="globe-when"><span>${been ? 'When we went' : 'When we plan to go'}</span>
+      <p class="globe-card-sub">${where && where !== p.name ? `${esc(where)} · ` : ''}${status}</p>
+      <label class="globe-when"><span>${been ? 'When we went' : plan ? 'When we fly' : 'When we hope to go'}</span>
         <input type="date" data-day value="${p.day ?? ''}" ${been ? `max="${new Date().toISOString().slice(0, 10)}"` : ''} /></label>
+      ${plan ? `<label class="globe-when"><span>No date yet? Roughly</span><input type="text" data-rough maxlength="40" placeholder="Next summer" value="${esc(p.rough ?? '')}" /></label>` : ''}
       <div class="globe-card-acts">
-        ${been ? '<button class="globe-quiet" data-kind-to="want">Not yet after all</button>' : '<button class="globe-btn" data-kind-to="been">We went! ✈️</button>'}
-        <button class="globe-quiet" data-remove>${this.removing ? 'Tap again to remove' : 'Remove pin'}</button>
+        ${acts}
+        <button class="globe-quiet" data-remove>${this.removing ? 'Tap again to remove' : 'Remove'}</button>
       </div>`;
     this.card.querySelector('[data-x]')!.addEventListener('click', () => this.select(null));
     this.card.querySelector<HTMLInputElement>('[data-day]')!.addEventListener('change', (e) => {
       const v = (e.target as HTMLInputElement).value || null;
       this.act(() => api.travel.update(slot, p.id, { day: v }));
     });
-    this.card.querySelector<HTMLElement>('[data-kind-to]')!.addEventListener('click', (e) => {
-      const to = (e.currentTarget as HTMLElement).dataset.kindTo as PinKind;
-      this.act(() => api.travel.update(slot, p.id, { kind: to })).then((ok) => {
-        if (ok && to === 'been') {
-          this.say(`${p.name} is stamped in your passport 🛂`);
-          const el = this.pinEls.get(p.id);
-          el?.classList.add('drop');
-          setTimeout(() => el?.classList.remove('drop'), 700);
-        }
-      });
-    });
+    const rough = this.card.querySelector<HTMLInputElement>('[data-rough]');
+    const saveRough = () => {
+      const v = rough!.value.trim() || null;
+      if (v !== (p.rough ?? null)) this.act(() => api.travel.update(slot, p.id, { rough: v }));
+    };
+    rough?.addEventListener('change', saveRough);
+    rough?.addEventListener('keydown', (e) => e.key === 'Enter' && rough.blur());
+    this.card.querySelectorAll<HTMLElement>('[data-kind-to]').forEach((b) =>
+      b.addEventListener('click', (e) => {
+        const to = (e.currentTarget as HTMLElement).dataset.kindTo as PinKind;
+        this.act(() => api.travel.update(slot, p.id, { kind: to })).then((ok) => {
+          if (!ok) return;
+          if (to === 'been') this.say(`${p.name} is stamped in your passport 🛂`);
+          if (to === 'plan') this.say(`${p.name} is booked! ✈️ Add the date when you know it`);
+          if (to === 'been' || to === 'plan') {
+            const el = this.pinEls.get(p.id);
+            el?.classList.add('drop');
+            setTimeout(() => el?.classList.remove('drop'), 700);
+          }
+        });
+      }),
+    );
     this.card.querySelector('[data-remove]')!.addEventListener('click', () => {
       if (!this.removing) {
         this.removing = true;
@@ -803,7 +832,7 @@ export class Globe {
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', String(on));
     });
-    this.input.placeholder = kind === 'been' ? "Somewhere we've been…" : 'Somewhere we want to go…';
+    this.input.placeholder = kind === 'been' ? "Somewhere we've been…" : kind === 'plan' ? 'A trip we’ve booked…' : 'Somewhere we want to go…';
   }
 
   private suggest() {
@@ -812,20 +841,25 @@ export class Globe {
       this.list.innerHTML = '';
       return;
     }
-    const starts: Place[] = [];
+    // a country whose name (or nickname) starts with what's typed comes first
+    const lands = this.nations
+      .filter((n) => n.keys.some((k) => k.startsWith(q)))
+      .sort((a, b) => Number(b.keys.includes(q)) - Number(a.keys.includes(q)))
+      .slice(0, 2);
+    const starts: Place[] = [...lands];
     const has: Place[] = [];
     for (const p of this.places) {
       if (p.key.startsWith(q)) starts.push(p);
       else if (q.length > 2 && p.key.includes(q)) has.push(p);
-      if (starts.length >= 5) break;
+      if (starts.length >= 5 + lands.length) break;
     }
-    const found = [...starts, ...has].slice(0, 5);
+    const found = [...starts, ...has].slice(0, 6);
     const typed = this.input.value.trim();
     this.list.innerHTML =
       found
-        .map((p, i) => `<button type="button" role="option" data-i="${i}"><span aria-hidden="true">${flag(p.cc)}</span><b>${esc(p.name)}</b><small>${esc(country(p.cc))}</small></button>`)
+        .map((p, i) => `<button type="button" role="option" data-i="${i}"><span aria-hidden="true">${flag(p.cc)}</span><b>${esc(p.name)}</b><small>${lands.includes(p as never) ? 'The whole country' : esc(country(p.cc))}</small></button>`)
         .join('') +
-      (typed.length > 1 && !found.some((p) => p.key === q)
+      (typed.length > 1 && !found.some((p) => p.key === q || lands.some((n) => n === p && n.keys.includes(q)))
         ? `<button type="button" role="option" data-drop><span aria-hidden="true">📍</span><b>Drop “${esc(typed)}” myself</b><small>tap the globe</small></button>`
         : '');
     this.list.querySelectorAll<HTMLButtonElement>('[data-i]').forEach((b) => b.addEventListener('click', () => this.add(found[Number(b.dataset.i)])));
@@ -868,7 +902,7 @@ export class Globe {
       el.classList.add('drop');
       setTimeout(() => el.classList.remove('drop'), 700);
     }
-    this.say(kind === 'been' ? `${place.name} is on your map ❤️` : `${place.name} is on the wish list ⭐`);
+    this.say(kind === 'been' ? `${place.name} is on your map ❤️` : kind === 'plan' ? `${place.name} is booked ✈️ Tap the pin to add when` : `${place.name} is on the wish list ⭐`);
   }
 
   // ---------- moving the globe ----------

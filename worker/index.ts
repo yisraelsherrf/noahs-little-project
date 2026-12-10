@@ -322,6 +322,8 @@ const MIGRATIONS = [
    DELETE FROM meta WHERE key NOT IN ('version', 'vapid', 'pup.name');`,
   // a little chat for the two of you
   `CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY AUTOINCREMENT, slot TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL);`,
+  // booked trips can say roughly when ("next summer") before there's an exact date
+  `ALTER TABLE pins ADD COLUMN rough TEXT;`,
 ];
 
 export class World extends DurableObject<Env> {
@@ -641,7 +643,7 @@ export class World extends DurableObject<Env> {
     if (area === 'travel' && path === '/add')
       this.notify(to, origin, (n) => ({
         title: '📍 A new pin on the globe',
-        body: body.kind === 'been' ? `${n} added a place you've been` : `${n} added a place to go together`,
+        body: body.kind === 'been' ? `${n} added a place you've been` : body.kind === 'plan' ? `${n} added a booked trip ✈️` : `${n} added a place to go together`,
         url: '/?at=travel-inside',
         tag: 'pin',
       }));

@@ -256,7 +256,7 @@ export interface PlayState {
 
 // ---------- the globe at the seaplane dock ----------
 
-export type PinKind = 'been' | 'want';
+export type PinKind = 'been' | 'want' | 'plan';
 export interface Pin {
   id: number;
   name: string;
@@ -268,6 +268,8 @@ export interface Pin {
   note: string | null;
   /** YYYY-MM-DD: when you went, or when you plan to go */
   day: string | null;
+  /** a booked trip's rough timing, before there's an exact date ("next summer") */
+  rough: string | null;
   addedBy: Slot;
   created: number;
   went: number | null;
@@ -514,7 +516,7 @@ export const api = {
     get: (me: Slot) => call<TravelState>(`/travel?me=${me}`),
     add: (me: Slot, pin: { name: string; cc: string | null; lat: number; lon: number; kind: PinKind }) =>
       call<TravelState>('/travel/add', { me, ...pin }),
-    update: (me: Slot, id: number, change: { kind?: PinKind; day?: string | null; note?: string | null }) =>
+    update: (me: Slot, id: number, change: { kind?: PinKind; day?: string | null; rough?: string | null; note?: string | null }) =>
       call<TravelState>('/travel/update', { me, id, ...change }),
     remove: (me: Slot, id: number) => call<TravelState>('/travel/remove', { me, id }),
   },
