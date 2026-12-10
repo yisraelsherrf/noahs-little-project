@@ -137,6 +137,11 @@ export class ChatBox {
       this.drawer.style.height = keys ? `min(540px, calc(${vv.height}px - env(safe-area-inset-top) - 16px))` : '';
       this.drawer.classList.toggle('keys', keys);
       if (keys && this.open) this.list.scrollTop = this.list.scrollHeight;
+      // iPhone may have nudged the whole page up to make room: put it back, the chat is already in view
+      if (typing && (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop)) {
+        window.scrollTo(0, 0);
+        document.documentElement.scrollTop = document.body.scrollTop = 0;
+      }
     };
     // follow the keyboard while it slides in (it reports its size in steps)
     const settle = () => [0, 120, 300, 500, 800].forEach((ms) => setTimeout(fit, ms));
