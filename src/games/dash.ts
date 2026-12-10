@@ -147,7 +147,7 @@ export class DashCard extends SharedCard<Overview> {
 
     const dog = esc(s.pup ?? 'the dog');
     const out = this.pupOut();
-    const quick = `<div class="ds-list in">
+    const quick = `<div class="ds-list in ds-tiles">
         ${row('data-act="light"', '💛', 'Send a light')}
         ${row('data-act="dream"', '🌙', 'Log a dream')}
         ${row('data-act="letter"', '✒️', 'Write a letter')}

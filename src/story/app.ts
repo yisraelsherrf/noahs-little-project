@@ -730,7 +730,7 @@ export class StoryApp {
     this.title.innerHTML = `<span class="place-icon">${def.icon}</span><span>${def.title}</span>`;
     const parent = PARENT[id];
     this.backBtn.classList.toggle('show', !!parent);
-    this.backBtn.innerHTML = parent ? `<span>‹</span> ${BACK_LABEL[id]}` : '';
+    this.backBtn.innerHTML = parent ? '<span>‹</span>' : '';
     this.backBtn.setAttribute('aria-label', parent ? `Back to ${BACK_LABEL[id]}` : 'Back');
     this.fillMenu();
     const home = HOUSE_ROOMS.some((r) => r.id === id);

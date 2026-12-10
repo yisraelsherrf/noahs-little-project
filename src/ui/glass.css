@@ -66,3 +66,39 @@
 }
 /* with a card open the bar steps aside, so it never covers a game's buttons */
 .sheet-up .arcade-dock { opacity: 0; transform: translateY(14px); pointer-events: none; }
+
+/* ---------- the top bar: a round back arrow, and the place's name floating on its own ---------- */
+.topbar .round-btn.back { width: 42px; padding: 0; justify-content: center; }
+.topbar .round-btn.back span { font-size: 26px; line-height: 1; margin-top: -3px; }
+.topbar .place {
+  background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding-left: 4px;
+  font-size: 19px; text-shadow: 0 1px 4px rgba(30, 20, 40, 0.65), 0 0 2px rgba(30, 20, 40, 0.45);
+}
+
+/* ---------- tags on places: a frosted circle with the icon, and the name underneath ---------- */
+.spot {
+  flex-direction: column; gap: 3px; padding: 0; background: none; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 11.5px;
+}
+.spot .spot-icon {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 18px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.52));
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 4px 12px rgba(40, 30, 70, 0.25); filter: none;
+}
+.spot .spot-name { text-shadow: 0 1px 3px rgba(30, 20, 40, 0.85), 0 0 2px rgba(30, 20, 40, 0.6); }
+/* something waiting: the circle wears the coral ring and the badge sits on its shoulder */
+.spot.news { background: none; box-shadow: none; }
+.spot.news .spot-icon { box-shadow: inset 0 0 0 1px #fff, 0 0 0 3px rgba(239, 95, 108, 0.75), 0 4px 12px rgba(40, 30, 70, 0.25); }
+.spot .spot-news { top: -6px; right: auto; left: calc(50% + 8px); }
+
+/* ---------- the dashboard's quick actions as tiles ---------- */
+.sheet .ds-in .ds-list.ds-tiles {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: none; box-shadow: none; overflow: visible;
+}
+.sheet .ds-in .ds-list.ds-tiles .ds-row {
+  flex-direction: column; align-items: flex-start; gap: 6px; min-height: 84px; padding: 12px; border-radius: 18px;
+  background: rgba(255, 255, 255, 0.66); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 4px 12px rgba(58, 51, 80, 0.06);
+}
+.sheet .ds-in .ds-list.ds-tiles .ds-i { font-size: 24px; width: auto; }
+.sheet .ds-in .ds-list.ds-tiles .ds-go { display: none; }
