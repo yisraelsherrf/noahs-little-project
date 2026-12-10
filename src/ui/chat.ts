@@ -125,17 +125,32 @@ export class ChatBox {
 
     document.body.append(this.tab, this.peek, this.banner, this.drawer);
     // when the keyboard comes up, the chat fills the space above it (header in view, typing box on the keys)
+    // when the keyboard comes up, iPhone slides the page up under it. The chat follows what's
+    // actually on screen: its top stays just under the clock and its typing box sits on the keys.
     const vv = window.visualViewport;
+    let typing = false;
     const fit = () => {
       if (!vv) return;
-      const keys = innerHeight - vv.height > 120;
-      for (const el of [this.drawer, this.banner]) {
-        el.style.top = keys ? `${vv.offsetTop + 8}px` : '';
-      }
-      this.drawer.style.height = keys ? `${vv.height - 16}px` : '';
+      const keys = typing || innerHeight - vv.height > 120;
+      const top = keys ? `calc(${vv.offsetTop}px + env(safe-area-inset-top) + 8px)` : '';
+      for (const el of [this.drawer, this.banner]) el.style.top = top;
+      this.drawer.style.height = keys ? `min(540px, calc(${vv.height}px - env(safe-area-inset-top) - 16px))` : '';
       this.drawer.classList.toggle('keys', keys);
       if (keys && this.open) this.list.scrollTop = this.list.scrollHeight;
     };
+    // follow the keyboard while it slides in (it reports its size in steps)
+    const settle = () => [0, 120, 300, 500, 800].forEach((ms) => setTimeout(fit, ms));
+    for (const el of [this.drawer, this.banner]) {
+      el.addEventListener('focusin', (e) => {
+        if (!(e.target as HTMLElement).matches('textarea, input')) return;
+        typing = true;
+        settle();
+      });
+      el.addEventListener('focusout', () => {
+        typing = false;
+        settle();
+      });
+    }
     vv?.addEventListener('resize', fit);
     vv?.addEventListener('scroll', fit);
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && this.tick());
