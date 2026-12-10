@@ -878,10 +878,44 @@ export class Stage {
         this.tx = sx - p.x * this.ww * this.z;
         this.ty = sy - p.y * this.wh * this.z;
         this.apply();
-        this.veil.style.opacity = Math.max(0, (t - 0.45) / 0.55).toFixed(3);
+        this.veil.style.opacity = Math.max(0, (t - 0.6) / 0.4).toFixed(3);
       },
       easeIn,
     );
+    this.veil.style.opacity = '1';
+    this.animating = false;
+  }
+
+  /**
+   * Pass through the current scene without stopping: it fades in already gliding
+   * toward a point (a front door), and fades out again as it gets there.
+   */
+  async glideThrough(p: Pt, ms = 950) {
+    if (!this.def) return;
+    this.animating = true;
+    if (calm()) {
+      this.centerOn(this.def.focus);
+      await tween(200, (t) => (this.veil.style.opacity = (1 - t).toFixed(3)));
+      await tween(380, () => {});
+      await tween(200, (t) => (this.veil.style.opacity = t.toFixed(3)));
+      this.animating = false;
+      return;
+    }
+    const z0 = 1.06, z1 = 2.5;
+    this.z = z0;
+    this.centerOn(this.def.focus, z0);
+    const start = this.toScreen(p);
+    await tween(ms, (t) => {
+      // a smooth push in, quicker in the middle
+      const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      this.z = z0 + (z1 - z0) * e;
+      const sx = start.x + (this.vw / 2 - start.x) * e;
+      const sy = start.y + (this.vh / 2 - start.y) * e;
+      this.tx = sx - p.x * this.ww * this.z;
+      this.ty = sy - p.y * this.wh * this.z;
+      this.apply();
+      this.veil.style.opacity = (t < 0.16 ? 1 - t / 0.16 : t > 0.82 ? (t - 0.82) / 0.18 : 0).toFixed(3);
+    });
     this.veil.style.opacity = '1';
     this.animating = false;
   }
@@ -910,7 +944,7 @@ export class Stage {
           this.ty = gy;
         }
         this.apply();
-        this.veil.style.opacity = (1 - Math.min(1, t * 1.6)).toFixed(3);
+        this.veil.style.opacity = (1 - Math.min(1, t * 2.4)).toFixed(3);
       },
       easeOut,
     );

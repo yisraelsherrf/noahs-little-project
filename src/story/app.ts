@@ -822,14 +822,18 @@ export class StoryApp {
     if (!INSIDE[id]) sound.play('door');
     await this.stage.diveInto(from.at);
     await this.show(id);
+    // a front door: glide past the front of the place and straight on inside, without stopping
+    const inside = INSIDE[id];
+    if (inside) {
+      const ready = preload(SCENES[inside].day).catch(() => {});
+      const door = SCENES[id].spots[0];
+      await this.stage.glideThrough(door.hit ?? door.at);
+      await ready;
+      sound.play('door');
+      await this.show(inside);
+    }
     await this.stage.reveal();
     this.busy = false;
-    // at a front door: a short look at the place, then straight in
-    if (INSIDE[id]) {
-      setTimeout(() => {
-        if (this.scene === id && !this.busy && !this.panels.isOpen) this.spot('enter', true);
-      }, 700);
-    }
   }
 
   private async back() {
@@ -868,6 +872,9 @@ export class StoryApp {
       // fetch the room's picture while the two of you walk over
       const room = id === 'cafe' ? CAFE_FRONT : FRONTS[id];
       if (room) preload(room.day);
+      // and the inside, so it's ready the moment you glide through the door
+      const within = id === 'cafe' ? CAFE_INSIDE : ROOMS[id];
+      if (within) preload(within.day).catch(() => {});
       this.walkers.walkTo(id, () => this.arrive(id));
       return;
     }
